@@ -287,6 +287,8 @@ window.PsOnGartic.i18n.add('it', 'Italiano', {
   'settings.theme': 'Tema',
   'settings.theme.dark': 'Scuro',
   'settings.theme.light': 'Chiaro',
+  'settings.theme.gartic': 'Gartic',
+  'settings.theme.special': 'Speciale',
   'theme.new': 'Nuovo tema',
   'theme.new.note': 'Parte da quello che stai usando',
   'theme.newName': 'Il mio tema',

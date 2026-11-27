@@ -12,7 +12,7 @@
   function preview(theme, big) {
     const r = theme ? { vars: T().colours(theme), bg: theme.bg && (theme.bg.link || T().resolve(theme.id).bg) ? theme.bg : null } : null;
     const v = r.vars;
-    const box = el('div', { class: big ? 'theme-preview' : 'theme-look', style: { background: v.desk } });
+    const box = el('div', { class: big ? 'theme-preview' : 'theme-look', style: { background: theme.base === 'gartic' ? ps.styles.garticDesk : v.desk } });
     if (r.bg) {
       const pic = el('div', { class: 'tp-pic' + (r.bg.where === 'all' ? '' : ' desk'), style: { backgroundSize: r.bg.fit === 'fit' ? 'contain' : r.bg.fit === 'tile' ? (big ? '140px auto' : '50px auto') : 'cover', backgroundRepeat: r.bg.fit === 'tile' ? 'repeat' : 'no-repeat' } });
       T().picture(theme).then((url) => { if (url) pic.style.backgroundImage = 'url("' + url + '")'; });
@@ -32,7 +32,7 @@
     const theme = own || { id, name: '', base: id, c: {}, bg: null };
     return el('button', { class: 'theme-card' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: () => s.set('theme', id) },
       preview(theme, false),
-      el('span', null, own ? own.name : ps.t('settings.theme.' + id), el('small', null, own ? ps.t(own.bg ? 'theme.yoursPicture' : 'theme.yours') : ps.name)));
+      el('span', null, own ? own.name : ps.t('settings.theme.' + id), el('small', null, own ? ps.t(own.bg ? 'theme.yoursPicture' : 'theme.yours') : id === 'gartic' ? ps.t('settings.theme.special') : ps.name)));
   }
 
   function say(text, refresh) {
@@ -104,7 +104,7 @@
       return [
         f.head(ps.t('settings.look'), ps.t('settings.look.note')),
         f.group(ps.t('settings.theme'), el('div', { class: 'cards' },
-          ['dark', 'light', ...T().own().map((t) => t.id)].map(card),
+          ['dark', 'light', 'gartic', ...T().own().map((t) => t.id)].map(card),
           el('button', { class: 'theme-card new', onclick: () => T().create(s.get('theme')) }, icon('plus'), el('span', null, ps.t('theme.new'), el('small', null, ps.t('theme.new.note')))))),
         current ? editor(f, current, refresh)
           : el('p', { class: 'note' }, ps.t('theme.builtIn.note')),

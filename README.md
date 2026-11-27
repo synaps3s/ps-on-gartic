@@ -40,6 +40,7 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 - **Moderation:** the host can kick players from the lobby, and Gartic's moderation rule gets a proper window with the moderator's link. The moderator's page (mod.garticphone.com) is redrawn too: block a drawing or a sentence for everyone before it shows up.
 - **Streamer mode:** the album waits for you. Each page, the first one too, shows up first in a small window only you see, and goes on screen when you press "Show it", or you skip it.
 - **A word filter** for streams, on or off: a list of banned words for each language (yours first), plus words of your own. They're covered in prompts, names and the album, and with the moderator's page they can be blocked for everyone.
+- **A Gartic theme:** a special one, in Gartic's own colours and fonts: its violet-to-red desk, the chunky lavender buttons with the dark outline, mint titles. Pick it in Settings › Look.
 - **Themes of your own:** five colours and, if you like, a picture behind the screens (never on the paper), darker or blurred. Share one as a code.
 - **In English, Italian or Spanish,** switched in the settings, right away.
 - **Small things:** the faded Gartic logo behind the paper can go, and the tab gets the Ps On Gartic icon so you know it's on.
@@ -60,7 +61,7 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 
 The gear in the top bar opens the settings, one section at a time:
 
-- **Look:** dark, light or a theme of yours, and how big buttons and text are.
+- **Look:** dark, light, Gartic or a theme of yours, and how big buttons and text are.
 - **Layout:** which side the tools go, the colour panel's width, which panels start open, and whether a drawing turn starts in Ps On Gartic or in Classic.
 - **Gartic:** the logo behind the paper, the tab icon, and how many of your pieces were sent and made it to the album.
 - **Translation:** on or off, into which language, with or without the original. There's a box to try it, too.

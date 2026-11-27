@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.0 (2026-11-27)
+
+- A Gartic theme, next to dark and light: Gartic's colours, its violet-to-red desk, its chunky lavender buttons with the dark outline, mint titles and its own font. A new theme can start from it
+
 ## 0.18.1 (2026-11-27)
 
 - Gartic's ad column no longer covers the left of the bigger paper

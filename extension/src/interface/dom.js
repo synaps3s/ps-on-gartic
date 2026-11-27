@@ -52,6 +52,8 @@
     for (const [k, v] of Object.entries(t.vars)) frame.style.setProperty('--' + k, v);
     frame.style.setProperty('--s', ps.styles.sizes[s.get('size')] || 1);
     frame.classList.toggle('light', t.light);
+    frame.classList.toggle('theme-gartic', t.special === 'gartic');
+    frame.style.setProperty('--gartic-desk', ps.styles.garticDesk);
     // the picture: behind the paper (the desk) or behind everything, never on the paper
     const bg = t.bg;
     frame.classList.toggle('bg-desk', !!bg && bg.where !== 'all');

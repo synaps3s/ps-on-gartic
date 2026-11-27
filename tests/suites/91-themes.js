@@ -71,9 +71,25 @@ module.exports = {
     t.ok((await g.page.locator('.settings-body').innerText()).includes("can't be changed"), 'Ps On Gartic\'s own: not editable');
     await g.page.click('.settings-body .theme-card.new');
     await g.page.waitForTimeout(300);
-    t.eq(await g.page.locator('.settings-body .theme-card').count(), 4, 'dark, light, yours and New theme');
+    t.eq(await g.page.locator('.settings-body .theme-card').count(), 5, 'dark, light, Gartic, yours and New theme');
     const body = await g.page.locator('.settings-body').innerText();
     t.ok(body.includes('Behind the paper') && body.includes('never on the paper') && body.includes('Copy the code'), 'the editor, the rule, sharing');
     t.eq(await g.page.locator('.settings-body .theme-preview').count(), 1, 'the preview');
+  },
+
+  'the Gartic theme: Gartic\'s colours and its desk, and back to dark or light with the button': async (t) => {
+    const g = t.page(await open());
+    await g.ps(() => PsOnGartic.settings.set('theme', 'gartic'));
+    await g.page.waitForTimeout(300);
+    const r = await g.ps(() => {
+      const sr = [...document.querySelectorAll('*')].map((e) => e.shadowRoot).find(Boolean);
+      const f = sr.querySelector('.theme-gartic');
+      if (!f) return { cls: false };
+      const st = getComputedStyle(f);
+      return { cls: f.classList.contains('theme-gartic'), strong: st.getPropertyValue('--strong').trim(), desk: !!st.getPropertyValue('--gartic-desk').trim() };
+    });
+    t.eq(r, { cls: true, strong: '#5cffb6', desk: true }, 'its mint, its desk');
+    await g.ps(() => PsOnGartic.themes.flip());
+    t.eq(await g.ps(() => PsOnGartic.settings.get('theme')), 'light', 'the light/dark button goes to light');
   },
 };

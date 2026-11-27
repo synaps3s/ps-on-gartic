@@ -2,6 +2,13 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.19.0',
+    date: '2026-11-27',
+    changes: [
+      'A Gartic theme, next to dark and light: Gartic\'s colours, its violet-to-red desk, its chunky lavender buttons with the dark outline, mint titles and its own font. A new theme can start from it',
+    ],
+  },
+  {
     version: '0.18.1',
     date: '2026-11-27',
     changes: [

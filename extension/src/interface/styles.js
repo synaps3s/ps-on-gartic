@@ -12,7 +12,15 @@ window.PsOnGartic.styles = {
       hover: '#dddddd', on: '#cbcbcb', text: '#1d1d1d', muted: '#555555', faint: '#7d7d7d',
       strong: '#1d1d1d', 'on-strong': '#ffffff', track: '#c6c6c6', fill: '#3a3a3a', shade: 'rgba(0, 0, 0, .35)',
     },
+    // Gartic's own colours (its bundle): ink #201255, violets, mint #5cffb6, lavender buttons
+    gartic: {
+      desk: '#7a1fa8', bar: '#2a1063', panel: '#341a78', field: '#22104f', line: '#170a3d', soft: '#4f3496',
+      hover: '#432a8a', on: '#5d43ad', text: '#ffffff', muted: '#d0c2e2', faint: '#9f8fd0',
+      strong: '#5cffb6', 'on-strong': '#201255', track: '#4f3496', fill: '#a890e8', shade: 'rgba(16, 6, 43, .6)',
+    },
   },
+  // behind the paper in the Gartic theme: Gartic's violet to red, with rays of our own
+  garticDesk: 'repeating-conic-gradient(from 0deg at 50% 120%, rgba(255,255,255,.045) 0 5deg, transparent 5deg 10deg), linear-gradient(200deg, #5c09be 0%, #cf305d 100%)',
   sizes: { S: 0.9, M: 1, L: 1.12, XL: 1.3 },
 
   // base: the extension's root URL
@@ -81,6 +89,14 @@ window.PsOnGartic.styles = {
 
     .mask { position: absolute; background: var(--desk); }
     /* a theme's picture: one picture across the desk pieces (fixed), the paper itself never covered */
+    /* the Gartic theme: its desk, its chunky buttons with the dark outline, mint titles, its Nunito (loaded by Gartic's page) */
+    .theme-gartic .mask, .theme-gartic .lb-desk { background: var(--gartic-desk) fixed; }
+    .theme-gartic .btn.main { background: linear-gradient(180deg, #fbf6ff 0%, #e7d0ff 94%); color: #201255; border: 2px solid #201255; border-radius: 10px; box-shadow: 0 2px 0 rgba(0,0,0,.35); font-family: "Black", "Ps Atkinson", sans-serif; letter-spacing: .02em; text-transform: uppercase; }
+    .theme-gartic .btn.main:hover { background: linear-gradient(180deg, #ffffff 0%, #efe0ff 94%); }
+    .theme-gartic .btn.line, .theme-gartic .pick { border-radius: 8px; }
+    .theme-gartic h2, .theme-gartic .lb-title, .theme-gartic .window-head h1 { color: #5cffb6; font-family: "Black", "Ps Atkinson", sans-serif; letter-spacing: .02em; text-shadow: 0 2px 0 #201255; }
+    .theme-gartic .prompt-main { font-family: "Black", "Ps Atkinson", sans-serif; text-transform: uppercase; letter-spacing: .02em; text-shadow: 0 2px 0 #201255; }
+    .theme-gartic .swatch.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px #5cffb6; }
     .bg-desk .mask, .bg-all .mask, .bg-desk .lb-desk, .bg-all .lb-desk { background: var(--desk) var(--theme-image) center / var(--theme-size) var(--theme-repeat) fixed; }
     .bg-all .bar, .bg-all .opts, .bg-all .tools, .bg-all .tab, .bg-all .paperbar, .bg-all .lb-under {
       background: linear-gradient(var(--bar), var(--bar)), var(--theme-image) center / var(--theme-size) var(--theme-repeat) fixed; }

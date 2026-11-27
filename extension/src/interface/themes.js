@@ -21,10 +21,10 @@
 
   const own = () => s.get('customThemes') || [];
   const byId = (id) => own().find((t) => t.id === id) || null;
-  const builtIn = (id) => id === 'dark' || id === 'light';
+  const builtIn = (id) => id === 'dark' || id === 'light' || id === 'gartic';
 
   function baseColours(base) {
-    const t = ps.styles.themes[base === 'light' ? 'light' : 'dark'];
+    const t = ps.styles.themes[base === 'light' ? 'light' : base === 'gartic' ? 'gartic' : 'dark'];
     return { bar: t.bar, panel: t.panel, desk: t.desk, text: t.text, strong: t.strong };
   }
 
@@ -54,8 +54,8 @@
   // what the frame needs for the theme in use
   function resolve(id) {
     if (builtIn(id) || !byId(id)) {
-      const name = id === 'light' ? 'light' : 'dark';
-      return { id: name, light: name === 'light', vars: ps.styles.themes[name], bg: null };
+      const name = id === 'light' || id === 'gartic' ? id : 'dark';
+      return { id: name, light: name === 'light', vars: ps.styles.themes[name], bg: null, special: name === 'gartic' ? 'gartic' : null };
     }
     const t = byId(id);
     return { id: t.id, light: t.base === 'light', vars: colours(t), bg: t.bg && (t.bg.link || localStorage.getItem(PICTURE + t.id)) ? t.bg : null, theme: t };
@@ -136,6 +136,7 @@
   function create(from, extra) {
     const f = byId(from);
     const t = {
+      // from the Gartic theme: its colours, on the dark base
       id: 't' + Date.now().toString(36), name: ps.t('theme.newName'), base: f ? f.base : from === 'light' ? 'light' : 'dark',
       c: f ? { ...f.c } : baseColours(from), bg: f && f.bg ? { ...f.bg } : null, ...(extra || {}),
     };
