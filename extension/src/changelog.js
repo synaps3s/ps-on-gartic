@@ -2,6 +2,13 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.19.1',
+    date: '2026-11-27',
+    changes: [
+      'The ring around the picked colour is no longer cut at the edges of the swatches',
+    ],
+  },
+  {
     version: '0.19.0',
     date: '2026-11-27',
     changes: [

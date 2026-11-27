@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.1 (2026-11-27)
+
+- The ring around the picked colour is no longer cut at the edges of the swatches
+
 ## 0.19.0 (2026-11-27)
 
 - A Gartic theme, next to dark and light: Gartic's colours, its violet-to-red desk, its chunky lavender buttons with the dark outline, mint titles and its own font. A new theme can start from it

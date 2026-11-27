@@ -229,7 +229,9 @@ window.PsOnGartic.styles = {
     .pal-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
     .pal-pick b { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
     .pal-pick small { color: var(--muted); }
-    .side .swatches { max-height: calc(var(--s) * 200px); overflow-y: auto; }
+    /* the room for the picked swatch's ring (3.5px), which the scrolling would cut */
+    .side .swatches { max-height: calc(var(--s) * 200px); overflow-y: auto; padding: 4px; margin-left: -4px; margin-right: -4px; margin-top: 10px; }
+    .side .swatches.recent { margin-top: 2px; }
     .pal-credit { font-size: calc(var(--s) * 12px); color: var(--faint); margin-top: 4px; }
     .pal-credit:empty { display: none; }
     .pal-window { display: grid; grid-template-columns: calc(var(--s) * 270px) minmax(0, 1fr); min-height: min(70vh, 620px); }
