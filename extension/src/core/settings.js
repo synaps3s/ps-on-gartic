@@ -85,8 +85,9 @@
   }
   // pre-0.8.4 default 'en' becomes 'auto', once
   if (!values.langFollows) { if (values.language === 'en') values.language = 'auto'; values.langFollows = true; }
-  // the 'gartic' theme was removed in 0.2.0
-  if (!['dark', 'light'].includes(values.theme)) values.theme = 'dark';
+  // a theme that no longer exists goes back to dark (it used to reset every theme but dark and light,
+  // so the Gartic theme and yours were lost at each reload)
+  if (!['dark', 'light', 'gartic'].includes(values.theme) && !(values.customThemes || []).some((t) => t && t.id === values.theme)) values.theme = 'dark';
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(values)); } catch (e) { ps.log.warn('settings', 'Could not save settings', e); }

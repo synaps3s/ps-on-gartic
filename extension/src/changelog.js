@@ -2,6 +2,13 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.20.5',
+    date: '2026-11-27',
+    changes: [
+      'The Gartic theme and your own themes stay picked after reloading the page or the extension: they went back to dark every time',
+    ],
+  },
+  {
     version: '0.20.4',
     date: '2026-11-27',
     changes: [

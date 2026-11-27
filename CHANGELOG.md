@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.5 (2026-11-27)
+
+- The Gartic theme and your own themes stay picked after reloading the page or the extension: they went back to dark every time
+
 ## 0.20.4 (2026-11-27)
 
 - Back in a game after reloading the page, This game also keeps the album pages that were shown before you came back
