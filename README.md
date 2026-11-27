@@ -72,19 +72,35 @@ The gear in the top bar opens the settings, one section at a time:
 
 ![Translation settings](docs/images/window-translation.png)
 
-## Install it
+## How to install
 
-It isn't on the Chrome Web Store yet, so for now it goes in by hand:
+It isn't on the Chrome Web Store yet, so it goes in by hand. It takes a minute, and updating later is just as quick.
 
-1. Download the zip of the [latest release](https://github.com/synaps3s/ps-on-gartic/releases/latest) (`ps-on-gartic-<version>.zip`, under **Assets**) and unzip it.
-2. In Chrome, open `chrome://extensions`.
-3. Turn on **Developer mode**, top right.
-4. Click **Load unpacked** and pick the unzipped **`ps-on-gartic-<version>`** folder.
-5. Open Gartic Phone, or reload it if it was already open.
+### The first time
+
+1. **Make a folder that will stay where it is**, for example `Documents/Ps On Gartic`. Chrome loads the extension from this folder every time it starts, so don't delete it or move it later.
+2. Download the zip of the [latest release](https://github.com/synaps3s/ps-on-gartic/releases/latest) (`ps-on-gartic-<version>.zip`, under **Assets**) and unzip it.
+3. Open the unzipped `ps-on-gartic-<version>` folder and copy **everything inside it** (`manifest.json`, `_locales`, `src`, `fonts`, `icons`) into your folder.
+4. In Chrome, open `chrome://extensions` and turn on **Developer mode**, top right.
+5. Click **Load unpacked** and pick your folder.
+6. Open Gartic Phone, or reload it if it was already open.
+
+### To update
+
+1. Download the zip of the new release and unzip it.
+2. Copy everything inside it into **the same folder** as before, replacing the files that are already there.
+3. In `chrome://extensions`, press the **round arrow** on Ps On Gartic.
+4. Reload Gartic Phone.
+
+There's no need to remove the extension. The version you have is under Settings › About, and what changed in each one is under Settings › What's new and in the [Releases](https://github.com/synaps3s/ps-on-gartic/releases).
+
+### Your settings stay
+
+Your settings, modes, themes, palettes, signature and word lists aren't kept in the extension's folder: Chrome keeps them with Gartic Phone's site data. Updating doesn't touch them, and neither does removing and adding the extension again. They only go if you clear Gartic's site data or your browsing data, or move to another browser or computer.
+
+### Good to know
 
 If you also use my other extension, Gartic Big Canvas, turn it off: both try to resize the paper and they get in each other's way.
-
-To update: download the zip of the new release and copy what's inside its folder into the folder you loaded the first time (Chrome keeps loading from that one), then press the round arrow on Ps On Gartic in `chrome://extensions` and reload Gartic. Every version is listed under [Releases](https://github.com/synaps3s/ps-on-gartic/releases).
 
 ## How I built it, and why
 
