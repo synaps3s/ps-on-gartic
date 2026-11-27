@@ -226,7 +226,8 @@
     },
 
     // "Estimated duration: 8 minutes" -> "8 minutes" (Custom tab only)
-    time: () => { const t = text($('.lobby .estimatedTime p')); return t.includes(':') ? t.split(':').pop().trim() : t; },
+    // Gartic writes "undefined" when the time is Infinite
+    time: () => { const t = text($('.lobby .estimatedTime p')); const v = t.includes(':') ? t.split(':').pop().trim() : t; return /undefined|nan/i.test(v) ? '' : v; },
     waiting: () => text($('.lobby .waiting')),
 
     // .actions: Invite, QR (not always there), Start

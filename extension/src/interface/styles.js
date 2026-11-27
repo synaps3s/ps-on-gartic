@@ -27,6 +27,8 @@ window.PsOnGartic.styles = {
     html.ps-on .draw .colors, html.ps-on .draw .tools, html.ps-on .draw .bottom,
     html.ps-on .draw .step, html.ps-on .draw .time { visibility: hidden !important; }
     html.ps-on .draw .core { border-radius: 0 !important; }
+    /* Gartic's side column (z-index 999) sat over the bigger paper */
+    html.ps-on:has(.draw) #__next > .side { display: none !important; }
     html.ps-layer-move-on .draw .core, html.ps-layer-move-on .draw .core * { cursor: move !important; }
 
     /* screen changes (countdown, lobby, next screen) stay out of our frame; the draw screen doesn't animate */
@@ -249,7 +251,8 @@ window.PsOnGartic.styles = {
     input[type=color] { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 
     /* tools */
-    .tools, .side { position: absolute; top: calc(var(--s) * 108px); bottom: 0; display: flex; flex-direction: column; background: var(--bar); overflow-y: auto; overflow-x: hidden; }
+    .tools, .side { position: absolute; top: calc(var(--s) * 108px); bottom: 0; display: flex; flex-direction: column; background: var(--bar); overflow-y: auto; overflow-x: hidden; isolation: isolate; }
+    /* isolation: the picked swatch (z-index 1) stayed above the windows */
     .tools { width: calc(var(--s) * 58px); align-items: center; gap: 2px; padding: 8px 0 6px; }
     .tools.at-left { left: 0; border-right: 1px solid var(--line); }
     .tools.at-right { right: 0; border-left: 1px solid var(--line); }

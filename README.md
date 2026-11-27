@@ -48,6 +48,10 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 |---|---|
 | ![Light theme with the grid and a reference picture](docs/images/screen-light.png) | ![Both panels folded, the paper as big as it gets](docs/images/screen-folded.png) |
 
+| The lobby | The album |
+|---|---|
+| ![The lobby: players, Gartic's games and every rule](docs/images/lobby.png) | ![An album page with the strip of pages](docs/images/album.png) |
+
 | Settings | Classic: plain Gartic |
 |---|---|
 | ![The settings window](docs/images/window-settings.png) | ![Classic mode, Gartic as it comes](docs/images/screen-classic.png) |

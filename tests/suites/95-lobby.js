@@ -338,4 +338,18 @@ module.exports = {
     await g.page.click('.lobby-screen .lb-player:has-text("esprit") .lb-kick');
     t.eq(await g.ps(() => window.__kicked), 'esprit', 'Gartic\'s own kick, which asks first');
   },
+
+  'the length of the game: Gartic writes "undefined" when the time is Infinite, and that isn\'t shown': async (t) => {
+    const g = t.page(await open());
+    const res = await g.ps(() => {
+      const box = document.createElement('div');
+      box.className = 'lobby';
+      box.innerHTML = '<div class="estimatedTime"><span><p>ESTIMATED DURATION: UNDEFINED</p></span></div>';
+      document.body.append(box);
+      const none = PsOnGartic.lobby.time();
+      box.querySelector('p').textContent = 'ESTIMATED DURATION: 12 MINUTES';
+      return [none, PsOnGartic.lobby.time()];
+    });
+    t.eq(res, ['', '12 minutes'], 'nothing for Infinite, the minutes otherwise');
+  },
 };

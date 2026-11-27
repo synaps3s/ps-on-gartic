@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.1 (2026-11-27)
+
+- Gartic's ad column no longer covers the left of the bigger paper
+- The picked colour no longer shows through the settings and the other windows
+- The lobby doesn't say "about undefined" when the time is Infinite
+
 ## 0.18.0 (2026-11-27)
 
 - Palettes: in the Colour panel, Gartic's, yours and ready-made ones, each with its strip of colours: PICO-8, Sweetie 16, DawnBringer 16, Endesga 32 (as on Lospec), Nord, Solarized, Dracula, Catppuccin Mocha, Gruvbox (credited to their makers), and skin tones, pastels, nature and greys for drawing. The Palettes window makes yours: up to 64 colours, the one you're drawing with, colours pasted from a list (Lospec, Coolors...), a code to share; a ready-made one can be made yours to change it

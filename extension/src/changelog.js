@@ -2,6 +2,15 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.18.1',
+    date: '2026-11-27',
+    changes: [
+      'Gartic\'s ad column no longer covers the left of the bigger paper',
+      'The picked colour no longer shows through the settings and the other windows',
+      'The lobby doesn\'t say "about undefined" when the time is Infinite',
+    ],
+  },
+  {
     version: '0.18.0',
     date: '2026-11-27',
     changes: [
