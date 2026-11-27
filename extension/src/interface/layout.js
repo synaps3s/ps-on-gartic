@@ -1,10 +1,5 @@
-// Puts every piece of the interface in its place, and keeps it there.
-//
-// On Gartic's drawing screen, in Ps mode: our top bar, tools on one side,
-// the colour panel on the other, the paper bar at the bottom, and Gartic's
-// paper as big as the space in between allows.
-// In Classic mode: Gartic as it comes, plus one small button on the paper
-// to come back. On every other screen: nothing of ours.
+// Ps mode: bars and panels around Gartic's paper, fitted to the space left.
+// Classic mode: only the corner button. Other screens: nothing.
 
 (() => {
   const ps = window.PsOnGartic;
@@ -15,13 +10,31 @@
   const parts = {};
   let drag = null;
   let last = '';
-  let free = null; // the space between our bars and panels, where the paper goes
+  let free = null; // space left for the paper
+  let entering = 0; // when Ps mode came on; the paper is covered till Gartic has moved it in place
 
   function build() {
     ps.ui.mount();
+    makeParts();
+    const run = ps.safe('layout', tick);
+    setInterval(run, 300);
+    // screens come and go between two polls: ours follow at once
+    let seen = '';
+    new MutationObserver(() => {
+      const now = [!!ps.gartic.book() && ps.gartic.screen() === 'draw', !!document.querySelector('.lobby'), !!document.querySelector('.book')].join();
+      if (now !== seen) { seen = now; run(); }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+
+  // rebuilt on language change
+  function makeParts() {
+    for (const part of Object.values(parts).flat()) if (part && part.remove) part.remove();
     parts.masks = [0, 1, 2, 3].map(() => el('div', { class: 'mask', 'aria-hidden': 'true' }));
+    parts.edge = el('div', { class: 'paper-edge', 'aria-hidden': 'true' });
+    parts.cover = el('div', { class: 'paper-cover hidden', 'aria-hidden': 'true' });
     parts.grid = ps.grid.build();
     parts.bar = ps.topBar.build();
+    parts.opts = ps.optionsBar.build();
     parts.tools = ps.toolsPanel.build();
     parts.toolsTab = el('button', { class: 'tab', 'aria-label': ps.t('tools.show'), title: ps.t('tools.show'), onclick: () => s.set('toolsOpen', true) });
     parts.side = ps.sidePanel.build();
@@ -42,30 +55,36 @@
     parts.paperBar = ps.paperBar.build();
     parts.reference = ps.reference.build();
     parts.corner = el('button', { class: 'corner', onclick: () => s.set('mode', s.get('mode') === 'ps' ? 'classic' : 'ps') });
-    ps.ui.frame().append(...parts.masks, parts.grid, parts.bar, parts.tools, parts.toolsTab, parts.side, parts.sideTab, parts.handle, parts.paperBar, parts.reference, parts.corner);
+    parts.keeper = ps.gallery.build();
+    parts.lobby = ps.lobbyScreen.build();
+    parts.album = ps.albumScreen.build();
+    parts.turns = ps.turnScreen.build();
+    ps.ui.frame().append(...parts.masks, parts.cover, parts.edge, parts.grid, parts.bar, parts.opts, parts.tools, parts.toolsTab, parts.side, parts.sideTab, parts.handle, parts.paperBar, parts.reference, parts.corner, parts.keeper, parts.lobby, parts.album, parts.turns);
     arrange();
-    setInterval(ps.safe('layout', tick), 300);
   }
+
+  ps.on('language', () => { if (parts.bar) { makeParts(); ps.log.info('layout', 'Language: ' + ps.i18n.current()); } });
 
   const show = (part, on) => part.classList.toggle('hidden', !on);
 
   function arrange(live) {
     const onDraw = ps.gartic.screen() === 'draw' && !!ps.gartic.book();
     const psMode = onDraw && s.get('mode') === 'ps';
+    if (psMode && !document.documentElement.classList.contains('ps-on')) entering = performance.now();
     document.documentElement.classList.toggle('ps-on', psMode);
-    for (const k of ['bar', 'tools', 'toolsTab', 'side', 'sideTab', 'handle', 'paperBar', 'reference']) show(parts[k], psMode);
-    show(parts.corner, onDraw);
+    for (const k of ['bar', 'opts', 'tools', 'toolsTab', 'side', 'sideTab', 'handle', 'paperBar', 'reference', 'edge']) show(parts[k], psMode);
+    show(parts.corner, onDraw && !psMode);
     for (const m of parts.masks) show(m, psMode);
-    if (!psMode) { free = null; show(parts.grid, false); ps.fit.set(null); placeCorner(); return; }
+    if (!psMode) { free = null; entering = 0; show(parts.cover, false); show(parts.grid, false); ps.fit.set(null); placeCorner(); return; }
 
     const W = document.documentElement.clientWidth, H = document.documentElement.clientHeight;
     const toolsSide = s.get('layout') === 'left' ? 'right' : 'left';
     const sideSide = toolsSide === 'left' ? 'right' : 'left';
-    if (!live) { ps.toolsPanel.update(); ps.sidePanel.update(); }
+    if (!live) { ps.toolsPanel.update(); ps.sidePanel.update(); ps.optionsBar.update(); }
     parts.toolsTab.className = 'tab at-' + toolsSide;
-    parts.toolsTab.replaceChildren(icon(toolsSide === 'left' ? 'right' : 'left'));
+    parts.toolsTab.replaceChildren(icon(toolsSide === 'left' ? 'unfold' : 'fold'));
     parts.sideTab.className = 'tab at-' + sideSide;
-    parts.sideTab.replaceChildren(icon(sideSide === 'right' ? 'left' : 'right'));
+    parts.sideTab.replaceChildren(icon(sideSide === 'right' ? 'fold' : 'unfold'));
     show(parts.tools, s.get('toolsOpen'));
     show(parts.toolsTab, !s.get('toolsOpen'));
     show(parts.side, s.get('panelsOpen'));
@@ -80,26 +99,44 @@
     parts.handle.style.left = sideSide === 'right' ? (W - sideW - 4) + 'px' : (sideW - 4) + 'px';
     Object.assign(parts.paperBar.style, { left: left + 'px', right: right + 'px' });
 
-    const top = parts.bar.offsetHeight;
+    const top = parts.bar.offsetHeight + parts.opts.offsetHeight;
     const bottom = parts.paperBar.offsetHeight;
     free = { x: left, y: top, w: W - left - right, h: H - top - bottom };
-    const gap = 20;
+    const gap = 26;
     ps.fit.set({ x: free.x + gap, y: free.y + gap, w: free.w - gap * 2, h: free.h - gap * 2 });
     placeMasks();
+    if (entering) requestAnimationFrame(settle);
   }
 
-  // Everything around the paper (Gartic's notebook, its background) is
-  // covered with our own background, so only the white paper shows
+  function settled() {
+    const r = ps.fit.paperRect(), t = ps.fit.target();
+    return !r || !t || (Math.abs(r.left - t.left) < 2 && Math.abs(r.top - t.top) < 2 && Math.abs(r.width - t.width) < 2);
+  }
+
+  // every frame until the paper is in place (or 2.5 s, if Gartic never takes our scale)
+  function settle() {
+    if (!entering) return;
+    if (settled() || performance.now() - entering > 2500) entering = 0;
+    placeMasks();
+    if (entering) requestAnimationFrame(settle);
+  }
+
+  // masks hide Gartic's notebook around the paper
   function placeMasks() {
-    const r = ps.fit.paperRect();
+    const covered = !!entering && !settled();
+    const r = (covered && ps.fit.target()) || ps.fit.paperRect();
+    show(parts.cover, covered);
     if (!free || !r) return;
     const box = (m, x, y, w, h) => Object.assign(m.style, { left: x + 'px', top: y + 'px', width: Math.max(0, w) + 'px', height: Math.max(0, h) + 'px' });
     const [top, bottom, left, right] = parts.masks;
     const x2 = free.x + free.w, y2 = free.y + free.h;
-    box(top, free.x, free.y, free.w, r.top - free.y);
-    box(bottom, free.x, r.bottom, free.w, y2 - r.bottom);
-    box(left, free.x, r.top, r.left - free.x, r.height);
-    box(right, r.right, r.top, x2 - r.right, r.height);
+    box(parts.edge, r.left, r.top, r.width, r.height);
+    box(parts.cover, r.left, r.top, r.width, r.height);
+    // 1px overlap, or a line of Gartic's purple notebook shows at the edge
+    box(top, free.x, free.y, free.w, r.top - free.y + 1);
+    box(bottom, free.x, r.bottom - 1, free.w, y2 - r.bottom + 1);
+    box(left, free.x, r.top, r.left - free.x + 1, r.height);
+    box(right, r.right - 1, r.top, x2 - r.right + 1, r.height);
   }
 
   function placeCorner() {
@@ -112,8 +149,7 @@
     parts.corner.style.left = (r.right - parts.corner.offsetWidth - 8) + 'px';
   }
 
-  // Watches Gartic: a new screen, the paper moving, a tool or colour
-  // changed with Gartic's own keyboard shortcuts...
+  // polled: Gartic changes screen, paper, tool or colour on its own
   function tick() {
     const key = [ps.gartic.screen(), !!ps.gartic.book(), s.get('mode'), document.documentElement.clientWidth, document.documentElement.clientHeight].join('|');
     if (key !== last) {
@@ -124,12 +160,19 @@
       last = key;
       arrange();
     }
+    if (s.get('language') === 'auto' && ps.i18n.gartic() !== ps.i18n.current()) ps.i18n.use('auto');
+    ps.lobbyScreen.tick();
+    ps.albumScreen.tick();
+    ps.turnScreen.tick();
     if (!ps.gartic.book()) return;
     ps.fit.check();
     placeMasks();
     placeCorner();
     ps.grid.place(s.get('mode') === 'ps' ? ps.fit.paperRect() : null);
     ps.topBar.update();
+    ps.paperBar.tick();
+    ps.brushes.tick();
+    ps.layers.tick();
     const state = [ps.gartic.selectedTool(), ps.controls.colour(), ps.controls.size(), ps.controls.opacity()].join('|');
     if (state !== tick.state) { tick.state = state; ps.emit('gartic-changed'); }
   }

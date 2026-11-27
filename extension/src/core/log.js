@@ -1,6 +1,4 @@
-// Everything the extension does is written down here, so the Debug window
-// can show it, count it, and turn it into a report you can send me when
-// something goes wrong.
+// Log, counters and error capture behind the Debug window.
 
 (() => {
   const ps = window.PsOnGartic;
@@ -33,7 +31,6 @@
     errors: () => errors,
   };
 
-  // Numbers for the Debug window: pieces sent, bytes, turns...
   ps.stats = {
     add(name, by = 1) { counts[name] = (counts[name] || 0) + by; },
     max(name, value) { if (!(name in counts) || value > counts[name]) counts[name] = value; },
@@ -43,12 +40,12 @@
     reset() { for (const k of Object.keys(counts)) delete counts[k]; },
   };
 
-  // Runs fn, and if it breaks, writes it down instead of breaking Gartic.
+  // errors are logged, not thrown into Gartic's code
   ps.safe = (area, fn) => function (...args) {
     try { return fn.apply(this, args); } catch (e) { add('error', area, e.message, e); return undefined; }
   };
 
-  // Errors that come from our own files, even ones nobody caught.
+  // uncaught errors from our own files only
   const ours = (text) => typeof text === 'string' && text.includes('chrome-extension://') && /\/src\//.test(text);
   window.addEventListener('error', (e) => {
     const stack = e.error && e.error.stack;
@@ -57,6 +54,30 @@
   window.addEventListener('unhandledrejection', (e) => {
     const r = e.reason;
     if (r && ours(r.stack)) add('error', 'page', r.message || String(r), r.stack);
+  });
+
+  // Read-only probe for strumenti/guarda-gartic.js (runs via AppleScript, outside the
+  // page's JS world): fires 'ps-on-gartic:probe', reads the answer from data-ps-probe.
+  document.addEventListener('ps-on-gartic:probe', () => {
+    const out = { version: ps.version, url: location.href, lang: document.documentElement.lang };
+    try {
+      out.screen = ps.gartic.screen();
+      out.language = ps.i18n.current() + ' (setting: ' + ps.settings.get('language') + ')';
+      const L = ps.lobby;
+      if (L && L.here()) {
+        out.lobby = {
+          host: L.host(), tab: L.tab(), mode: L.mode(), store: !!L.store(), config: L.config(),
+          gamesOnScreen: L.games().map((g) => [g.mode, g.name, g.on]),
+          rulesOnScreen: L.rules().map((r) => [r.key, r.title, r.value]),
+          catalog: ((c) => ({ games: (c.games || []).map((g) => g.mode + ' ' + g.name), rules: (c.rules || []).map((r) => r.key + ': ' + r.title + ' = ' + r.options.map((o) => o.value + ' ' + o.name).join(', ')) }))(L.catalog()),
+          popup: L.popup(), link: L.link(), settingsLink: L.settingsLink(),
+        };
+      }
+      out.modes = ps.settings.get('modes');
+      out.activeMode = ps.settings.get('activeMode');
+    } catch (e) { out.error = e.message + ' ' + e.stack; }
+    out.log = entries.slice(-80).map((e) => new Date(e.time).toTimeString().slice(0, 8) + ' ' + e.level + ' ' + e.area + ': ' + e.message + (e.data ? ' ' + String(e.data).slice(0, 300) : ''));
+    document.documentElement.setAttribute('data-ps-probe', JSON.stringify(out));
   });
 
   add('info', 'app', 'Ps On Gartic ' + ps.version + ' loaded');

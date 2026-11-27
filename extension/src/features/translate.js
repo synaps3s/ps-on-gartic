@@ -1,9 +1,5 @@
-// Translates what the previous player wrote into your language.
-//
-// It uses the translator built into Chrome, which works on your computer:
-// nothing anyone writes is sent anywhere. The first time a pair of
-// languages is needed Chrome has to download it once, and Chrome only
-// allows that after a click, so in that case a button asks for it.
+// Translates the previous player's text with Chrome's on-device Translator.
+// A new language pair must be downloaded once, and Chrome allows that only from a click.
 
 (() => {
   const ps = window.PsOnGartic;
@@ -26,7 +22,7 @@
   };
   const HINTS = [[/ñ/, 'es'], [/[ãõç]/, 'pt'], [/[ßäöü]/, 'de'], [/[èòàù]/, 'it'], [/[êâîôû]/, 'fr']];
 
-  // Our own guess, for when Chrome's language detector isn't there
+  // fallback when Chrome's LanguageDetector is missing
   function guess(text) {
     for (const [re, code] of SCRIPTS) if (re.test(text)) return code;
     const words = text.toLowerCase().split(/[^a-zà-ÿ']+/).filter(Boolean);
@@ -50,9 +46,7 @@
     return guess(text);
   }
 
-  // One piece of text -> { status, from, translated }. status is 'done',
-  // 'same' (already your language), 'needs-download', 'unknown',
-  // 'unavailable' or 'failed'.
+  // -> { status, from, translated }; status: 'done', 'same', 'needs-download', 'unknown', 'unavailable', 'failed'
   async function text(original) {
     const to = ps.settings.get('translateTo');
     if (!('Translator' in self)) return { status: 'unavailable' };
@@ -92,8 +86,7 @@
     update({ from: r.from || '', translated: r.translated || '', status: r.status });
   }
 
-  // Called from a click, so Chrome lets the language pack download.
-  // which: what text() said needed it (the prompt's, if left out)
+  // must run from a click; which: a text() result (default: the prompt's)
   async function download(which) {
     const need = which || pending;
     if (!need || !need.pair) return;
@@ -113,7 +106,7 @@
 
   ps.translate = { current: () => ({ ...prompt }), run, text, download, guess };
 
-  // What the previous player wrote comes with the start of the turn
+  // the previous player's text arrives with the turn
   ps.on('turn', (turn) => {
     const p = turn && turn.previous;
     const t = typeof p === 'string' ? p : p && typeof p.data === 'string' ? p.data : p && typeof p.text === 'string' ? p.text : '';

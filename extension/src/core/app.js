@@ -1,5 +1,4 @@
-// The one thing every other file shares: window.PsOnGartic.
-// Each file adds its own part to it, in the order manifest.json lists them.
+// Shared namespace; every file extends it, in manifest.json order.
 
 (() => {
   if (window.PsOnGartic) return;
@@ -8,10 +7,9 @@
 
   window.PsOnGartic = {
     name: 'Ps On Gartic',
-    version: '0.1.2',
+    version: '0.18.0',
     author: 'synaps3s',
 
-    // A tiny message board: one part says something happened, others react.
     on(event, fn) {
       (listeners[event] = listeners[event] || []).push(fn);
     },

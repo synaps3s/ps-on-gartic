@@ -1,5 +1,4 @@
-// Opens the fake Gartic in a hidden Chrome with Ps On Gartic loaded,
-// exactly in the order manifest.json lists the files.
+// Loads the extension on the fake Gartic (mock/) in headless Chrome, in manifest.json order.
 
 const fs = require('fs');
 const path = require('path');
@@ -12,7 +11,7 @@ const OUT = path.join(__dirname, 'output');
 function writePage() {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension', 'manifest.json'), 'utf8'));
   const main = manifest.content_scripts.find((c) => c.world === 'MAIN');
-  // what src/bridge.js does in Chrome: say where the extension's files are
+  // stands in for src/bridge.js
   const bridge = '<script>document.documentElement.dataset.psOnGarticBase = "../../extension/";</script>';
   const tags = bridge + main.js.map((f) => '<script src="../../extension/' + f + '"></script>').join('\n');
   const html = fs.readFileSync(path.join(MOCK, 'gartic.html'), 'utf8').replace('<!-- extension -->', tags);

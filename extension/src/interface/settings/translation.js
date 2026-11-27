@@ -1,5 +1,3 @@
-// Settings › Translation: what to translate, into what, and a box to try it.
-
 (() => {
   const ps = window.PsOnGartic;
   const { el, icon } = ps.ui;

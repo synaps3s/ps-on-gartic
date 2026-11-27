@@ -1,0 +1,62 @@
+// Gartic's moderator page (mod.garticphone.com/<language>/<modCode>, build EMfMudoFpUSPEDWgf41P0),
+// recorded in the lab (recordings/2026-11-27-20-40-38-mod-host). Each turn the server sends
+// 7,38 {turnNum, list: [{id, user, type (2 sentence, 1 drawing), data}]}; the page shows a card
+// per item (div.optionRate, its onClick blocks or lets it through, class Rate_block when blocked)
+// and Confirm sends 7 [turnNum, blocked ids]. Unconfirmed, the server goes on after about 17 s.
+
+(() => {
+  const ps = window.PsOnGartic;
+  const $ = (q) => document.querySelector(q);
+  const TYPE = { drawing: 1, text: 2 };
+
+  const site = () => /^mod\./.test(location.hostname);
+  const rate = () => $('[class*="Rate_rate"]');
+
+  // the page component's props: { lang, socket, data: { turnNum, list } }
+  function props() {
+    const r = rate();
+    return r ? ps.lobby.propsOf(r, (x) => x.data && Array.isArray(x.data.list), 8) : null;
+  }
+
+  // cards are drawn in list order, sentences and drawings only
+  function cards() {
+    const p = props();
+    if (!p) return [];
+    const items = p.data.list.filter((x) => x.type === TYPE.text || x.type === TYPE.drawing);
+    const els = [...document.querySelectorAll('.optionRate')];
+    return items.map((item, i) => ({
+      item,
+      el: els[i] || null,
+      blocked: !!els[i] && [...els[i].classList].some((c) => c.includes('Rate_block')),
+    }));
+  }
+
+  function state() {
+    const p = props();
+    if (!p) return null;
+    return { turnNum: p.data.turnNum, cards: cards() };
+  }
+
+  // what Gartic's page says when there's nothing to check (waiting, album, ended)
+  function message() {
+    const root = $('#__next');
+    if (!root) return [];
+    return root.innerText.split('\n').map((x) => x.trim()).filter((x) => x && !/^gartic phone mod$/i.test(x)).slice(0, 4);
+  }
+
+  function toggle(id) {
+    const c = cards().find((x) => x.item.id === id);
+    if (!c || !c.el) return false;
+    c.el.click();
+    return true;
+  }
+
+  function confirm() {
+    const b = $('[class*="Rate_bottom"] button');
+    if (!b) return false;
+    b.click();
+    return true;
+  }
+
+  ps.modPage = { TYPE, site, here: () => !!rate() || site(), rating: () => !!props(), state, toggle, confirm, message };
+})();

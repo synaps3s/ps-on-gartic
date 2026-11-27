@@ -1,5 +1,4 @@
-// The big windows (Settings, Debug, Changelog): one at a time, in the
-// middle of the screen. Click outside, press Esc or the X to close.
+// Modal windows, one at a time.
 
 (() => {
   const ps = window.PsOnGartic;
@@ -17,7 +16,16 @@
   function show({ title, iconName, body, onClose, wide }) {
     close();
     const content = el('div', { class: 'window-body' + (wide ? ' flush' : '') });
-    const refresh = () => { content.replaceChildren(...[].concat(body(refresh))); };
+    // keeps scroll positions
+    const refresh = () => {
+      const scrolled = [content, ...content.querySelectorAll('.settings-body, .settings-nav, .log')]
+        .map((e) => [e === content ? null : '.' + e.classList[0], e.scrollTop]);
+      content.replaceChildren(...[].concat(body(refresh)));
+      for (const [sel, top] of scrolled) {
+        const e = sel ? content.querySelector(sel) : content;
+        if (e && top) e.scrollTop = top;
+      }
+    };
     const box = el('div', { class: 'window' + (wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1' },
       el('div', { class: 'window-head' },
         icon(iconName),

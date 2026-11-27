@@ -1,5 +1,3 @@
-// Settings › What's new: the changelog.
-
 (() => {
   const ps = window.PsOnGartic;
   const { el } = ps.ui;

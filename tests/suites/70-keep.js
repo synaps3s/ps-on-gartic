@@ -1,0 +1,59 @@
+// features/keep-drawings.js
+
+const { open } = require('../lib');
+
+// fake two-way Gartic socket
+const connect = () => {
+  const ws = new EventTarget();
+  Object.setPrototypeOf(ws, WebSocket.prototype);
+  Object.defineProperty(ws, 'readyState', { value: 1 });
+  window.__ws = ws;
+  ws.send('42[2,5]');
+};
+
+module.exports = {
+  'your drawing is kept when the turn ends, theirs as soon as you see it': async (t) => {
+    const g = t.page(await open());
+    const kept = await g.ps(async (setup) => {
+      new Function('return ' + setup)()();
+      const ws = window.__ws;
+      const hear = (m) => ws.dispatchEvent(new MessageEvent('message', { data: m }));
+      // turn 0: own drawing
+      hear('42[2,11,' + JSON.stringify({ turnNum: 0, screen: 5, previous: null }) + ']');
+      ws.send('42[2,7,' + JSON.stringify({ t: 0, d: 3, v: [1, 1, ['#ff0000', 20, 10], 100, 100, 300, 0, 0, 200] }) + ']');
+      ws.send('42[2,7,' + JSON.stringify({ t: 0, d: 1, v: [6, 2, ['#0050cd', 4, 10], 600, 300, 900, 600] }) + ']');
+      await new Promise((r) => setTimeout(r, 300));
+      // turn 1: describe someone else's drawing
+      const theirs = [[1, 7, ['#000000', 12, 10], 50, 50, 400, 400], [8, 8, ['#11b03c', 10], 0, 700, 1516, 148, 0]];
+      hear('42[2,11,' + JSON.stringify({ turnNum: 1, screen: 3, previous: { user: { nick: 'Ann' }, data: theirs } }) + ']');
+      // the album repeats both
+      hear('42[2,9,' + JSON.stringify({ id: 0, user: { nick: 'Ann' }, data: theirs }) + ']');
+      return PsOnGartic.keep.all().map((k) => ({ key: k.key, by: k.by, w: k.canvas.width, h: k.canvas.height }));
+    }, '(' + connect.toString() + ')');
+    t.eq(kept.map((k) => k.key), ['mine-0', 'theirs-1'], 'mine and theirs, no doubles from the album');
+    t.eq([kept[0].w, kept[0].h], [1516, 848], 'full size');
+    t.eq(kept[1].by, 'Ann', 'the album says who drew it');
+    const px = await g.ps(() => {
+      const c = PsOnGartic.keep.all()[0].canvas.getContext('2d');
+      const at = (x, y) => Array.from(c.getImageData(x, y, 1, 1).data.slice(0, 3));
+      return { line: at(250, 100), box: at(750, 450), white: at(1400, 50) };
+    });
+    t.eq(px, { line: [255, 0, 0], box: [0, 80, 205], white: [255, 255, 255] }, 'drawn like Gartic draws it');
+  },
+
+  '"This game" shows them, to save or copy': async (t) => {
+    const g = t.page(await open());
+    await g.ps(async (setup) => {
+      new Function('return ' + setup)()();
+      const hear = (m) => window.__ws.dispatchEvent(new MessageEvent('message', { data: m }));
+      hear('42[2,11,' + JSON.stringify({ turnNum: 2, screen: 3, previous: { data: [[1, 3, ['#000000', 12, 10], 50, 50, 300, 300]] } }) + ']');
+    }, '(' + connect.toString() + ')');
+    await g.page.waitForTimeout(400);
+    t.eq(await g.page.locator('.paperbar button:has-text("This game")').innerText(), 'This game (1)', 'counted under the paper');
+    await g.page.click('.paperbar button:has-text("This game")');
+    t.eq(await g.page.locator('.window .kept').count(), 1, 'one drawing in the window');
+    t.ok((await g.page.locator('.window .kept').innerText()).includes('From another player, turn 3'), 'says where it comes from');
+    const [download] = await Promise.all([g.page.waitForEvent('download'), g.page.click('.window .kept button:has-text("Save")')]);
+    t.ok(/^gartic-\d+-theirs-turn-3-0\.png$/.test(download.suggestedFilename()), 'saved as ' + download.suggestedFilename());
+  },
+};

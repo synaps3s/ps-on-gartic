@@ -1,4 +1,3 @@
-// The only file that runs on Chrome's side instead of Gartic's page: it
-// tells the rest where the extension's own files (the fonts) are.
+// Isolated-world script: passes the extension's base URL (fonts) to the page.
 
 document.documentElement.dataset.psOnGarticBase = chrome.runtime.getURL('');

@@ -1,11 +1,8 @@
-// Settings › Layout: which side things go, panel width, what starts open.
-
 (() => {
   const ps = window.PsOnGartic;
   const { el } = ps.ui;
   const s = ps.settings;
 
-  // A tiny drawing of the screen: tools, paper, colour panel
   function layoutCard(value, label) {
     const on = s.get('layout') === value;
     const tools = el('i', { class: 'mini-tools' }), paper = el('i', { class: 'mini-paper' }), side = el('i', { class: 'mini-side' });

@@ -1,71 +1,246 @@
-// The panel with colour, size and opacity. It can be folded away, and
-// made wider or narrower by dragging its edge.
-//
-// It's built once and then only its values change, so a slider you're
-// dragging or a number you're typing is never thrown away under you.
+// Colour (picker, Gartic's palette, recent), brushes and layers.
 
 (() => {
   const ps = window.PsOnGartic;
   const { el, icon } = ps.ui;
   const FALLBACK = ['#000000', '#666666', '#0050CD', '#FFFFFF', '#AAAAAA', '#26C9FF', '#017420', '#990000', '#964112', '#11B03C',
     '#FF0013', '#FF7829', '#B0701C', '#99004E', '#CB5A57', '#FFC126', '#FF008F', '#FEAFA8', '#5A0089', '#7B1DFC'];
-  const MAX_SIZE = 100;
 
   let panel = null;
   const p = {};
   let paletteKey = '', recentKey = '';
+  let hsv = { h: 0, s: 0, v: 0 };
+  let dragging = null;
+
+  let previewKey = '';
+  let moving = null;   // layer being dragged: { id, row, y0, rows, mids, slot }
+  let renaming = false;
+  let shownLayer = null;
+
+  function pickBrush(id) {
+    ps.settings.set('brush', id);
+    if (ps.settings.get('layer') === 'sketch') ps.settings.set('layer', 'drawing');
+    if (ps.gartic.selectedTool() !== 'pen') ps.controls.tool('pen');
+  }
 
   const swatch = (c) => el('button', { class: 'swatch', style: { background: c }, 'aria-label': c, title: c, 'data-colour': c, onclick: () => ps.controls.setColour(c) });
 
-  function pickFromScreen() {
-    if (!('EyeDropper' in window)) { ps.log.warn('interface', 'This browser has no eyedropper'); return; }
-    new window.EyeDropper().open().then((r) => ps.controls.setColour(r.sRGBHex)).catch(() => {});
+  // ----- colour maths -----
+
+  function toHsv(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+    let h = 0;
+    if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return { h: (h * 60 + 360) % 360, s: max ? d / max : 0, v: max };
   }
 
-  function sizeFrom(input) {
-    const n = Math.round(+input.value);
-    if (!n || n < 1) return null;
-    return Math.min(MAX_SIZE, n);
+  function toHex({ h, s, v }) {
+    const f = (n) => {
+      const k = (n + h / 60) % 6;
+      return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))));
+    };
+    return '#' + [f(5), f(3), f(1)].map((x) => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+
+  function showPicker() {
+    p.sv.style.setProperty('--hue', hsv.h);
+    p.sv.style.setProperty('--sx', hsv.s);
+    p.sv.style.setProperty('--vy', 1 - hsv.v);
+    p.hue.style.setProperty('--hx', hsv.h / 360);
+  }
+
+  // Gartic gets the colour on release only, so it isn't flooded with colours
+  function drag(part) {
+    const read = (e) => {
+      const r = (part === 'sv' ? p.sv : p.hue).getBoundingClientRect();
+      const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+      if (part === 'sv') { hsv.s = x; hsv.v = 1 - y; } else hsv.h = x * 359.9;
+      showPicker();
+      const hex = toHex(hsv);
+      p.chip.style.background = hex;
+      p.hex.textContent = hex;
+    };
+    return {
+      onpointerdown: (e) => { e.currentTarget.setPointerCapture(e.pointerId); dragging = part; read(e); },
+      onpointermove: (e) => { if (dragging === part) read(e); },
+      onpointerup: (e) => { if (dragging !== part) return; read(e); dragging = null; ps.controls.setColour(toHex(hsv)); },
+    };
   }
 
   function build() {
+    paletteKey = recentKey = '';
     p.custom = el('input', { type: 'color', 'aria-label': ps.t('colour.custom'), onchange: (e) => ps.controls.setColour(e.target.value) });
-    p.chip = el('button', { class: 'chip', title: ps.t('colour.custom'), 'aria-label': ps.t('colour.custom'), onclick: () => p.custom.click() });
+    p.chip = el('span', { class: 'chip' });
     p.hex = el('span', { class: 'hex' });
+    p.sv = el('div', { class: 'sv', role: 'slider', 'aria-label': ps.t('colour.shade'), ...drag('sv') });
+    p.hue = el('div', { class: 'hue', role: 'slider', 'aria-label': ps.t('colour.hue'), ...drag('hue') });
     p.palette = el('div', { class: 'swatches' });
+    p.palName = el('b');
+    p.palCount = el('small');
+    p.palPick = el('button', { class: 'pick pal-pick', 'aria-haspopup': 'listbox', 'aria-label': ps.t('palette.title'), onclick: (e) => { e.stopPropagation(); paletteList(); } },
+      icon('palette'), p.palName, p.palCount, icon('more'));
+    p.credit = el('div', { class: 'pal-credit' });
     p.recentName = el('div', { class: 'small-name' }, ps.t('colour.recent'));
     p.recent = el('div', { class: 'swatches recent' });
     p.fold = el('button', { class: 'btn small', 'aria-label': ps.t('panel.hide'), title: ps.t('panel.hide'), onclick: () => ps.settings.set('panelsOpen', false) });
 
-    p.presets = el('div', { class: 'presets' }, ps.gartic.SIZES.map((n) => el('button', {
-      class: 'preset', 'data-size': String(n), 'aria-label': ps.t('size.value', { n }), title: ps.t('size.value', { n }),
-      onclick: () => ps.controls.setSize(n),
-    }, el('i', { class: 'dot', style: { width: (3 + n / 3) + 'px', height: (3 + n / 3) + 'px' } }))));
-    p.sizeRange = el('input', { type: 'range', min: '1', max: String(MAX_SIZE), 'aria-label': ps.t('size.title'),
-      oninput: (e) => { p.sizeNumber.value = e.target.value; },
-      onchange: (e) => ps.controls.setSize(+e.target.value) });
-    p.sizeNumber = el('input', { type: 'number', class: 'number', min: '1', max: String(MAX_SIZE), 'aria-label': ps.t('size.type'),
-      onchange: (e) => { const n = sizeFrom(e.target); if (n) ps.controls.setSize(n); else update(); },
-      onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); e.stopPropagation(); } });
-    p.opRange = el('input', { type: 'range', min: '1', max: '10', 'aria-label': ps.t('opacity.title'),
-      oninput: (e) => { p.opValue.textContent = e.target.value * 10 + '%'; ps.controls.setOpacity(+e.target.value); } });
-    p.opValue = el('span', { class: 'value' });
+    previewKey = '';
+    p.brushName = el('span', { class: 'aside' });
+    p.brushes = el('div', { class: 'brush-list' }, ps.brushes.groups.map((g) => el('div', { class: 'brush-group' },
+      el('h3', null, ps.t('brush.group.' + g.id)), ...g.brushes.map(brushRow))));
+    p.replay = el('div', { class: 'replay' });
+
+    p.addLayer = el('button', { class: 'btn small', title: ps.t('layer.add'), 'aria-label': ps.t('layer.add'), onclick: () => ps.layers.add() }, icon('plus'));
+    p.layers = el('div', { class: 'layers' });
 
     panel = el('aside', { class: 'side', 'aria-label': ps.t('panel.title') },
       el('section', { 'aria-label': ps.t('colour.title') },
-        el('h2', null, ps.t('colour.title'), p.fold),
-        el('div', { class: 'current' }, p.chip, p.hex,
-          el('button', { class: 'btn line square', title: ps.t('colour.dropper'), 'aria-label': ps.t('colour.dropper'), onclick: pickFromScreen }, icon('dropper')),
-          p.custom),
-        p.palette, p.recentName, p.recent),
-      el('section', { 'aria-label': ps.t('size.brush') },
-        el('h2', null, ps.t('size.brush')),
-        p.presets,
-        el('div', { class: 'rows' },
-          el('span', null, ps.t('size.title')), p.sizeRange, p.sizeNumber,
-          el('span', null, ps.t('opacity.title')), p.opRange, p.opValue)));
+        el('h2', null, ps.t('colour.title'), el('span', { class: 'aside' }, p.chip, p.hex), p.fold),
+        p.sv, p.hue, p.custom,
+        el('div', { class: 'pal-head' }, el('span', { class: 'small-name' }, ps.t('palette.label')), p.palPick), p.palette, p.credit, p.recentName, p.recent),
+      ps.animationPanel.build(),
+      el('section', { class: 'grow brushes-section', 'aria-label': ps.t('brush.title') },
+        el('h2', null, ps.t('brush.title'), p.brushName),
+        p.brushes, p.replay),
+      el('section', { class: 'grow layers-section', 'aria-label': ps.t('layer.title') },
+        el('h2', { title: ps.t('layer.note') }, ps.t('layer.title'), el('span', { class: 'aside' }), p.addLayer),
+        p.layers));
+    drawLayers();
     update();
     return panel;
+  }
+
+  // the palettes, each with its strip of colours; the last line opens the Palettes window
+  function paletteList() {
+    const P = ps.palettes;
+    const row = (pal) => [pal.id, P.nameOf(pal), ps.t('palette.colours', { n: pal.c.length }) + (pal.by ? ', ' + pal.by : ''), ps.paletteWindow.strip(pal.c)];
+    const choices = [row(P.current(FALLBACK).id === 'gartic' ? P.current(FALLBACK) : P.byId('gartic', FALLBACK)),
+      [null, ps.t('palette.group.yours')], ...P.own().map(row), ['__window', ps.t('palette.manage')],
+      ...P.READY.flatMap((g) => [[null, ps.t('palette.group.' + g.group)], ...g.list.map(row)])];
+    ps.ui.showList(p.palPick, { label: ps.t('palette.title'), choices, get: () => ps.settings.get('palette'),
+      set: (v) => { if (v === '__window') ps.paletteWindow.open(ps.palettes.isOwn(ps.settings.get('palette')) ? ps.settings.get('palette') : null); else ps.settings.set('palette', v); } });
+  }
+
+  // ----- brushes -----
+
+  function brushRow(id) {
+    return el('button', { class: 'brush', 'data-brush': id, title: ps.t('brush.' + id + '.note'), onclick: () => pickBrush(id) },
+      el('span', { class: 'name' }, ps.t('brush.' + id)), el('canvas', { class: 'stroke', 'aria-hidden': 'true' }));
+  }
+
+  // as they come out in Gartic, in the text colour; again when the width or the theme changes
+  function drawPreviews() {
+    const first = p.brushes.querySelector('.stroke');
+    const w = first ? first.clientWidth : 0;
+    if (!w) return;
+    const colour = getComputedStyle(panel).color, dpr = window.devicePixelRatio || 1;
+    const key = [colour, w, dpr].join('|');
+    if (key === previewKey) return;
+    previewKey = key;
+    for (const c of p.brushes.querySelectorAll('.stroke')) {
+      c.width = Math.round(c.clientWidth * dpr);
+      c.height = Math.round(c.clientHeight * dpr);
+      ps.brushes.preview(c.parentNode.dataset.brush, c, colour);
+    }
+  }
+
+  // ----- layers: Sketch on top, waiting layers, Drawing at the bottom -----
+
+  function drawLayers() {
+    if (!p.layers || moving || renaming) return;
+    const at = ps.settings.get('layer');
+    const sketchEye = el('button', { class: 'eye', title: ps.t('layer.showHide'), 'aria-label': ps.t('layer.showHide'),
+      onclick: (e) => { e.stopPropagation(); ps.settings.set('sketchShown', !ps.settings.get('sketchShown')); } }, icon(ps.settings.get('sketchShown') ? 'eye' : 'eyeOff'));
+    const sketch = el('div', { class: 'layer' + (at === 'sketch' ? ' on' : ''), role: 'button', tabindex: '0', onclick: () => ps.settings.set('layer', 'sketch') },
+      sketchEye,
+      el('div', { class: 'name' }, el('b', null, ps.t('layer.sketch')), el('small', null, ps.t('layer.sketch.note'))),
+      el('button', { class: 'btn small', title: ps.t('layer.clear'), 'aria-label': ps.t('layer.clear'), onclick: (e) => { e.stopPropagation(); ps.brushes.clearSketch(); } }, icon('trash')));
+    const drawing = el('div', { class: 'layer' + (at === 'drawing' ? ' on' : ''), role: 'button', tabindex: '0', onclick: () => ps.settings.set('layer', 'drawing') },
+      el('span', { class: 'eye still' }, icon('eye')),
+      el('div', { class: 'name' }, el('b', null, ps.t('layer.drawing')), el('small', null, ps.t('layer.drawing.note'))));
+    const top = p.layers.scrollTop;
+    p.layers.replaceChildren(sketch, ...ps.layers.list().slice().reverse().map((l) => waitingRow(l, at === l.id)), drawing);
+    p.layers.scrollTop = top;
+    // the picked layer in view, scrolling the list only (a new one may be out of sight)
+    const row = p.layers.querySelector('.layer.on');
+    if (row && at !== shownLayer) {
+      const r = row.offsetTop, list = p.layers;
+      if (r < list.scrollTop) list.scrollTop = r;
+      else if (r + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = r + row.offsetHeight - list.clientHeight;
+    }
+    shownLayer = at;
+  }
+
+  function waitingRow(l, on) {
+    const n = ps.layers.pieces(l.id);
+    const info = !l.shown ? ps.t('layer.hidden') : n ? ps.t('layer.waiting.count', { n, s: ps.layers.seconds(l.id) })
+      : ps.layers.sending() ? ps.t('layer.sending') : ps.t('layer.waiting');
+    const name = el('b', null, l.name);
+    const row = el('div', {
+      class: 'layer waiting' + (on ? ' on' : '') + (l.shown ? '' : ' hidden-layer'), role: 'button', tabindex: '0', 'data-layer': l.id,
+      onclick: () => ps.settings.set('layer', l.id),
+      onkeydown: (e) => {
+        if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+        e.preventDefault();
+        const i = ps.layers.list().findIndex((x) => x.id === l.id);
+        ps.layers.move(l.id, i + (e.key === 'ArrowUp' ? 1 : -1));
+      },
+    },
+      el('button', { class: 'eye', title: ps.t('layer.showHide'), 'aria-label': ps.t('layer.showHide'), onclick: (e) => { e.stopPropagation(); ps.layers.toggle(l.id); } }, icon(l.shown ? 'eye' : 'eyeOff')),
+      el('div', { class: 'name', title: ps.t('layer.rename'), ondblclick: (e) => { e.stopPropagation(); rename(l, name); } }, name, el('small', null, info)),
+      el('button', { class: 'btn small', title: ps.t('layer.send'), 'aria-label': ps.t('layer.send'), disabled: !n || !l.shown,
+        onclick: (e) => { e.stopPropagation(); ps.layers.send(l.id); } }, icon('merge')),
+      el('button', { class: 'btn small', title: ps.t('layer.delete'), 'aria-label': ps.t('layer.delete'), onclick: (e) => { e.stopPropagation(); ps.layers.remove(l.id); } }, icon('trash')),
+      el('span', { class: 'grip', title: ps.t('layer.move'), onpointerdown: (e) => dragStart(e, l.id) }, icon('grip')));
+    return row;
+  }
+
+  function rename(l, name) {
+    renaming = true;
+    const stop = (e) => e.stopPropagation();
+    const input = el('input', { class: 'rename', type: 'text', value: l.name, maxlength: '40', onclick: stop, onpointerdown: stop, onkeyup: stop,
+      onkeydown: (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') input.blur();
+        else if (e.key === 'Escape') { input.value = l.name; input.blur(); }
+      },
+      onblur: () => { renaming = false; ps.layers.rename(l.id, input.value); drawLayers(); } });
+    name.replaceWith(input);
+    input.focus();
+    input.select();
+  }
+
+  // the row follows the pointer; dropped, it takes the place it's over
+  function dragStart(e, id) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const grip = e.currentTarget, row = grip.closest('.layer');
+    const rows = [...p.layers.querySelectorAll('.layer.waiting')];
+    moving = { id, row, y0: e.clientY, rows, mids: rows.map((r) => { const b = r.getBoundingClientRect(); return b.top + b.height / 2; }), slot: rows.indexOf(row) };
+    row.classList.add('dragging');
+    grip.setPointerCapture(e.pointerId);
+    grip.onpointermove = (ev) => {
+      const dy = ev.clientY - moving.y0;
+      row.style.transform = 'translateY(' + dy + 'px)';
+      const mid = moving.mids[moving.rows.indexOf(row)] + dy;
+      moving.slot = moving.rows.filter((r, i) => r !== row && moving.mids[i] < mid).length;
+      moving.rows.forEach((r) => r.classList.remove('drop-above', 'drop-below'));
+      const others = moving.rows.filter((r) => r !== row);
+      if (others[moving.slot]) others[moving.slot].classList.add('drop-above');
+      else if (others.length) others[others.length - 1].classList.add('drop-below');
+    };
+    grip.onpointerup = grip.onpointercancel = () => {
+      grip.onpointermove = grip.onpointerup = grip.onpointercancel = null;
+      const d = moving;
+      moving = null;
+      // rows are top first, the list bottom first
+      ps.layers.move(d.id, d.rows.length - 1 - d.slot);
+      drawLayers();
+    };
   }
 
   function update() {
@@ -74,15 +249,24 @@
     panel.classList.toggle('at-left', side === 'left');
     panel.classList.toggle('at-right', side === 'right');
     panel.style.width = ps.settings.get('panelsWidth') + 'px';
-    p.fold.replaceChildren(icon(side === 'right' ? 'right' : 'left'));
+    p.fold.replaceChildren(icon(side === 'right' ? 'unfold' : 'fold'));
 
     const colour = ps.controls.colour();
-    p.chip.style.background = colour;
-    p.hex.textContent = colour;
+    if (!dragging) {
+      p.chip.style.background = colour;
+      p.hex.textContent = colour;
+      // greys have no hue: keep the strip where it was
+      const next = toHsv(colour);
+      hsv = { h: next.s ? next.h : hsv.h, s: next.s, v: next.v };
+      showPicker();
+    }
     p.custom.value = colour.toLowerCase();
 
-    const palette = ps.controls.palette();
-    const list = palette.length ? palette : FALLBACK;
+    const pal = ps.palettes.current(FALLBACK);
+    const list = pal.c;
+    p.palName.textContent = ps.palettes.nameOf(pal);
+    p.palCount.textContent = String(list.length);
+    p.credit.textContent = pal.by ? ps.t('palette.creditBy', { name: ps.palettes.nameOf(pal), by: pal.by }) : '';
     if (list.join() !== paletteKey) { paletteKey = list.join(); p.palette.replaceChildren(...list.map(swatch)); }
     const recent = ps.settings.get('recentColours');
     if (recent.join() !== recentKey) { recentKey = recent.join(); p.recent.replaceChildren(...recent.map(swatch)); }
@@ -90,20 +274,24 @@
     p.recent.classList.toggle('hidden', !recent.length);
     for (const b of panel.querySelectorAll('.swatch')) b.classList.toggle('on', b.dataset.colour === colour);
 
-    const size = ps.controls.size();
-    for (const b of p.presets.children) b.classList.toggle('on', +b.dataset.size === size);
-    const root = ps.ui.host() && ps.ui.host().shadowRoot;
-    const focused = root && root.activeElement;
-    if (focused !== p.sizeRange) p.sizeRange.value = String(Math.min(size, MAX_SIZE));
-    if (focused !== p.sizeNumber) p.sizeNumber.value = String(size);
-
-    const op = ps.controls.opacity();
-    if (focused !== p.opRange) p.opRange.value = String(op);
-    p.opValue.textContent = op * 10 + '%';
+    const brush = ps.settings.get('brush');
+    for (const b of p.brushes.querySelectorAll('.brush')) { const on = b.dataset.brush === brush; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+    p.brushName.textContent = ps.t('brush.' + brush);
+    p.brushes.classList.toggle('idle', ps.gartic.selectedTool() !== 'pen');
+    p.replay.textContent = ps.brushes.isLine(brush) && ps.brushes.effectOf(brush) !== 'pixel' ? ps.t('brush.replay.line') : ps.t('brush.replay.fill');
+    drawPreviews();
   }
 
   ps.on('gartic-changed', update);
-  ps.on('settings', (k) => { if (['recentColours', 'layout', 'panelsWidth', '*'].includes(k)) update(); });
+  ps.on('settings', (k) => {
+    if (['recentColours', 'layout', 'panelsWidth', 'brush', 'theme', 'size', 'palette', 'customPalettes', '*'].includes(k)) update();
+    if (['layer', 'layers', 'sketchShown', '*'].includes(k)) drawLayers();
+  });
+  ps.on('layers', drawLayers);
 
-  ps.sidePanel = { build, update, width: () => (panel ? panel.offsetWidth : 0) };
+  ps.sidePanel = {
+    build, update,
+    pickAny: () => p.custom && p.custom.click(),
+    width: () => (panel ? panel.offsetWidth : 0),
+  };
 })();

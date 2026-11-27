@@ -1,5 +1,4 @@
-// Hides the faded Gartic Phone logo behind the paper. It's only a
-// background on your screen: it was never part of the drawing.
+// Hides the faded Gartic Phone logo behind the paper (page background, not the drawing).
 
 (() => {
   const ps = window.PsOnGartic;

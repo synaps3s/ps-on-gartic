@@ -1,18 +1,11 @@
-// Gartic's connection to its server.
-//
-// Gartic's server keeps about 16 pieces every 2 seconds from each player
-// and quietly throws away the rest (a piece is one line, shape or bucket
-// fill). Those pieces are still on your screen, but missing from the
-// album. So every piece waits here until it can go out safely under that
-// limit, in order, and anything sent after it (like Done) waits too.
-//
-// It also listens: the start of each turn says what the previous player
-// wrote, and at the end the album says which of our pieces made it.
+// Gartic's server keeps ~16 pieces per 2 s per player and silently drops the rest (still on
+// screen, missing from the album): new pieces are queued under that limit, and anything sent
+// after them (e.g. Done) waits too. Also reads turn starts and album pages.
 
 (() => {
   const ps = window.PsOnGartic;
 
-  const LIMITS = [[2600, 12], [700, 4]]; // [milliseconds, at most this many new pieces]
+  const LIMITS = [[2600, 12], [700, 4]]; // [window ms, max new pieces]
   const isDraw = (d) => typeof d === 'string' && d.startsWith('42[2,7,');
   const isNewPiece = (d) => isDraw(d) && /^42\[2,7,\{"t":-?\d+,"d":1,/.test(d);
   const isPing = (d) => d === '2' || d === '3';
@@ -62,7 +55,7 @@
     ps.emit('sending', 0);
   }
 
-  // Keep our pieces of this turn, to check them against the album later
+  // our pieces per turn, checked against the album later
   function remember(d) {
     try {
       const m = JSON.parse(d.slice(2))[2];
@@ -84,12 +77,15 @@
         ps.log.info('socket', 'New turn ' + turn.turnNum);
         ps.emit('turn', turn);
       } catch (err) { ps.log.error('socket', 'Could not read the start of the turn', err); }
-    } else if (d.startsWith('42[2,9,') && d.includes('"data":[')) {
-      try { checkAlbum(JSON.parse(d.slice(2))[2]); } catch (err) { ps.log.error('socket', 'Could not read the album', err); }
+    } else if (d.startsWith('42[2,9,') && d.includes('"data":')) {
+      try {
+        const page = JSON.parse(d.slice(2))[2];
+        ps.emit('album-page', page);
+        if (page && Array.isArray(page.data)) checkAlbum(page);
+      } catch (err) { ps.log.error('socket', 'Could not read the album', err); }
     }
   }
 
-  // One drawing of the album: if it's one of ours, how many pieces made it?
   function checkAlbum(page) {
     if (!page || !Array.isArray(page.data) || !page.data.length) return;
     const there = new Set(page.data.map((p) => JSON.stringify(p)));
@@ -108,7 +104,15 @@
     }
   }
 
+  // highest piece id seen, so injected pieces never collide
+  let maxId = 0;
+  function noteId(d) {
+    const m = isDraw(d) && d.match(/^42\[2,7,\{"t":-?\d+,"d":[13],"v":\[\d+,(\d+)/);
+    if (m && +m[1] > maxId) maxId = +m[1];
+  }
+
   WebSocket.prototype.send = function (d) {
+    noteId(d);
     if (socket !== this && typeof d === 'string' && d.startsWith('42')) {
       socket = this;
       try {
@@ -129,6 +133,17 @@
 
   ps.socket = {
     waiting: () => queue.length,
+    // in send order, undone pieces left out
+    mine(t) {
+      const pieces = turns.get(t);
+      return pieces ? [...pieces.values()].map((p) => JSON.parse(p)) : [];
+    },
+    turnsDrawn: () => [...turns.keys()],
+    maxId: () => maxId,
+    recent() {
+      const now = performance.now();
+      return sentAt.filter((t) => now - t <= LIMITS[0][0]).length;
+    },
     turn: () => turn,
   };
 })();

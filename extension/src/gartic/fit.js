@@ -1,14 +1,6 @@
-// Makes Gartic's paper fill the space our panels leave free.
-//
-// Gartic picks its own size from the window, roughly
-//     scale = min((window width - 180) / 1150, window height / 766)
-// and uses that same scale to turn the mouse position into a point on the
-// paper. Stretching the page with CSS would put your lines in the wrong
-// place, so instead we tell Gartic a different window height for a moment
-// while it handles a resize, and it picks the scale we want itself. Then
-// we slide its screen over so the paper sits in the middle of the free space.
-// Only the white paper is fitted: Gartic's notebook around it (the purple
-// frame, the header) goes under our panels.
+// Gartic's scale ~ min((innerWidth - 180) / 1150, innerHeight / 766), also used to map the mouse,
+// so CSS scaling would misplace lines: fake innerWidth/innerHeight during a resize event instead,
+// then translate .screen to centre the paper (the notebook frame goes under our panels).
 
 (() => {
   const ps = window.PsOnGartic;
@@ -36,7 +28,7 @@
   let lastScale = 0;
   let freeArea = null;
 
-  // Real resizes: Gartic would undo our size, so it gets ours instead
+  // real resizes would reset Gartic's scale
   window.addEventListener('resize', (e) => {
     if (!e.isTrusted || !on) return;
     e.stopImmediatePropagation();
@@ -44,9 +36,18 @@
     ps.fit.update();
   }, true);
 
+  function centre() {
+    const paper = g.core(), box = g.screenBox(), a = freeArea;
+    if (!on || !paper || !box || !a) return;
+    const r = paper.getBoundingClientRect();
+    const now = (box.style.translate || '0px 0px').split(' ').map(parseFloat);
+    const dx = a.x + a.w / 2 - (r.left + r.width / 2);
+    const dy = a.y + a.h / 2 - (r.top + r.height / 2);
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) box.style.translate = Math.round(now[0] + dx) + 'px ' + Math.round((now[1] || 0) + dy) + 'px';
+  }
+
   ps.fit = {
-    // area: the free space in window pixels, { x, y, w, h }, or null to give
-    // Gartic its own layout back
+    // area: { x, y, w, h } in window px, or null for Gartic's own layout
     set(area) {
       freeArea = area;
       ps.fit.update();
@@ -62,17 +63,9 @@
         tellGartic(scale);
         ps.stats.set('paper scale', scale.toFixed(2));
       }
-      requestAnimationFrame(() => {
-        const r = paper.getBoundingClientRect();
-        const now = (box.style.translate || '0px 0px').split(' ').map(parseFloat);
-        const dx = a.x + a.w / 2 - (r.left + r.width / 2);
-        const dy = a.y + a.h / 2 - (r.top + r.height / 2);
-        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) box.style.translate = (now[0] + dx) + 'px ' + ((now[1] || 0) + dy) + 'px';
-      });
+      requestAnimationFrame(centre);
     },
-    // Gartic sometimes works out its own size again (when a screen opens,
-    // for example) and undoes ours. If the paper isn't the size we asked
-    // for, ask again.
+    // Gartic recomputes its size on some screen changes: reapply ours
     check() {
       if (!on || !lastScale) return;
       const paper = g.core();
@@ -82,7 +75,9 @@
         ps.log.info('fit', 'Gartic changed the paper size, putting ours back');
         lastScale = 0;
         ps.fit.update();
+        return;
       }
+      centre();
     },
     off() {
       if (!on) return;
@@ -92,10 +87,18 @@
       if (box) box.style.translate = '';
       tellGartic(0);
     },
-    // Where the paper is on screen right now
     paperRect() {
       const c = g.core();
       return c ? c.getBoundingClientRect() : null;
+    },
+    // where the paper ends up once Gartic has taken our scale
+    target() {
+      const paper = g.core(), a = freeArea;
+      if (!on || !paper || !a || !paper.offsetWidth) return null;
+      const k = Math.min(a.w / paper.offsetWidth, a.h / paper.offsetHeight);
+      const w = paper.offsetWidth * k, h = paper.offsetHeight * k;
+      const left = a.x + (a.w - w) / 2, top = a.y + (a.h - h) / 2;
+      return { left, top, width: w, height: h, right: left + w, bottom: top + h };
     },
   };
 })();

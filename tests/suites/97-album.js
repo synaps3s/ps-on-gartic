@@ -1,0 +1,184 @@
+// Album screen: settings before Start, pages on the desk, Gartic's events
+
+const { open } = require('../lib');
+
+// Fake album page, as Gartic's pages/book: the store in React context, events through its emit.
+// The "server" answers Start like Gartic's (42[2,23] then 42[2,12]).
+const fakeBook = (opts) => {
+  document.querySelector('.draw').closest('.screen').innerHTML = '<div><div class="book"><button class="button-line button-exit">HOME</button><button class="sound"></button><div class="center"><div class="scrapbook"><div class="timeline"></div></div></div></div></div>';
+  const calls = window.__calls = [];
+  const users = [{ id: 1, nick: 'sad', avatar: 3, owner: true }, { id: 2, nick: 'esprit', avatar: 5 }, { id: 3, nick: 'bot', avatar: 7 }];
+  const data = window.__data = {
+    bookNum: -1, bookAutomatic: true, bookVoice: false, bookOrder: 1, bookAuthor: { id: 0, nick: '' }, timeline: [],
+    user: { id: opts.me || 1, owner: opts.host !== false }, users, turnMax: 3, background: null,
+    configs: { first: 1, animate: 2, keep: 2, score: 2, shape: 1, ...(opts.configs || {}) },
+    animationConfigs: { speed: 3, loop: 1 }, resultConfigs: { type: 1 },
+  };
+  const value = {
+    data,
+    emit(ev, v) {
+      calls.push([ev, v]);
+      if (ev === 23) Object.assign(data, { bookAutomatic: !!v.exhibition, bookVoice: !!v.narration, bookOrder: !!v.orientation, bookNum: 0, bookAuthor: users[0], timeline: [] });
+    },
+    setAnimation() {}, setFrames() {}, setResult() {},
+  };
+  document.querySelector('.book').__reactFiber$test = { memoizedProps: { className: 'book' }, return: { memoizedProps: { value }, return: null } };
+  // a page as the server sends it: first loading, then with its data
+  window.__page = (item) => {
+    const last = data.timeline[data.timeline.length - 1];
+    if (item.load || !item.type || !last || !last.load) data.timeline = [...data.timeline, item];
+    else data.timeline = [...data.timeline.slice(0, -1), item];
+  };
+};
+
+const book = async (g, opts = {}) => { await g.ps((a) => new Function('return ' + a[0])()(a[1]), [fakeBook.toString(), opts]); await g.page.waitForTimeout(700); };
+const calls = (g) => g.ps(() => __calls);
+const shadow = (g, fn) => g.ps((f) => { const sr = [...document.querySelectorAll('*')].map((e) => e.shadowRoot).find(Boolean); return new Function('sr', 'return (' + f + ')(sr)')(sr); }, fn.toString());
+const user = (id) => ({ id, nick: ['', 'sad', 'esprit', 'bot'][id], avatar: 3 });
+const LINE = [1, 7, ['#000000', 12, 10], 200, 200, 40, 10, 40, 10, 40, 10, 40, 10];
+
+module.exports = {
+  'before Start, the host picks how the albums are shown, and Start sends it to Gartic': async (t) => {
+    const g = t.page(await open());
+    await book(g);
+    t.ok(await g.page.locator('.album-screen').isVisible(), 'our album screen');
+    t.eq(await g.ps(() => document.documentElement.classList.contains('ps-album')), true, 'Gartic\'s underneath');
+    t.ok((await g.page.locator('.album-screen .lb-title').innerText()).includes('Album\'s settings'), 'its title');
+    t.eq(await g.page.locator('.album-screen .al-album').count(), 3, 'one tile per album');
+    t.ok((await g.page.locator('.album-screen .al-options').innerText()).includes('Voice-over'), 'voice-over, in a game with sentences');
+    await g.page.click('.al-options .seg button:has-text("Manual")');
+    await g.page.click('.al-options .seg button:has-text("The end")');
+    await g.page.click('.al-options .switch[aria-label="Voice-over"]');
+    await g.page.click('.album-screen .bar button:has-text("Start")');
+    await g.page.waitForTimeout(500);
+    t.eq((await calls(g)).find((c) => c[0] === 23), [23, { exhibition: 0, narration: 1, orientation: 0 }], 'Gartic\'s Start event, with the choices');
+    t.ok((await g.page.locator('.album-screen .lb-title').innerText()).includes('Your album'), 'then the first album: the host\'s own');
+  },
+
+  'a guest waits, with the settings not chosen yet': async (t) => {
+    const g = t.page(await open());
+    await book(g, { host: false, me: 2 });
+    t.ok(await g.page.locator('.album-screen .al-chip').isVisible(), 'waiting for the host');
+    t.eq(await g.page.locator('.album-screen .bar button:has-text("Start")').isVisible(), false, 'no Start');
+    t.ok((await g.page.locator('.al-options').innerText()).includes('Not chosen yet'), 'settings not known yet');
+    t.eq(await g.page.locator('.al-options .seg button:not([disabled])').count(), 0, 'nothing to change');
+  },
+
+  'pages: the newest on the desk, the strip of pages, Show next page in manual': async (t) => {
+    const g = t.page(await open());
+    await book(g);
+    await g.ps(() => __data.emit !== undefined);
+    await g.ps(() => Object.assign(__data, { bookNum: 0, bookAutomatic: false, bookAuthor: { id: 1, nick: 'sad' } }));
+    await g.ps((u) => { __page({ id: 0, user: u, type: 2, active: true, load: true }); __page({ id: 0, user: u, type: 2, active: true, data: 'a cat on a pizza' }); __page({ id: 1, user: { ...u, id: 2, nick: 'esprit' }, type: 1, active: true, load: true }); }, user(1));
+    await g.page.waitForTimeout(600);
+    t.ok((await g.page.locator('.al-caption').innerText()).includes('You wrote'), 'who wrote the page');
+    t.ok((await g.page.locator('.al-paper').innerText()).includes('a cat on a pizza'), 'the sentence on the paper');
+    t.eq(await g.page.locator('.al-strip .al-tile.later').count(), 2, 'pages still to come');
+    t.ok(await g.page.locator('.al-nav button:has-text("Show next page")').isEnabled(), 'manual: the host shows the next one');
+    await g.page.click('.al-nav button:has-text("Show next page")');
+    t.eq((await calls(g)).find((c) => c[0] === 9), [9, 1], 'Gartic\'s show event, for the page that\'s waiting');
+    await g.ps((line) => __page({ id: 1, user: { id: 2, nick: 'esprit', avatar: 5 }, type: 1, active: true, data: [line] }), LINE);
+    await g.page.waitForTimeout(1800);
+    t.ok((await g.page.locator('.al-caption').innerText()).includes('esprit drew'), 'the drawing, with who drew it');
+    t.ok((await g.page.locator('.al-caption').innerText()).includes('a cat on a pizza'), 'and what they had to draw');
+    const inked = await shadow(g, (sr) => { const c = sr.querySelector('.al-paper canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 100) n++; return n; });
+    t.ok(inked > 50, 'replayed on the paper (' + inked + ' dark pixels)');
+    await g.page.click('.al-strip button.al-tile:has-text("1")');
+    t.ok((await g.page.locator('.al-caption').innerText()).includes('Looking back'), 'an older page, only on your screen');
+    await g.ps(() => __page({}));
+    await g.page.waitForTimeout(600);
+    t.ok(await g.page.locator('.al-nav button:has-text("Next album")').isEnabled(), 'album over: next album');
+    await g.page.click('.al-nav button:has-text("Next album")');
+    t.eq((await calls(g)).find((c) => c[0] === 16), [16, 0], 'Gartic\'s next event');
+  },
+
+  'from the end: pages fill the strip from the last one': async (t) => {
+    const g = t.page(await open());
+    await book(g);
+    await g.ps(() => Object.assign(__data, { bookNum: 1, bookOrder: false, bookAuthor: { id: 2, nick: 'esprit' } }));
+    await g.ps(() => __page({ id: 2, user: { id: 3, nick: 'bot', avatar: 7 }, type: 2, active: true, data: 'the last sentence' }));
+    await g.page.waitForTimeout(600);
+    const tiles = await g.page.locator('.al-strip .al-tile').evaluateAll((all) => all.map((x) => (x.classList.contains('later') ? '-' : 'x')));
+    t.eq(tiles.slice(0, 3), ['-', '-', 'x'], 'the third page first');
+    t.ok((await g.page.locator('.al-caption').innerText()).includes('page 3 of 3'), 'numbered as in the album');
+  },
+
+  'the card before a replay on Gartic\'s album: the prompt the drawing came from, in either order': async (t) => {
+    const g = t.page(await open());
+    await book(g);
+    await g.ps(() => { const s = PsOnGartic.settings; s.set('studioAlbum', false); s.set('introReplay', true); s.set('translate', false); });
+    const card = () => shadow(g, (sr) => { const c = sr.querySelector('.album-intro'); return c && !c.classList.contains('hidden') ? c.innerText : null; });
+    const drawing = (page) => g.ps((p) => {
+      document.querySelector('.book .timeline').append(document.createElement('canvas'));
+      __page(p);
+      PsOnGartic.emit('album-page', p);
+    }, page);
+    const D = (id, uid) => ({ id, user: user(uid), type: 1, active: true, data: [LINE] });
+
+    await g.ps((u) => { Object.assign(__data, { bookNum: 0, bookOrder: 1, timeline: [] }); __page({ id: 0, user: u, type: 2, active: true, data: 'a cat on a pizza' }); }, user(1));
+    await drawing(D(1, 2));
+    await g.page.waitForTimeout(300);
+    const first = await card();
+    t.ok(first && first.includes('esprit had to draw') && first.includes('a cat on a pizza'), 'from the start: the sentence before it (' + first + ')');
+
+    await g.page.waitForTimeout(2700);
+    await g.ps((u) => { Object.assign(__data, { bookNum: 1, bookOrder: false, timeline: [] }); __page({ id: 2, user: u, type: 2, active: true, data: 'the last sentence' }); }, user(3));
+    await drawing(D(1, 2));
+    await g.page.waitForTimeout(300);
+    const reversed = await card();
+    t.ok(reversed && reversed.includes('Drawn by esprit') && !reversed.includes('the last sentence'), 'from the end: its prompt hasn\'t come yet, so only who drew it (' + reversed + ')');
+
+    await g.page.waitForTimeout(2700);
+    await g.ps(() => Object.assign(__data, { bookNum: 2, bookOrder: 1, timeline: [] }));
+    await drawing(D(0, 3));
+    await g.page.waitForTimeout(300);
+    const opening = await card();
+    t.ok(opening && opening.includes('Drawn by bot') && !opening.includes('sentence') && !opening.includes('pizza'), 'an album that opens with a drawing: nothing left from the album before (' + opening + ')');
+  },
+
+  'streamer mode: pages wait for you, the first one too, and every album starts again with nothing on stream': async (t) => {
+    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ streamer: true, introReplay: false }) } }));
+    await book(g);
+    await g.ps((u) => {
+      Object.assign(__data, { bookNum: 0, bookAutomatic: true, bookAuthor: u });
+      __page({ id: 0, user: u, type: 2, active: true, data: 'a cat on a pizza' });
+      __page({ id: 1, user: { ...u, id: 2, nick: 'esprit' }, type: 1, active: true, data: [[1, 1, ['#ff0000', 30, 10], 300, 300, 200, 0]] });
+    }, user(1));
+    await g.page.waitForTimeout(700);
+    t.ok((await g.page.locator('.al-caption').innerText()).includes('album has started'), 'the album started, nothing on stream');
+    t.ok((await g.page.locator('.al-paper').innerText()).includes('Waiting for you'), 'the paper waits');
+    t.eq(await g.page.locator('.al-strip .al-tile.held').count(), 2, 'both pages wait, without showing them');
+    t.ok(!(await g.page.locator('.album-screen').innerText()).includes('a cat on a pizza'), 'not a word of them on screen');
+    await g.page.keyboard.press('Space');
+    await g.page.waitForTimeout(400);
+    t.ok((await g.page.locator('.al-paper').innerText()).includes('a cat on a pizza'), 'Space: the first page on stream');
+    t.eq(await g.page.locator('.al-strip .al-tile.held').count(), 1, 'one still waiting');
+    await g.ps(() => PsOnGartic.albumScreen.pass(true));
+    await g.page.waitForTimeout(400);
+    t.ok((await g.page.locator('.al-paper').innerText()).includes('Skipped by the streamer'), 'skipped: it stays off the stream');
+    await g.ps((u) => { Object.assign(__data, { bookNum: 1, timeline: [] }); __page({ id: 0, user: u, type: 2, active: true, data: 'a dog in space' }); }, user(3));
+    await g.page.waitForTimeout(700);
+    t.ok((await g.page.locator('.al-paper').innerText()).includes('Waiting for you'), 'next album: waiting again from its first page');
+  },
+
+  'streamer mode: a page with a banned word is skipped by itself': async (t) => {
+    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ streamer: true, introReplay: false, wordsLists: { en: true } }) } }));
+    await book(g);
+    await g.ps((u) => {
+      Object.assign(__data, { bookNum: 0, bookAutomatic: true, bookAuthor: u });
+      __page({ id: 0, user: u, type: 2, active: true, data: 'my teacher is so stupid' });
+    }, user(1));
+    await g.page.waitForTimeout(700);
+    t.ok((await g.page.locator('.al-paper').innerText()).includes('Skipped: it had a banned word'), 'skipped without waiting for you');
+    t.ok(!(await g.page.locator('.album-screen').innerText()).includes('stupid'), 'the word nowhere on screen');
+  },
+
+  'only what the game has: no voice-over with drawings only, animation controls in animated games': async (t) => {
+    const g = t.page(await open());
+    await book(g, { configs: { first: 3, animate: 1 } });
+    const text = await g.page.locator('.al-options').innerText();
+    t.ok(!text.includes('Voice-over'), 'no voice-over in a drawings-only game');
+    t.ok(text.includes('Animation speed') && text.includes('Frames for this drawing'), 'the animation controls');
+    t.ok(!text.includes('Joined drawings'), 'no joined drawings here');
+  },
+};

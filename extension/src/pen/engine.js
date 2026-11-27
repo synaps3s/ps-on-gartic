@@ -1,0 +1,2566 @@
+// Pen engine: pressure, smoothing, tapered ends, symmetry, shapes, curves, effects,
+// copy/paste, ghosts, grouped undo. Ported from Gartic Big Canvas 2.20.2.
+
+(() => {
+  'use strict';
+  const ps = window.PsOnGartic;
+
+  // ----- settings -----
+
+  const S = { sym: false, effect: 'off' }; // not persisted: easy to forget they're on
+  const SETTING = {
+    pressure: 'penPressure', feel: 'pressureFeel', stab: 'smoothing', axis: 'symmetryAxis', snap: 'perfectShapes',
+    taper: 'ends', fine: 'fineTip', ghost: 'ghostColour', ghostDetail: 'ghostDetail',
+  };
+  for (const [k, key] of Object.entries(SETTING)) {
+    Object.defineProperty(S, k, { enumerable: true, get: () => ps.settings.get(key), set: (v) => ps.settings.set(key, v) });
+  }
+  const saveAll = () => {};
+
+  const log = (message, e) => (e ? ps.log.warn('pen', message, e) : ps.log.info('pen', message));
+
+  // the extension's UI lives in one host element
+  const isOurs = (el) => !!el && el === ps.ui.host();
+
+  // ----- Gartic: DOM and protocol -----
+
+  const G = {
+    // keys 1-5 = the 5 size buttons, 6-9 = hidden bigger sizes
+    SIZES: [4, 12, 20, 28, 36, 44, 52, 60, 68],
+    // paper: 1516x848 units, shown at half; sizes use these units; all paper shapes are 848 tall
+    PAPER_H: 848,
+    // button class -> message id, keyCode
+    TOOLS: {
+      pen: { id: 1, key: 66 }, ers: { id: 2, key: 69 }, lin: { id: 3, key: 76 }, reb: { id: 4, key: 82 },
+      ellb: { id: 5, key: 79 }, rec: { id: 6, key: 85 }, ell: { id: 7, key: 67 }, fil: { id: 8, key: 70 },
+      dropper: { id: 9, key: 73 }, note: { id: 10, key: 78 },
+    },
+    // keyCodes Gartic uses: tools, grid (G H), opacity (, .) and `
+    KEYS: [66, 69, 70, 76, 82, 85, 79, 67, 73, 78, 71, 72, 188, 190, 192],
+    sizeKey: (i) => 49 + i,
+    // Buttons stop at 4, but onChangeThickness (React props) takes any size and the
+    // game sends and replays it fine (tested 1-3). False if the prop is gone.
+    setThickness(n) {
+      const btn = G.sizeButtons()[0];
+      const key = btn && Object.keys(btn).find((k) => k.startsWith('__reactFiber$'));
+      for (let f = key && btn[key], i = 0; f && i < 20; f = f.return, i++) {
+        const p = f.memoizedProps;
+        if (p && typeof p.onChangeThickness === 'function') { p.onChangeThickness(n); return true; }
+      }
+      return false;
+    },
+
+    book: () => document.querySelector('.draw .book'),      // only there on the drawing screen
+    core: () => document.querySelector('.draw .core'),      // the white paper area
+    drawing: () => document.querySelector('.draw .core .drawing'),
+    canvas: () => document.querySelector('.draw .core .drawingContainer canvas') || document.querySelector('.draw .core canvas'),
+    toolPanel: () => document.querySelector('.draw .tools > div'),
+    tool: (cls) => document.querySelector('.draw .tools .tool.' + cls), // also 'undo', 'redo'
+    selectedTool: () => document.querySelector('.draw .tools .tool.sel:not(.ps-pen-tool)'),
+    sizeButtons: () => [...document.querySelectorAll('.draw .options .thickness')],
+    colorInput: () => document.querySelector('.draw .colors input[type=color]'),
+    opacityInput: () => document.querySelector('.draw .bxopacity input[type=range]') || document.querySelector('.draw .options input[type=range]'),
+    colorsBox: () => document.querySelector('.draw .colors .content'),
+    bottomBar: () => document.querySelector('.draw .bottom'),
+    // "2/6" drawing counter; not the whole .step, which also holds the players-done badge
+    stepCounter: () => document.querySelector('.draw .step > p'),
+    prompt: (book) => ['.header h4', '.header h3'].map((s) => { const el = book.querySelector(s); return el ? el.textContent : ''; }),
+
+    isPaper: (el) => !!(el && el.closest && el.closest('.draw .core')),
+    isDrawingArea: (el) => !!(el && el.closest && el.closest('.draw .core .drawing')),
+    isDrawScreen: (el) => !!(el && el.closest && el.closest('.draw')),
+    isHookTarget: (el) => !!el.closest('.drawing'), // where Gartic adds its mousedown
+    sizeButtonOf: (el) => el.closest('.draw .options .thickness'),
+    toolButtonOf: (el) => el.closest('.draw .tools .tool'),
+    swatchOf: (el) => el.closest('.draw .colors .color'),
+    toolClass: (btn) => btn && Object.keys(G.TOOLS).find((c) => btn.classList.contains(c)),
+    // styled-jsx classes of a Gartic tool button, reused on ours
+    styleClasses: (panel) => {
+      const any = panel.querySelector('.tool:not(.ps-pen-tool)');
+      return any ? ['tool', ...[...any.classList].filter((c) => c.startsWith('jsx-'))] : null;
+    },
+
+    // socket.io: 42[2,7,{t: turn, d, v}] is drawing; d 1 = piece (or redo), 3 = finished
+    // piece, 2 = undo (v = piece id). 42[2,15,...] is Done; '2' and '3' are pings.
+    isDrawMsg: (d) => typeof d === 'string' && d.startsWith('42[2,7,'),
+    isPing: (d) => d === '2' || d === '3',
+    readDrawMsg: (d) => JSON.parse(d.slice(2))[2],
+
+    // pen/eraser: first point, then deltas; shapes: two corners
+    decodePiece(v) {
+      const tool = v[0];
+      if (tool === 1 || tool === 2) {
+        const [color, size, op] = tool === 1 ? v[2] : ['#ffffff', v[2] / 2, 10];
+        const pts = [[v[3], v[4]]];
+        for (let i = 5; i + 1 < v.length; i += 2) {
+          const [x, y] = pts[pts.length - 1];
+          pts.push([x + v[i], y + v[i + 1]]);
+        }
+        return { tool, color, size, op, pts };
+      }
+      if (tool >= 3 && tool <= 7 && v.length >= 7) {
+        return { tool, color: v[2][0], size: v[2][1], op: v[2][2], pts: [[v[3], v[4]], [v[5], v[6]]] };
+      }
+      return null;
+    },
+    toolOfId: (id) => Object.keys(G.TOOLS).find((k) => G.TOOLS[k].id === id),
+  };
+
+  // ----- Gartic's mouse handlers -----
+  // Gartic ignores untrusted mouse events, so its own handlers are captured and called directly
+
+  const hooks = { down: null, downTarget: null, move: null };
+  // waitFor checks, woken when Gartic re-registers its handlers
+  const waiters = new Set();
+  let wakeQueued = false;
+  function wakeWaiters() {
+    if (wakeQueued || !waiters.size) return;
+    wakeQueued = true;
+    // microtask: Gartic registers several handlers in one go
+    Promise.resolve().then(() => {
+      wakeQueued = false;
+      for (const w of [...waiters]) w();
+    });
+  }
+  let grabMove = false;
+  let regCount = 0; // bumped on every mousedown re-registration
+  const origAdd = EventTarget.prototype.addEventListener;
+  const origRemove = EventTarget.prototype.removeEventListener;
+  EventTarget.prototype.addEventListener = function (type, fn, opts) {
+    try {
+      if (type === 'mousedown' && this instanceof Element && G.isHookTarget(this)) {
+        hooks.down = fn;
+        hooks.downTarget = this;
+        regCount++;
+        wakeWaiters();
+      } else if (grabMove && type === 'mousemove' && this === document) {
+        hooks.move = fn;
+      }
+    } catch (_) {}
+    return origAdd.call(this, type, fn, opts);
+  };
+  EventTarget.prototype.removeEventListener = function (type, fn, opts) {
+    if (type === 'mousedown' && fn === hooks.down) hooks.down = null;
+    return origRemove.call(this, type, fn, opts);
+  };
+
+  // ----- sent pieces -----
+  // Outgoing pieces this turn (id -> piece), for copy/paste and ghosts. Map order
+  // mirrors Gartic's undo stack, newest last. Pacing is done in socket.js.
+
+  const isDraw = G.isDrawMsg;
+  const drawn = new Map();
+  const drawnAt = new Map(); // id -> seq when it (re)appeared
+  let drawnSeq = 0;
+  let drawnTurn = null;
+  function forgetDrawn() {
+    drawn.clear();
+    drawnAt.clear();
+  }
+  function noteSent(d) {
+    if (!isDraw(d)) return;
+    try {
+      const m = G.readDrawMsg(d);
+      if (m.t !== drawnTurn) { forgetDrawn(); drawnTurn = m.t; }
+      if (m.d === 2) drawn.delete(m.v);
+      else if ((m.d === 1 || m.d === 3) && Array.isArray(m.v)) {
+        if (!drawn.has(m.v[1])) drawnAt.set(m.v[1], ++drawnSeq);
+        drawn.set(m.v[1], m.v);
+      }
+    } catch (_) {}
+  }
+  // negative while a waiting layer keeps the pieces
+  const sentMark = () => (into ? -1 - heldSeq : drawnSeq);
+  // sent since mark and not undone
+  const sentSince = (mark) => [...drawn.keys()].filter((id) => drawnAt.get(id) > mark);
+  // what Gartic's undo would remove next
+  const topPiece = () => { let last = null; for (const id of drawn.keys()) last = id; return last; };
+  // already socket.js's paced send
+  const pacedSend = WebSocket.prototype.send;
+  WebSocket.prototype.send = function (d) {
+    if (!G.isPing(d)) noteSent(d);
+    return pacedSend.call(this, d);
+  };
+
+  // ----- drawing pieces -----
+  // A piece is one Gartic line, with one size fixed at pen down. Gartic re-registers
+  // its handlers after every line and size change.
+
+  // G.SIZES, with SIZES[0] replaced by the fine tip when it's on
+  const SIZES = G.SIZES.slice();
+
+  let curSize = null;   // Gartic's current size
+  let userSize = null;  // picked size (max size with pressure)
+  let lineSize = null;  // size of a line without pressure
+
+  const buttonIndex = () => G.sizeButtons().findIndex((b) => b.classList.contains('sel'));
+  // picked size, fine tip included
+  function sizeFromButtons() {
+    const i = buttonIndex();
+    return i >= 0 ? SIZES[i] : null;
+  }
+  // Gartic's size per its buttons; none is lit while on the fine tip
+  function garticSize() {
+    const i = buttonIndex();
+    return i >= 0 ? G.SIZES[i] : null;
+  }
+
+  let fineFailed = false; // Gartic refused a custom size: fine tip off till reload
+  const fineOn = () => SIZES[0] !== G.SIZES[0];
+  const markFine = () => document.documentElement.classList.toggle('ps-pen-fine-now', fineOn() && curSize === SIZES[0]);
+
+  function applyFine() {
+    const old = SIZES[0];
+    SIZES[0] = !fineFailed && S.fine !== 'off' && !ps.classic() ? +S.fine : G.SIZES[0];
+    if (SIZES[0] !== old) {
+      if (userSize === old) userSize = SIZES[0];
+      if (lineSize === old) lineSize = SIZES[0];
+      // switch now, so lines Gartic draws on its own match
+      if (curSize === old && G.book() && !busy()) setSize(SIZES[0]);
+    }
+    markFine();
+  }
+
+  // Gartic reads keyCode, which a synthetic KeyboardEvent can't set
+  function pressKey(code) {
+    for (const type of ['keydown', 'keyup']) {
+      const ev = new KeyboardEvent(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'keyCode', { get: () => code });
+      Object.defineProperty(ev, 'which', { get: () => code });
+      document.dispatchEvent(ev);
+    }
+  }
+
+  // regCount before an action that makes Gartic re-register; ready() waits past it
+  let staleAt = null;
+
+  // bumped every turn; work queued in an older turn is dropped
+  let epoch = 0, taskEpoch = 0;
+  const live = () => taskEpoch === epoch;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // Space-drag panning in Gartic's zoom sets a 'grab' cursor
+  const panMode = () => !!(hooks.downTarget && /grab/.test(hooks.downTarget.style.cursor || ''));
+
+  // Gartic stopped accepting pieces: stop intercepting so plain drawing still works
+  let broken = false, fails = 0;
+  function giveUp() {
+    broken = true;
+    ps.log.error('pen', 'Gartic did not accept our lines: pressure, smoothing and the other pen extras are off until you reload');
+    ps.emit('pen-broken');
+  }
+  const markStale = () => { if (staleAt === null) staleAt = regCount; };
+
+  // Woken on Gartic's re-registration instead of polling (saves time per piece);
+  // the 25 ms poll covers conditions that don't depend on it.
+  async function waitFor(cond, ms) {
+    await Promise.resolve();
+    if (cond()) return true;
+    return new Promise((resolve) => {
+      const t0 = performance.now();
+      let timer = null;
+      const done = (ok) => { waiters.delete(check); clearTimeout(timer); resolve(ok); };
+      const check = () => {
+        if (cond()) done(true);
+        else if (performance.now() - t0 > ms) done(false);
+      };
+      const tick = () => { check(); if (waiters.has(check)) timer = setTimeout(tick, 25); };
+      waiters.add(check);
+      timer = setTimeout(tick, 25);
+    });
+  }
+
+  async function ready() {
+    if (staleAt !== null) {
+      const at = staleAt;
+      await waitFor(() => hooks.down && regCount > at, 1000);
+      staleAt = null;
+    }
+    return !!hooks.down;
+  }
+
+  function setSize(size) {
+    if (size === curSize) return;
+    // before the click (Gartic may re-register at once); an older mark would have the old size
+    staleAt = regCount;
+    const btns = G.sizeButtons();
+    // custom size (fine tip, pasted fine line): set directly, else fall back to the smallest
+    if (!G.SIZES.includes(size)) {
+      if (G.setThickness(size)) { curSize = size; markFine(); return; }
+      fineFailed = true;
+      ps.log.warn('pen', `Gartic did not take line size ${size}, fine tip off until reload`);
+      size = G.SIZES[0];
+      if (size === curSize) { staleAt = null; applyFine(); return; }
+    }
+    const i = G.SIZES.indexOf(size);
+    // sizes 6-9 have no button, only a number key
+    if (i < 5 && btns[i]) btns[i].click();
+    else pressKey(G.sizeKey(i));
+    curSize = size;
+    if (fineFailed) applyFine();
+    markFine();
+  }
+
+  const fakeEvent = (x, y, mods) => ({
+    clientX: x, clientY: y, button: 0, buttons: 1,
+    shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...mods,
+    preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {},
+  });
+
+  let pieceOpen = false;
+  let pieceMods = null; // modifier keys; Gartic uses Shift for straight shapes
+  let downCalled = false;
+
+  // Waiting layers (features/layers.js): while one is picked, pieces stay there instead of going to Gartic.
+  // capture: { target(), piece(layer, p, seq), preview(layer, p), group(layer, fromSeq, mark), drop(layer, n),
+  //            last(), undo(), redo(mark), forgetRedo(), toLive() }
+  let capture = null;
+  let into = null;      // waiting layer of the task running now
+  let held = null;      // piece being kept: { tool, info, mods, look, pts }
+  let heldSeq = 0;      // pieces kept so far, for marks
+  let usingTool = null; // borrowing()'s tool, ahead of Gartic's buttons
+  const KEEPS = ['pen', 'lin', 'reb', 'ellb', 'rec', 'ell'];
+  const wanted = () => (capture ? capture.target() : null);
+
+  // Gartic's rounding and Shift (pages/_app module 953: G1, Q5)
+  const onPaper = (info, [x, y]) => [Math.round((x - info.rect.left) / info.unit), Math.round((y - info.rect.top) / info.unit)];
+  function straight(tool, [x, y], [ox, oy]) {
+    const dx = x - ox, dy = y - oy;
+    if (tool === 'lin') {
+      const a = Math.PI / 4 * Math.round(Math.atan2(dy, dx) / (Math.PI / 4)), r = Math.hypot(dx, dy);
+      return [Math.round(ox + Math.cos(a) * r), Math.round(oy + Math.sin(a) * r)];
+    }
+    const n = Math.max(Math.abs(dx), Math.abs(dy));
+    return [ox + Math.sign(dx) * n, oy + Math.sign(dy) * n];
+  }
+  function holdPiece(size, x, y, mods) {
+    const info = canvasInfo();
+    const tool = usingTool || G.toolClass(G.selectedTool()) || 'pen';
+    if (!info) return false;
+    const ci = colorInput(), oi = opacityInput();
+    held = { tool, info, mods, look: [ci ? ci.value : '#000000', size, oi ? +oi.value : 10], pts: [onPaper(info, [x, y])] };
+    pieceOpen = downCalled = true;
+    capture.preview(into, heldPiece(held));
+    return true;
+  }
+  function moveHeld(x, y) {
+    let at = onPaper(held.info, [x, y]);
+    if (held.tool === 'pen') held.pts.push(at);
+    else held.pts[1] = held.mods && held.mods.shiftKey ? straight(held.tool, at, held.pts[0]) : at;
+    capture.preview(into, heldPiece(held));
+  }
+  // in Gartic's format: pen = first point then steps, shapes = two corners
+  function heldPiece(h) {
+    const id = G.TOOLS[h.tool].id;
+    if (h.tool !== 'pen') return [id, 0, h.look, ...h.pts[0], ...(h.pts[1] || [])];
+    const piece = [id, 0, h.look, ...h.pts[0]];
+    for (let i = 1; i < h.pts.length; i++) piece.push(h.pts[i][0] - h.pts[i - 1][0], h.pts[i][1] - h.pts[i - 1][1]);
+    return piece;
+  }
+  function keepHeld() {
+    const h = held;
+    held = null;
+    pieceOpen = false;
+    capture.preview(into, null);
+    // Gartic drops filled shapes that weren't dragged
+    if (h.pts.length < 2 && (h.tool === 'rec' || h.tool === 'ell')) return;
+    capture.piece(into, heldPiece(h), ++heldSeq);
+  }
+
+  // apply() runs a moment after the turn changes; catch up now
+  function catchUpTurn() {
+    if (lastTurn !== null && turnKey(G.book()) !== lastTurn) apply();
+  }
+
+  async function openPiece(size, x, y, mods = null) {
+    downCalled = false;
+    catchUpTurn();
+    if (!live()) return false;
+    if (into && KEEPS.includes(usingTool || G.toolClass(G.selectedTool()) || 'pen')) return holdPiece(size, x, y, mods);
+    // trust the buttons over curSize
+    const shown = garticSize();
+    if (shown !== null) curSize = shown;
+    // no wait between the last piece and the size change: one ready() covers both
+    setSize(size);
+    if (!(await ready())) return false;
+    catchUpTurn();
+    if (!live()) return false;
+    pieceMods = mods;
+    const press = () => {
+      hooks.move = null;
+      grabMove = true; // Gartic adds its mousemove inside mousedown
+      downCalled = true;
+      try { hooks.down.call(hooks.downTarget, fakeEvent(x, y, mods)); }
+      finally { grabMove = false; }
+      return !!hooks.move;
+    };
+    pieceOpen = press();
+    const tool = selectedTool();
+    // Gartic ignores pen down while it thinks a line is open: mouseup and retry once
+    if (!pieceOpen && (tool === 'pen' || tool === 'ers') && !panMode()) {
+      markStale();
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      if ((await ready()) && live()) pieceOpen = press();
+    }
+    if (pieceOpen) fails = 0;
+    else if ((tool === 'pen' || tool === 'ers') && !panMode() && ++fails >= 3) giveUp();
+    return pieceOpen;
+  }
+
+  function movePiece(x, y) {
+    if (held) { moveHeld(x, y); return; }
+    if (pieceOpen && hooks.move) hooks.move(fakeEvent(x, y, pieceMods));
+  }
+
+  function closePiece() {
+    if (held) { keepHeld(); return; }
+    if (!pieceOpen) return;
+    pieceOpen = false;
+    markStale(); // before the event, as in setSize
+    // Gartic's mouseup handler accepts untrusted events
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  }
+
+  async function drawPath(size, pts) {
+    if (!pts.length || !(await openPiece(size, pts[0][0], pts[0][1]))) return 0;
+    for (let i = 1; i < pts.length; i++) movePiece(pts[i][0], pts[i][1]);
+    closePiece();
+    return 1;
+  }
+
+  function canvasInfo() {
+    const c = G.canvas();
+    if (!c) return null;
+    const rect = c.getBoundingClientRect();
+    // unit: screen px per paper unit (a size-36 line is 18 px at default zoom)
+    return { rect, unit: rect.height / G.PAPER_H };
+  }
+
+  // ----- pen effects -----
+  // Effects are extra plain lines drawn after pen up (one undo). Rainbow works while
+  // drawing; 8-bit is sent as filled rectangles. The rest ignore pressure and tapers:
+  // an outline around several pieces comes out lumpy.
+
+  // Gartic's opacity slider goes from 1 to 10
+  const GLASS = { body: 3, rim: 8, shine: 7 };
+  let glassUserOpacity = null; // opacity before glass changed the slider
+
+  const colorInput = G.colorInput;
+  const opacityInput = G.opacityInput;
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+
+  // native setter + input/change events, so React picks up the value
+  function setInput(el, v) {
+    if (!el || el.value.toLowerCase() === String(v).toLowerCase()) return;
+    staleAt = regCount; // Gartic re-registers its handlers after this
+    setValue.call(el, String(v));
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function fxBegin(kind) {
+    const ci = colorInput(), oi = opacityInput();
+    if (kind === 'glass' && oi && +oi.value !== GLASS.body) { glassUserOpacity = +oi.value; setInput(oi, GLASS.body); }
+    return { kind, color: ci ? ci.value : '#000000', opacity: oi ? +oi.value : 10 };
+  }
+
+  function glassEnd() {
+    if (S.effect === 'glass' || glassUserOpacity === null) return;
+    const o = glassUserOpacity;
+    glassUserOpacity = null;
+    later(() => setInput(opacityInput(), o));
+  }
+
+  // #rrggbb, k from -1 (black) to 1 (white)
+  function shade(hex, k) {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = (v) => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k);
+    const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(ch);
+    return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  // even spacing, lightly smoothed
+  function resample(pts, step) {
+    const out = [pts[0]];
+    let carry = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+      const seg = Math.hypot(bx - ax, by - ay);
+      let d = step - carry;
+      while (d <= seg) { out.push([ax + (bx - ax) * d / seg, ay + (by - ay) * d / seg]); d += step; }
+      carry = seg - (d - step);
+    }
+    const last = pts[pts.length - 1];
+    if (Math.hypot(last[0] - out[out.length - 1][0], last[1] - out[out.length - 1][1]) > step / 3) out.push(last);
+    return out.map((p, i) => {
+      if (i === 0 || i === out.length - 1) return p;
+      const a = out[i - 1], b = out[i + 1];
+      return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4];
+    });
+  }
+
+  // tangent and normal per point
+  function frames(pts) {
+    return pts.map((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const t = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+      return { t, n: [-t[1], t[0]] };
+    });
+  }
+
+  const lineLength = (pts) => pts.reduce((L, p, i) => i ? L + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0, 0);
+
+  function distToSegment([px, py], [ax, ay], [bx, by]) {
+    const vx = bx - ax, vy = by - ay, l = vx * vx + vy * vy;
+    const t = l ? Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / l)) : 0;
+    return Math.hypot(px - ax - t * vx, py - ay - t * vy);
+  }
+
+  // Marching squares: closed loops where at(i, j) crosses 0 (negative = inside).
+  // Grid point i, j is at x0 + i * h, y0 + j * h; the border must be outside.
+  function traceLoops(at, nx, ny, x0, y0, h) {
+    // side keys: 'h,i,j' runs right from (i, j), 'v,i,j' runs down
+    const cross = (key) => {
+      const [k, i, j] = key.split(',');
+      const [i2, j2] = k === 'h' ? [+i + 1, +j] : [+i, +j + 1];
+      const a = at(+i, +j), b = at(i2, j2), t = a / (a - b);
+      return [x0 + (+i + (i2 - i) * t) * h, y0 + (+j + (j2 - j) * t) * h];
+    };
+    const links = new Map();
+    const link = (p, q) => {
+      for (const [s, e] of [[p, q], [q, p]]) { if (!links.has(s)) links.set(s, []); links.get(s).push(e); }
+    };
+    for (let j = 0; j < ny - 1; j++) {
+      for (let i = 0; i < nx - 1; i++) {
+        const tl = at(i, j), tr = at(i + 1, j), br = at(i + 1, j + 1), bl = at(i, j + 1);
+        const c = (tl < 0 ? 8 : 0) | (tr < 0 ? 4 : 0) | (br < 0 ? 2 : 0) | (bl < 0 ? 1 : 0);
+        if (c === 0 || c === 15) continue;
+        const T = `h,${i},${j}`, B = `h,${i},${j + 1}`, L = `v,${i},${j}`, R = `v,${i + 1},${j}`;
+        const mid = (tl + tr + br + bl) / 4 < 0; // saddle cases 5 and 10
+        const cases = {
+          1: [[L, B]], 2: [[B, R]], 3: [[L, R]], 4: [[T, R]], 6: [[T, B]], 7: [[T, L]],
+          8: [[L, T]], 9: [[T, B]], 11: [[T, R]], 12: [[L, R]], 13: [[B, R]], 14: [[L, B]],
+          5: mid ? [[L, T], [B, R]] : [[T, R], [L, B]],
+          10: mid ? [[T, R], [L, B]] : [[L, T], [B, R]],
+        };
+        for (const [p, q] of cases[c]) link(p, q);
+      }
+    }
+    const loops = [];
+    const seen = new Set();
+    for (const first of links.keys()) {
+      if (seen.has(first)) continue;
+      const loop = [];
+      let prev = null, cur = first;
+      while (cur && !seen.has(cur)) {
+        seen.add(cur);
+        loop.push(cross(cur));
+        const next = links.get(cur).find((k) => k !== prev && !seen.has(k));
+        prev = cur;
+        cur = next;
+      }
+      if (loop.length >= 3) loops.push(loop);
+    }
+    return loops;
+  }
+
+  // Edge of the lines' shape at distance r, as closed loops (outer + holes). Traced on a
+  // distance field: offsetting the polyline folds over in tight bends and crossings.
+  function outlines(lines, r) {
+    const segs = [];
+    for (const l of lines) {
+      if (l.length === 1) segs.push([l[0], l[0]]);
+      for (let i = 1; i < l.length; i++) segs.push([l[i - 1], l[i]]);
+    }
+    if (!segs.length || r <= 0) return [];
+    // grid capped at ~300k points
+    const all = lines.flat();
+    let h = Math.max(0.5, r / 6);
+    const pad = r + 3 * h;
+    const x0 = Math.min(...all.map((p) => p[0])) - pad, y0 = Math.min(...all.map((p) => p[1])) - pad;
+    const spanX = Math.max(...all.map((p) => p[0])) + pad - x0, spanY = Math.max(...all.map((p) => p[1])) + pad - y0;
+    while ((spanX / h + 3) * (spanY / h + 3) > 300000) h *= 1.25;
+    const nx = Math.ceil((spanX + 3 * h) / h) + 1, ny = Math.ceil((spanY + 3 * h) / h) + 1;
+    // distance - r per grid point
+    const far = 4 * h;
+    const v = new Float32Array(nx * ny).fill(far);
+    for (const [a, b] of segs) {
+      const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - r - far - x0) / h));
+      const i1 = Math.min(nx - 1, Math.ceil((Math.max(a[0], b[0]) + r + far - x0) / h));
+      const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - r - far - y0) / h));
+      const j1 = Math.min(ny - 1, Math.ceil((Math.max(a[1], b[1]) + r + far - y0) / h));
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) {
+          const d = distToSegment([x0 + i * h, y0 + j * h], a, b) - r;
+          if (d < v[j * nx + i]) v[j * nx + i] = d;
+        }
+      }
+    }
+    const loops = traceLoops((i, j) => v[j * nx + i], nx, ny, x0, y0, h);
+    // biggest first; drop specks where two parts of the line touch
+    const area = (l) => Math.abs(l.reduce((s, p, k) => { const q = l[(k + 1) % l.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
+    return loops
+      .map((l) => ({ l, a: area(l) }))
+      .filter((o) => o.a > r * r * 0.5)
+      .sort((p, q) => q.a - p.a)
+      .map(({ l }) => { const pts = resample([...l, l[0]], Math.max(2, Math.min(4, r / 2))); pts[pts.length - 1] = pts[0]; return pts; });
+  }
+
+  // glass shine: streak on the side facing top-left
+  function shine(line, off) {
+    if (line.length < 2 || lineLength(line) < off) {
+      return [[line[0][0] - off * 0.7, line[0][1] - off * 0.7]];
+    }
+    const pts = resample(line, 4);
+    const fr = frames(pts);
+    const N = pts.length;
+    const lit = (f) => (-f.n[0] - f.n[1]) * Math.SQRT1_2; // how much a side faces top-left
+    // total turning angle (a closed shape is a full turn)
+    let turn = 0;
+    for (let i = 1; i < N; i++) {
+      const a = fr[i - 1].t, b = fr[i].t;
+      turn += Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]);
+    }
+    let side, idx;
+    if (Math.abs(turn) > 1.5 * Math.PI) {
+      // ring: outside only, on the longest stretch facing top-left
+      const c = [pts.reduce((s, p) => s + p[0], 0) / N, pts.reduce((s, p) => s + p[1], 0) / N];
+      side = pts.reduce((s, p, i) => s + (p[0] - c[0]) * fr[i].n[0] + (p[1] - c[1]) * fr[i].n[1], 0) >= 0 ? 1 : -1;
+      // closed (ends meet): the stretch may go past the start
+      const closed = Math.hypot(pts[0][0] - pts[N - 1][0], pts[0][1] - pts[N - 1][1]) < off * 4;
+      let best = [], run = [];
+      for (let k = 0; k < (closed ? 2 * N : N); k++) {
+        const i = k % N;
+        if (lit(fr[i]) * side > 0.35 && run.length < N) run.push(i); else run = [];
+        if (run.length > best.length) best = run.slice();
+      }
+      idx = best.length >= 2 ? best : [0, 1];
+    } else {
+      // one side for the whole line, so the shine doesn't jump across
+      side = fr.reduce((a, f) => a + lit(f), 0) >= 0 ? 1 : -1;
+      const from = Math.floor(N * 0.15), to = Math.max(from + 2, Math.ceil(N * 0.85));
+      idx = Array.from({ length: to - from }, (_, k) => from + k);
+    }
+    const streak = idx.map((i) => [pts[i][0] + fr[i].n[0] * off * side, pts[i][1] + fr[i].n[1] * off * side]);
+    // drop points folded over the line in tight bends; keep the longest clean run
+    const segs = pts.slice(1).map((q, i) => [pts[i], q]);
+    const clean = (p) => segs.every(([a, b]) => distToSegment(p, a, b) > off * 0.75);
+    let best = [], run = [];
+    for (const p of streak) {
+      if (clean(p)) run.push(p); else run = [];
+      if (run.length > best.length) best = run;
+    }
+    return best.length >= 2 ? best : streak.slice(0, 1);
+  }
+
+  const sizeDown = (v) => SIZES.filter((z) => z <= v).pop() || SIZES[0];
+  const sizeUp = (v) => SIZES.find((z) => z >= v) || SIZES[SIZES.length - 1];
+
+  // rainbow colours, constant lightness
+  function hueOf(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    if (d < 0.15) return 0; // greyish: start from red
+    const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return (h * 60 + 360) % 360;
+  }
+  function hueHex(h) {
+    const f = (n) => {
+      const k = (n + h / 30) % 12;
+      const v = 0.5 - 0.45 * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+      return Math.round(v * 255).toString(16).padStart(2, '0');
+    };
+    return '#' + f(0) + f(8) + f(4);
+  }
+  const RAINBOW_HUE = 40;    // degrees per colour step
+  const RAINBOW_STEP = 0.06; // fraction of paper width per colour step
+
+  function paint(color, opacity) {
+    setInput(colorInput(), color);
+    setInput(opacityInput(), opacity);
+  }
+
+  // Borrow Gartic's tool, colour, opacity and size for fn(use), restoring them even on
+  // error or turn end. color/op: values to restore; size:false: leave the size alone.
+  let borrowedTool = false; // lines started meanwhile are pen lines
+  async function borrowing(fn, { color, op, size = true } = {}) {
+    const ci = colorInput(), oi = opacityInput();
+    const back = {
+      tool: G.toolClass(G.selectedTool()),
+      color: color ?? (ci && ci.value),
+      op: op ?? (oi && oi.value),
+      size: lineSize || curSize,
+    };
+    let tool = back.tool;
+    const use = (cls) => {
+      if (!cls || cls === tool) return;
+      tool = usingTool = cls;
+      staleAt = regCount; // Gartic re-registers its handlers after this
+      pressKey(G.TOOLS[cls].key);
+    };
+    const was = borrowedTool, wasUsing = usingTool;
+    borrowedTool = true;
+    usingTool = tool;
+    try {
+      return await fn(use);
+    } finally {
+      const switched = tool !== back.tool;
+      use(back.tool);
+      usingTool = wasUsing;
+      if (back.color) paint(back.color, back.op);
+      if (size && back.size) setSize(back.size);
+      // Gartic shows the restored tool late; until then a quick tap would go out as a plain pen dot
+      if (switched && back.tool) await waitFor(() => G.toolClass(G.selectedTool()) === back.tool, 500);
+      borrowedTool = was;
+    }
+  }
+
+  // 8-bit: cells the line passes through (4-connected), merged into rectangles
+  function pixelRects(pts, cell, ox, oy) {
+    const cells = [];
+    const add = (i, j) => {
+      const last = cells[cells.length - 1];
+      if (last && last[0] === i && last[1] === j) return;
+      if (last && last[0] !== i && last[1] !== j) cells.push([i, last[1]]);
+      cells.push([i, j]);
+    };
+    const at = ([x, y]) => add(Math.floor((x - ox) / cell), Math.floor((y - oy) / cell));
+    at(pts[0]);
+    for (let k = 1; k < pts.length; k++) {
+      const [ax, ay] = pts[k - 1], [bx, by] = pts[k];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (cell / 4)));
+      for (let m = 1; m <= n; m++) at([ax + (bx - ax) * m / n, ay + (by - ay) * m / n]);
+    }
+    // runs along each row...
+    const rows = new Map();
+    cells.forEach(([i, j], n) => { if (!rows.has(j)) rows.set(j, new Map()); if (!rows.get(j).has(i)) rows.get(j).set(i, n); });
+    const runs = [];
+    for (const [j, row] of rows) {
+      const is = [...row.keys()].sort((a, b) => a - b);
+      let start = 0;
+      for (let k = 1; k <= is.length; k++) {
+        if (k < is.length && is[k] === is[k - 1] + 1) continue;
+        const order = Math.min(...is.slice(start, k).map((i) => row.get(i)));
+        runs.push({ i0: is[start], i1: is[k - 1], j0: j, j1: j, order });
+        start = k;
+      }
+    }
+    // ...then merge runs stacked exactly on top of each other: the server rate-limits pieces
+    runs.sort((a, b) => a.i0 - b.i0 || a.i1 - b.i1 || a.j0 - b.j0);
+    const merged = [];
+    for (const r of runs) {
+      const last = merged[merged.length - 1];
+      if (last && last.i0 === r.i0 && last.i1 === r.i1 && last.j1 + 1 === r.j0) { last.j1 = r.j1; last.order = Math.min(last.order, r.order); }
+      else merged.push({ ...r });
+    }
+    // in drawing order
+    merged.sort((a, b) => a.order - b.order);
+    return merged.map((r) => [ox + r.i0 * cell, oy + r.j0 * cell, ox + (r.i1 + 1) * cell, oy + (r.j1 + 1) * cell]);
+  }
+
+  const PIXEL_MIN = 12; // smallest 8-bit pixel, in Gartic size units
+
+  // grid anchored at the paper's corner, so all lines share it
+  function pixelGrid(s) {
+    const info = canvasInfo();
+    if (!info) return null;
+    // small cells cost many more pieces
+    return { info, cell: Math.max(PIXEL_MIN, s.psize) * info.unit, ox: info.rect.left, oy: info.rect.top };
+  }
+
+  function drawPixelPreview(s) {
+    clearPending();
+    const g = pixelGrid(s);
+    const ctx = g && overlay('ps-pen-pending');
+    if (!ctx) return;
+    ctx.save();
+    ctx.fillStyle = previewColor();
+    const lines = [s.pixel, ...(S.sym ? mirrorFns().map((f) => s.pixel.map(f)) : [])];
+    lines.forEach((l, k) => {
+      ctx.globalAlpha = k ? 0.5 : 1;
+      for (const [x0, y0, x1, y1] of pixelRects(l, g.cell, g.ox, g.oy)) ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    });
+    ctx.restore();
+  }
+
+  async function drawPixels(s) {
+    const g = pixelGrid(s);
+    if (!g || !s.pixel.length) return 0;
+    const fns = [(p) => p, ...(S.sym ? mirrorFns() : [])];
+    const rects = fns.flatMap((f, k) => {
+      if (!k) return pixelRects(s.pixel, g.cell, g.ox, g.oy);
+      if (f.odd) return pixelRects(s.pixel.map(f), g.cell, g.ox, g.oy);
+      // mirror the rectangles so the cells stay square
+      return pixelRects(s.pixel, g.cell, g.ox, g.oy).map(([x0, y0, x1, y1]) => {
+        const [a, b] = [f([x0, y0]), f([x1, y1])];
+        return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+      });
+    });
+    let n = 0;
+    try {
+      await borrowing(async (use) => {
+        use('rec'); // Gartic's filled rectangle
+        // grown by 0.3 so neighbours leave no gap
+        for (const [x0, y0, x1, y1] of rects) {
+          if (!live()) break;
+          n += await drawPath(curSize || 12, [[x0 - 0.3, y0 - 0.3], [x1 + 0.3, y1 + 0.3]]);
+        }
+      }, { size: false });
+    } finally {
+      clearPending();
+    }
+    return n;
+  }
+
+  async function drawEffect(s) {
+    const info = canvasInfo();
+    const fx = s.fx;
+    if (fx.kind === 'pixel') return drawPixels(s);
+    if (!info || !s.pieces.length) return 0;
+    const size = s.pieces[0].size;
+    const line = s.pieces.flatMap((pc, i) => (i ? pc.pts.slice(1) : pc.pts));
+    const lines = [line, ...(S.sym ? mirrorFns().map((f) => line.map(f)) : [])];
+    const W = size * info.unit; // line width, screen px
+    let n = 0;
+    const each = async (sz, fn) => { for (const l of lines) { if (!live()) return; n += await drawPath(sz, fn(l)); } };
+    // one outline for all lines incl. mirrors, so no edge crosses another line
+    const edge = async (sz, r) => { for (const l of outlines(lines, r)) { if (!live()) return; n += await drawPath(sz, l); } };
+
+    if (fx.kind === 'glass' && size >= 20) {
+      const rim = 4;
+      paint(shade(fx.color, -0.45), GLASS.rim);
+      await edge(rim, W / 2 - rim * info.unit / 2);
+      paint('#ffffff', GLASS.shine);
+      await each(size >= 44 ? 12 : 4, (l) => shine(l, W * 0.24));
+    } else if (fx.kind === 'neon') {
+      paint(fx.color, 2);
+      await each(sizeUp(size * 2), (l) => l);
+      paint(shade(fx.color, 0.75), 10);
+      await each(sizeDown(Math.max(4, size * 0.4)), (l) => l);
+    } else if (fx.kind === 'outline' && size >= 12) {
+      const o = size >= 28 ? 12 : 4;
+      paint(shade(fx.color, -0.8), 10);
+      await edge(o, W / 2);
+    } else if (fx.kind === 'shadow') {
+      // the shadow lands on top of the line, so the line is redrawn over it
+      const d = Math.max(3, W * 0.3);
+      paint('#000000', 3);
+      await each(size, (l) => l.map(([x, y]) => [x + d, y + d]));
+      paint(fx.color, fx.opacity);
+      await each(size, (l) => l);
+    }
+    return n; // colour is restored in strokeEnd
+  }
+
+  // ----- symmetry -----
+  // mirrored copies are drawn after pen up (Gartic draws one line at a time)
+
+  function mirrorFns() {
+    const info = canvasInfo();
+    if (!info) return [];
+    const r = info.rect;
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const mx = ([x, y]) => [2 * cx - x, y];
+    const my = ([x, y]) => [x, 2 * cy - y];
+    const mxy = ([x, y]) => [2 * cx - x, 2 * cy - y];
+    if (S.axis === 'k6' || S.axis === 'k8') {
+      // kaleidoscope: k6 = 3 rotations of 120 deg, k8 = 4 of 90, each also mirrored
+      const n = S.axis === 'k6' ? 3 : 4;
+      const out = [];
+      for (let k = 0; k < n; k++) {
+        const a = (2 * Math.PI * k) / n, c = Math.cos(a), s = Math.sin(a);
+        const turn = (x, y) => [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c];
+        // non-right-angle copies can't keep 8-bit cells on the grid: re-pixelated
+        const odd = n === 3 && k > 0;
+        if (k) out.push(Object.assign(([x, y]) => turn(x, y), { odd }));
+        out.push(Object.assign(([x, y]) => turn(2 * cx - x, y), { odd }));
+      }
+      return out;
+    }
+    if (S.axis === 'h') return [my];
+    if (S.axis === 'both') return [mx, my, mxy];
+    return [mx];
+  }
+
+  async function drawMirrors(pieces) {
+    if (!S.sym) return 0;
+    let n = 0;
+    for (const f of mirrorFns()) {
+      for (const pc of pieces) {
+        if (pc.color) setInput(colorInput(), pc.color); // rainbow
+        n += await drawPath(pc.size, pc.pts.map(f));
+      }
+    }
+    return n;
+  }
+
+  // ----- preview layers (local only) -----
+
+  // canvases by id; 'ps-pen-pending' holds the unsent taper tail
+  const layers = {};
+
+  function overlay(id = 'ps-pen-overlay') {
+    const core = G.core();
+    if (!core) return null;
+    let ov = layers[id];
+    if (!ov || ov.parentNode !== core) {
+      ov = layers[id] = ov || document.createElement('canvas');
+      ov.id = id;
+      ov.className = 'ps-pen-layer';
+      core.appendChild(ov);
+    }
+    // client coordinates at any zoom
+    const r = core.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(1, Math.round(r.width * dpr));
+    const h = Math.max(1, Math.round(r.height * dpr));
+    if (ov.width !== w || ov.height !== h) { ov.width = w; ov.height = h; }
+    const ctx = ov.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, -r.left * dpr, -r.top * dpr);
+    return ctx;
+  }
+
+  function previewColor() {
+    const sel = G.selectedTool();
+    if (sel && sel.classList.contains('ers')) return 'rgba(255,255,255,.8)';
+    const inp = G.colorInput();
+    return inp ? inp.value : '#000';
+  }
+
+  // also redraws the symmetry guides
+  function clearPreview() {
+    const ctx = overlay();
+    if (!ctx) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+    const info = canvasInfo();
+    if (!S.sym || !info) return;
+    const r = info.rect;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(110, 70, 213, .55)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 8]);
+    ctx.beginPath();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (S.axis === 'k6' || S.axis === 'k8') {
+      ctx.rect(r.left, r.top, r.width, r.height);
+      ctx.clip();
+      const n = S.axis === 'k6' ? 3 : 4, R = Math.hypot(r.width, r.height) / 2;
+      for (let k = 0; k < n; k++) {
+        const a = Math.PI / 2 + (Math.PI * k) / n;
+        ctx.moveTo(cx - Math.cos(a) * R, cy - Math.sin(a) * R);
+        ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+      }
+      ctx.moveTo(cx + r.height / 2, cy);
+      ctx.arc(cx, cy, r.height / 2, 0, 2 * Math.PI);
+    } else {
+      if (S.axis !== 'h') { ctx.moveTo(cx, r.top); ctx.lineTo(cx, r.bottom); }
+      if (S.axis !== 'v') { ctx.moveTo(r.left, cy); ctx.lineTo(r.right, cy); }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function clearPending() {
+    const ctx = layers['ps-pen-pending'] && overlay('ps-pen-pending');
+    if (!ctx) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+  }
+
+  function previewLine(pts, size, alpha, ctx = overlay()) {
+    const info = canvasInfo();
+    if (!ctx || !info || pts.length < 1) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = previewColor();
+    // Gartic draws the eraser twice as wide as its size
+    const ers = G.toolClass(G.selectedTool()) === 'ers';
+    ctx.lineWidth = Math.max(1, size * info.unit * (ers ? 2 : 1));
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    if (pts.length === 1) ctx.lineTo(pts[0][0] + 0.1, pts[0][1]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ----- strokes: pressure, stabilizer, symmetry -----
+  // A pressure size change ends the piece and starts a new one at the same point;
+  // Gartic's round caps hide the joins.
+
+  // pressure exponent; 1 (linear) was too twitchy
+  const FEEL_CURVE = { low: 3.0, medium: 2.0, high: 1.2 };
+
+  // share of the way to the pen per step; smaller = smoother, more lag
+  const STAB_PULL = { off: 1, low: 0.45, medium: 0.25, high: 0.12 };
+
+  function sizeRange() {
+    const top = userSize || 36;
+    return SIZES.filter((s) => s <= top);
+  }
+
+  // pressure 0..1 -> size, sticky around current to avoid flicker
+  function sizeFor(p, current) {
+    const range = sizeRange();
+    const f = Math.pow(Math.min(1, Math.max(0, p)), FEEL_CURVE[S.feel]) * (range.length - 1);
+    const ci = range.indexOf(current);
+    if (ci >= 0 && Math.abs(f - ci) < 0.75) return current;
+    return range[Math.round(f)];
+  }
+
+  let stroke = null;
+  // one entry per action (line + mirrors + effects, curve, paste): its piece ids, for undo
+  let groups = [];
+  let redoGroups = [];
+  let redoOrder = []; // 'live' or 'wait', newest last
+  function newAction() {
+    redoGroups = [];
+    redoOrder = [];
+    if (capture) capture.forgetRedo();
+  }
+
+  // Chrome on Mac can report a tablet pen as "mouse"; a real mouse always reports
+  // exactly 0.5 while pressed, so anything else is a pen (or a Force Touch trackpad)
+  const realPressure = (type, p) => type === 'pen' || (type === 'mouse' && p > 0 && p !== 0.5);
+
+  let lastInput = null; // last line's pointer input, for the menu
+
+  // Tapered ends: the last taper length is held back (preview only) until the pen moves
+  // on, or tapered down on pen up. One piece per size step, at most 5.
+  // [share of canvas width, line widths], whichever is longer
+  const TAPER_LEN = { off: [0, 0], short: [0.03, 4], long: [0.06, 8] };
+
+  function taperLevels(full) {
+    const i = SIZES.indexOf(full);
+    if (i <= 0) return [full];
+    const steps = Math.min(i, 4);
+    return [...new Set(Array.from({ length: steps + 1 }, (_, k) => SIZES[Math.round(i * k / steps)]))];
+  }
+
+  // size cap at distance d along a line of length L
+  function endCap(t, d, L) {
+    if (L < t.D / 3) return Infinity; // dot or tiny flick: full size
+    const len = Math.min(t.D, L / 2);
+    return taperCap(t, Math.min(d, L - d) / len);
+  }
+
+  // f: 0 at the tip, 1 a full taper length in
+  function taperCap(t, f) {
+    if (f >= 1) return Infinity;
+    return t.levels[Math.min(t.levels.length - 1, Math.floor(Math.max(0, f) * t.levels.length))];
+  }
+
+  async function strokeStart(x, y, p, type, tool, rush, plain = null) {
+    if (curSize === null) curSize = sizeFromButtons() || 12;
+    newAction();
+    // plain: an ordinary Gartic line (other tool, Alt, right button) queued behind ours; drawn as is
+    if (plain) {
+      stroke = { plain, mark: sentMark(), usePressure: false, psize: sizeFromButtons() || curSize, size: null, lastCap: Infinity,
+        x, y, sx: x, sy: y, raw: [x, y], p, points: 0, pieces: [], opened: false, dead: false,
+        type, pMin: p, pMax: p, taper: null };
+      await send(x, y, p, Infinity);
+      return;
+    }
+    const fx = S.effect !== 'off' && tool === 'pen' ? fxBegin(S.effect) : null;
+    const even = !!fx && fx.kind !== 'rainbow';
+    const usePressure = !even && S.pressure && realPressure(type, p);
+    const info = canvasInfo();
+    if (lineSize === null) lineSize = curSize;
+    const full = usePressure ? (userSize || 36) : lineSize;
+    const [share, widths] = TAPER_LEN[S.taper];
+    const D = tool === 'pen' && !even && !rush && info && share ? Math.max(share * info.rect.width, widths * full * info.unit) : 0;
+    stroke = {
+      mark: sentMark(),     // pieces sent after this are this line's
+      fx, even,
+      rainbow: fx && fx.kind === 'rainbow' && info ? { hue: hueOf(fx.color), dist: 0, step: RAINBOW_STEP * info.rect.width } : null,
+      pixel: fx && fx.kind === 'pixel' ? [[x, y]] : null, // 8-bit points, drawn on pen up
+      usePressure,
+      psize: usePressure ? sizeFor(p, null) : lineSize, // size from pressure alone
+      size: null,           // current piece's size
+      lastCap: Infinity,
+      x, y,                 // last point sent to Gartic
+      sx: x, sy: y,         // stabilizer position
+      raw: [x, y], p,       // actual pen position
+      points: 0,
+      pieces: [],
+      opened: false,
+      dead: false,
+      plain: null,
+      tool,
+      trail: [[x, y]],      // raw path, for shape snapping
+      snap: null,           // snapped shape, if any
+      type, pMin: p, pMax: p,
+      taper: D > 0 ? {
+        D, levels: taperLevels(full),
+        buf: [[x, y, p, 0]],  // held-back points: x, y, pressure, distance
+        dist: 0, last: [x, y],
+      } : null,
+    };
+    if (stroke.pixel) drawPixelPreview(stroke);
+    else if (!stroke.taper) await send(x, y, p, Infinity);
+  }
+
+  // cap: max size at this point (taper)
+  async function send(x, y, p, cap) {
+    const s = stroke;
+    if (!s || s.dead) return;
+    if (s.usePressure) s.psize = sizeFor(p, s.psize);
+    const want = Math.min(s.psize, cap);
+    if (!s.opened) {
+      s.opened = true;
+      if (!(await openPiece(want, x, y, s.plain))) {
+        // no-drag tools (bucket) act on mousedown
+        if (s.plain && downCalled && selectedTool() === 'other') s.pieces.push({ size: want, pts: [[x, y]] });
+        s.dead = true;
+        return;
+      }
+      s.size = want;
+      s.lastCap = cap;
+      s.x = x;
+      s.y = y;
+      s.pieces.push({ size: want, pts: [[x, y]], color: s.rainbow ? s.fx.color : null });
+      if (S.sym && !s.plain) for (const f of mirrorFns()) previewLine([f([x, y])], want, 0.5);
+      return;
+    }
+    const rb = s.rainbow;
+    let recolor = null;
+    if (rb) {
+      rb.dist += Math.hypot(x - s.x, y - s.y);
+      if (rb.dist >= rb.step && s.points >= 1) { rb.dist = 0; rb.hue = (rb.hue + RAINBOW_HUE) % 360; recolor = hueHex(rb.hue); }
+    }
+    // pressure changes wait for 2 points (avoids piles of tiny pieces); taper steps don't
+    if (recolor || (want !== s.size && (s.points >= 2 || cap !== s.lastCap))) {
+      closePiece();
+      if (recolor) setInput(colorInput(), recolor);
+      if (!(await openPiece(want, s.x, s.y))) { s.dead = true; return; }
+      s.size = want;
+      s.points = 0;
+      s.pieces.push({ size: want, pts: [[s.x, s.y]], color: rb ? colorInput().value : null });
+    }
+    s.lastCap = cap;
+    movePiece(x, y);
+    if (S.sym && !s.plain) for (const f of mirrorFns()) previewLine([f([s.x, s.y]), f([x, y])], s.size, 0.5);
+    s.x = x;
+    s.y = y;
+    s.points++;
+    s.pieces[s.pieces.length - 1].pts.push([x, y]);
+  }
+
+  // point after the stabilizer
+  async function feed(x, y, p) {
+    const s = stroke;
+    if (!s || s.dead) return;
+    const t = s.taper;
+    if (!t) { await send(x, y, p, Infinity); return; }
+    const [lx, ly] = t.last;
+    const seg = Math.hypot(x - lx, y - ly);
+    if (seg < 0.5) return;
+    // subdivide long jumps so taper steps land in place
+    const n = Math.ceil(seg / (t.D / 4));
+    for (let i = 1; i <= n; i++) {
+      t.dist += seg / n;
+      t.buf.push([lx + (x - lx) * i / n, ly + (y - ly) * i / n, p, t.dist]);
+    }
+    t.last = [x, y];
+    // points a taper length behind the pen are final (after 2 lengths: short lines taper shorter)
+    if (t.dist >= 2 * t.D) {
+      while (t.buf.length && t.dist - t.buf[0][3] >= t.D) {
+        const [bx, by, bp, d] = t.buf.shift();
+        await send(bx, by, bp, taperCap(t, d / t.D));
+      }
+    }
+    drawPending();
+  }
+
+  // preview of the held-back tail, tapered as if the pen lifted now
+  function drawPending() {
+    const s = stroke;
+    clearPending();
+    if (!s || !s.taper || !s.taper.buf.length) return;
+    const ctx = overlay('ps-pen-pending');
+    if (!ctx) return;
+    const t = s.taper;
+    let prev = s.opened ? [s.x, s.y] : null;
+    for (const [x, y, p, d] of t.buf) {
+      const size = Math.min(s.usePressure ? sizeFor(p, s.psize) : s.psize, endCap(t, d, t.dist));
+      const pts = prev ? [prev, [x, y]] : [[x, y]];
+      previewLine(pts, size, 1, ctx);
+      if (S.sym) for (const f of mirrorFns()) previewLine(pts.map(f), size, 0.5, ctx);
+      prev = [x, y];
+    }
+  }
+
+  // samples: coalesced [x, y, pressure] since the last event
+  async function strokeMove(samples) {
+    const s = stroke;
+    if (!s) return;
+    // plain lines: one point per event, like Gartic's own
+    if (s.plain) samples = samples.slice(-1);
+    // STAB_PULL is per event; spread it over the coalesced points
+    const pull = 1 - Math.pow(1 - STAB_PULL[S.stab], 1 / samples.length);
+    for (const [rx, ry, p] of samples) {
+      await strokeStep(rx, ry, p, pull);
+      if (stroke !== s) return;
+    }
+  }
+
+  async function strokeStep(rx, ry, p, pull) {
+    const s = stroke;
+    if (!s) return;
+    s.raw = [rx, ry];
+    s.p = p;
+    s.pMin = Math.min(s.pMin, p);
+    s.pMax = Math.max(s.pMax, p);
+    if (s.plain) { await send(rx, ry, p, Infinity); return; }
+    if (s.snap) { snapFollow(s, rx, ry); return; }
+    s.trail.push([rx, ry]);
+    // real pressure appeared mid-line (pen reported as mouse)
+    if (!s.usePressure && !s.even && S.pressure && realPressure(s.type, p)) s.usePressure = true;
+    s.sx += (rx - s.sx) * pull;
+    s.sy += (ry - s.sy) * pull;
+    if (s.pixel) { s.pixel.push([s.sx, s.sy]); drawPixelPreview(s); return; }
+    await feed(s.sx, s.sy, p);
+  }
+
+  async function strokeEnd() {
+    const s = stroke;
+    if (!s) return;
+    // stabilizer: catch up to where the pen stopped
+    const fed = s.taper ? s.taper.last : [s.x, s.y];
+    if (!s.plain && !s.snap && S.stab !== 'off' && Math.hypot(s.raw[0] - fed[0], s.raw[1] - fed[1]) > 1) {
+      if (s.pixel) s.pixel.push([...s.raw]);
+      else await feed(s.raw[0], s.raw[1], s.p);
+    }
+    // flush the held-back tail, tapering (not for snapped shapes: the line gets replaced)
+    const t = s.taper;
+    if (t && s.snap) t.buf = [];
+    else if (t) {
+      for (const [x, y, p, d] of t.buf) await send(x, y, p, endCap(t, d, t.dist));
+      t.buf = [];
+      clearPending();
+    }
+    closePiece();
+    stroke = null;
+    if (s.plain) { await recordGroup(s.mark, s.pieces.length); return; }
+    lastInput = { type: s.type, used: s.usePressure, min: s.pMin, max: s.pMax };
+    updateUI();
+    const finish = async () => {
+      if (s.snap) {
+        await applySnap(s);
+        clearPending();
+        if (!live()) return 0;
+      }
+      let k = s.pieces.length;
+      k += await drawMirrors(s.pieces);
+      if (s.fx && live()) k += await drawEffect(s);
+      return k;
+    };
+    // restore colour (and glass body opacity) after effects; rainbow changed it while drawing
+    const fx = s.fx;
+    const n = fx
+      ? await borrowing(finish, { color: fx.color, op: fx.kind === 'glass' ? GLASS.body : fx.opacity, size: false })
+      : await finish();
+    if (!live()) return;
+    await recordGroup(s.mark, n);
+    // back to the picked size after tapers/pressure; skipped while lines are queued
+    // (every size change means waiting for Gartic)
+    const back = s.usePressure ? (userSize || 36) : s.psize;
+    lineSize = back;
+    if (s.size !== null && s.size !== back && linesWaiting <= 1 && takeover === null) setSize(back);
+    clearPreview();
+  }
+
+  // ----- modes -----
+
+  let mode = 'draw';
+  const MODES = {}; // name -> { cls: class on <html>, can(), enter(), leave() }
+
+  function setMode(m) {
+    const spec = MODES[m];
+    if (spec && spec.can && !spec.can()) m = 'draw';
+    if (m === mode) return;
+    const old = MODES[mode];
+    mode = m;
+    if (old && old.leave) old.leave();
+    if (MODES[m] && MODES[m].enter) MODES[m].enter();
+    for (const [k, v] of Object.entries(MODES)) document.documentElement.classList.toggle(v.cls, k === mode);
+    updateUI();
+  }
+  const toggleMode = (m) => setMode(mode === m ? 'draw' : m);
+
+  // ----- curve tool -----
+
+  const curve = { phase: 'idle', p0: null, p1: null, c: null };
+
+  function curvePoints() {
+    const { p0, p1 } = curve;
+    const c = curve.c || [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
+    const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) + Math.hypot(c[0] - p0[0], c[1] - p0[1]);
+    const n = Math.max(12, Math.min(80, Math.round(len / 6)));
+    const pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, u = 1 - t;
+      pts.push([u * u * p0[0] + 2 * u * t * c[0] + t * t * p1[0],
+                u * u * p0[1] + 2 * u * t * c[1] + t * t * p1[1]]);
+    }
+    return pts;
+  }
+
+  function drawCurvePreview() {
+    clearPreview();
+    if (curve.phase === 'idle') return;
+    if (curSize === null) curSize = sizeFromButtons() || 12;
+    const pts = curvePoints();
+    previewLine(pts, curSize, 0.7);
+    if (S.sym) for (const f of mirrorFns()) previewLine(pts.map(f), curSize, 0.4);
+  }
+
+  // control point that puts the curve's midpoint (t = 0.5) under the pen
+  function bendTo(x, y) {
+    const { p0, p1 } = curve;
+    curve.c = [2 * x - (p0[0] + p1[0]) / 2, 2 * y - (p0[1] + p1[1]) / 2];
+  }
+
+  function curveCommit() {
+    if (curve.phase === 'idle') return;
+    const pts = curvePoints();
+    curve.phase = 'idle';
+    curve.c = null;
+    queueLine(async () => {
+      if (curSize === null) curSize = sizeFromButtons() || 12;
+      const size = lineSize || curSize;
+      newAction();
+      const mark = sentMark();
+      let n = await drawPath(size, pts);
+      n += await drawMirrors([{ size, pts }]);
+      await recordGroup(mark, n);
+      clearPreview();
+    });
+  }
+
+  function curveCancel() {
+    curve.phase = 'idle';
+    curve.c = null;
+    clearPreview();
+  }
+
+  MODES.curve = {
+    cls: 'ps-pen-curve-on',
+    enter() {
+      curveCancel();
+      // curves are pen lines
+      const pen = G.tool('pen');
+      if (pen && !pen.classList.contains('sel')) pen.click();
+    },
+    leave: () => curveCancel(),
+  };
+
+  // ----- perfect shapes -----
+  // holding still at the end of a line snaps it to a clean shape
+
+  const HOLD_MS = 600;
+  const HOLD_TOL = 8;   // screen px the pen can wobble while held
+
+  const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+
+  function segDist(p, a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const L2 = dx * dx + dy * dy;
+    const t = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0;
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+  }
+
+  // snap to a multiple of 45 deg if within 4 deg
+  function snapAngle(a, b) {
+    const L = dist(a, b);
+    const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const step = Math.PI / 4;
+    const near = Math.round(ang / step) * step;
+    if (Math.abs(ang - near) > (4 * Math.PI) / 180) return b;
+    return [a[0] + Math.cos(near) * L, a[1] + Math.sin(near) * L];
+  }
+
+  // k corners: the two furthest points, then repeatedly the point furthest from the polygon
+  function corners(pts, k) {
+    const c = pts.reduce((s, p) => [s[0] + p[0] / pts.length, s[1] + p[1] / pts.length], [0, 0]);
+    let a = 0;
+    pts.forEach((p, i) => { if (dist(p, c) > dist(pts[a], c)) a = i; });
+    let b = 0;
+    pts.forEach((p, i) => { if (dist(p, pts[a]) > dist(pts[b], pts[a])) b = i; });
+    const idx = [a, b].sort((x, y) => x - y);
+    while (idx.length < k) {
+      let best = -1, bestD = -1;
+      for (let j = 0; j < idx.length; j++) {
+        const i0 = idx[j], i1 = idx[(j + 1) % idx.length];
+        const n = (i1 - i0 + pts.length) % pts.length;
+        for (let m = 1; m < n; m++) {
+          const i = (i0 + m) % pts.length;
+          const d = segDist(pts[i], pts[i0], pts[i1]);
+          if (d > bestD) { bestD = d; best = i; }
+        }
+      }
+      if (best < 0) break;
+      idx.push(best);
+      idx.sort((x, y) => x - y);
+    }
+    return idx.map((i) => pts[i]);
+  }
+
+  // mean distance to a closed polygon, max in .max
+  function polyErr(pts, poly) {
+    let sum = 0, max = 0;
+    for (const p of pts) {
+      let d = Infinity;
+      for (let j = 0; j < poly.length; j++) d = Math.min(d, segDist(p, poly[j], poly[(j + 1) % poly.length]));
+      sum += d;
+      max = Math.max(max, d);
+    }
+    return Object.assign(new Number(sum / pts.length), { max });
+  }
+
+  // ellipse fit: centre, radii and tilt from the covariance
+  function fitEllipse(pts) {
+    const n = pts.length;
+    const m = pts.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]);
+    let sxx = 0, syy = 0, sxy = 0;
+    for (const [x, y] of pts) { sxx += (x - m[0]) ** 2 / n; syy += (y - m[1]) ** 2 / n; sxy += (x - m[0]) * (y - m[1]) / n; }
+    const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+    const tr = (sxx + syy) / 2, det = Math.sqrt(((sxx - syy) / 2) ** 2 + sxy * sxy);
+    // points spread evenly around an oval have a variance of radius^2 / 2
+    let rx = Math.sqrt(2 * (tr + det)), ry = Math.sqrt(2 * Math.max(0, tr - det));
+    const cos = Math.cos(ang), sin = Math.sin(ang);
+    // exact only for a circle; least-squares refine on u^2 A + v^2 B = 1 (A = 1/rx^2, B = 1/ry^2)
+    let suu = 0, svv = 0, suv = 0, su = 0, sv = 0;
+    for (const p of pts) {
+      const dx = p[0] - m[0], dy = p[1] - m[1];
+      const u2 = (dx * cos + dy * sin) ** 2, v2 = (-dx * sin + dy * cos) ** 2;
+      suu += u2 * u2; svv += v2 * v2; suv += u2 * v2; su += u2; sv += v2;
+    }
+    const den = suu * svv - suv * suv;
+    if (Math.abs(den) > 1e-9) {
+      const A = (su * svv - sv * suv) / den, B = (sv * suu - su * suv) / den;
+      if (A > 0 && B > 0) { rx = 1 / Math.sqrt(A); ry = 1 / Math.sqrt(B); }
+    }
+    let sum = 0;
+    for (const p of pts) {
+      const dx = p[0] - m[0], dy = p[1] - m[1];
+      const u = dx * cos + dy * sin, v = -dx * sin + dy * cos;
+      const rho = Math.hypot(u / rx, v / (ry || 1e-6));
+      sum += rho ? Math.abs(1 - 1 / rho) * Math.hypot(dx, dy) : rx;
+    }
+    return { c: m, rx, ry, ang, err: sum / n };
+  }
+
+  // snap to a multiple of period if within 8 deg
+  function levelAngle(ang, period) {
+    const near = Math.round(ang / period) * period;
+    return Math.abs(ang - near) < (8 * Math.PI) / 180 ? near : ang;
+  }
+
+  // null if no shape fits
+  function recognize(trail) {
+    // trim the jitter at both ends (pen down, hold)
+    const end = trail[trail.length - 1];
+    let j = trail.length - 1;
+    while (j > 1 && dist(trail[j - 1], end) < HOLD_TOL) j--;
+    let i0 = 0;
+    while (i0 < j - 1 && dist(trail[i0 + 1], trail[0]) < HOLD_TOL / 2) i0++;
+    trail = [...trail.slice(i0, j), end];
+    const L = lineLength(trail);
+    if (trail.length < 2 || L < 30) return null;
+    const pts = resample(trail, Math.max(2, L / 96));
+    const a = pts[0], b = pts[pts.length - 1];
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
+    const D = Math.hypot(w, h);
+    const chord = dist(a, b);
+
+    // closed if the ends meet or it turns about a full circle (on a coarse copy, ignoring wobbles)
+    const coarse = resample(trail, Math.max(4, L / 40));
+    let turn = 0;
+    for (let i = 2; i < coarse.length; i++) {
+      const t0 = Math.atan2(coarse[i - 1][1] - coarse[i - 2][1], coarse[i - 1][0] - coarse[i - 2][0]);
+      const t1 = Math.atan2(coarse[i][1] - coarse[i - 1][1], coarse[i][0] - coarse[i - 1][0]);
+      turn += ((t1 - t0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+    }
+    const closed = chord < 0.25 * D || Math.abs(turn) > 1.6 * Math.PI;
+
+    // straight line
+    if (chord > 0.75 * L && Math.abs(turn) < Math.PI) {
+      const dev = Math.max(...pts.map((p) => segDist(p, a, b)));
+      if (dev < Math.max(5, 0.06 * chord)) return { kind: 'line', a, b: snapAngle(a, b) };
+    }
+
+
+    // open: arc through both ends and the middle
+    if (!closed) {
+      const m = pts[Math.floor(pts.length / 2)];
+      const d = 2 * (a[0] * (m[1] - b[1]) + m[0] * (b[1] - a[1]) + b[0] * (a[1] - m[1]));
+      if (Math.abs(d) < 1e-6) return null;
+      const sq = (p) => p[0] * p[0] + p[1] * p[1];
+      const c = [(sq(a) * (m[1] - b[1]) + sq(m) * (b[1] - a[1]) + sq(b) * (a[1] - m[1])) / d,
+                 (sq(a) * (b[0] - m[0]) + sq(m) * (a[0] - b[0]) + sq(b) * (m[0] - a[0])) / d];
+      const r = dist(c, a);
+      if (r > 4 * D) return null; // too flat to be an arc, too bendy to be a line
+      const err = pts.reduce((s, p) => s + Math.abs(dist(p, c) - r), 0) / pts.length;
+      if (err > 0.035 * D) return null;
+      const a0 = Math.atan2(a[1] - c[1], a[0] - c[0]);
+      const am = Math.atan2(m[1] - c[1], m[0] - c[0]);
+      let a1 = Math.atan2(b[1] - c[1], b[0] - c[0]);
+      // sweep through the middle point
+      const ccw = ((am - a0 + 4 * Math.PI) % (2 * Math.PI)) < ((a1 - a0 + 4 * Math.PI) % (2 * Math.PI));
+      let sweep = (a1 - a0 + 4 * Math.PI) % (2 * Math.PI);
+      if (!ccw) sweep -= 2 * Math.PI;
+      return { kind: 'arc', c, r, a0, sweep };
+    }
+
+    // closed: best of ellipse, triangle and quad; only the first loop counts
+    if (Math.abs(turn) > 2 * Math.PI) {
+      let cum = 0;
+      for (let i = 2; i < pts.length; i++) {
+        const t0 = Math.atan2(pts[i - 1][1] - pts[i - 2][1], pts[i - 1][0] - pts[i - 2][0]);
+        const t1 = Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]);
+        cum += ((t1 - t0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+        if (Math.abs(cum) >= 2 * Math.PI) { pts.length = i + 1; break; }
+      }
+    }
+    const el = fitEllipse(pts);
+    const tri = corners(pts, 3), quad = corners(pts, 4);
+    const eE = el.err / D, p3 = polyErr(pts, tri), p4 = polyErr(pts, quad);
+    const e3 = p3 / D, e4 = p4 / D;
+    if (e3 < 0.03 && p3.max < 0.07 * D && e3 < 0.7 * eE && e3 < 1.5 * e4) return { kind: 'poly', pts: tri };
+    if (e4 < 0.03 && p4.max < 0.08 * D && e4 < 0.9 * eE) {
+      // all corners near 90 deg: rectangle
+      const angs = quad.map((p, i) => {
+        const q = quad[(i + 3) % 4], r = quad[(i + 1) % 4];
+        const v1 = [q[0] - p[0], q[1] - p[1]], v2 = [r[0] - p[0], r[1] - p[1]];
+        return Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / (Math.hypot(...v1) * Math.hypot(...v2)))));
+      });
+      if (angs.every((x) => Math.abs(x - Math.PI / 2) < (20 * Math.PI) / 180)) {
+        // tilt: mean side direction, angles x4 so perpendicular sides agree
+        let sx = 0, sy = 0;
+        quad.forEach((p, i) => {
+          const q = quad[(i + 1) % 4], len = dist(p, q), t = Math.atan2(q[1] - p[1], q[0] - p[0]);
+          sx += Math.cos(4 * t) * len; sy += Math.sin(4 * t) * len;
+        });
+        const ang = levelAngle(Math.atan2(sy, sx) / 4, Math.PI / 2);
+        const cos = Math.cos(ang), sin = Math.sin(ang);
+        const us = quad.map((p) => p[0] * cos + p[1] * sin).sort((x, y) => x - y);
+        const vs = quad.map((p) => -p[0] * sin + p[1] * cos).sort((x, y) => x - y);
+        let u0 = (us[0] + us[1]) / 2, u1 = (us[2] + us[3]) / 2, v0 = (vs[0] + vs[1]) / 2, v1 = (vs[2] + vs[3]) / 2;
+        // nearly square: make it square
+        if (Math.abs((u1 - u0) - (v1 - v0)) < 0.1 * Math.max(u1 - u0, v1 - v0)) {
+          const s = ((u1 - u0) + (v1 - v0)) / 4, cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
+          [u0, u1, v0, v1] = [cu - s, cu + s, cv - s, cv + s];
+        }
+        const back = (u, v) => [u * cos - v * sin, u * sin + v * cos];
+        return { kind: 'poly', pts: [back(u0, v0), back(u1, v0), back(u1, v1), back(u0, v1)] };
+      }
+      // other quads only if very clean
+      if (e4 < 0.018) return { kind: 'poly', pts: quad };
+    }
+    if (eE < 0.035) {
+      let { rx, ry, ang } = el;
+      if (Math.abs(rx - ry) < 0.12 * Math.max(rx, ry)) { rx = ry = (rx + ry) / 2; ang = 0; }
+      else ang = levelAngle(ang, Math.PI / 2);
+      return { kind: 'ellipse', c: el.c, rx, ry, ang };
+    }
+    return null;
+  }
+
+  // shape as pen points, scaled around its centre
+  function shapePoints(sh, scale = 1) {
+    if (sh.kind === 'line') return [sh.a, sh.b];
+    const out = [];
+    if (sh.kind === 'arc') {
+      const n = Math.max(8, Math.min(72, Math.round(Math.abs(sh.sweep) * sh.r / 8)));
+      for (let i = 0; i <= n; i++) {
+        const t = sh.a0 + sh.sweep * i / n;
+        out.push([sh.c[0] + Math.cos(t) * sh.r, sh.c[1] + Math.sin(t) * sh.r]);
+      }
+    } else if (sh.kind === 'ellipse') {
+      const n = Math.max(32, Math.min(96, Math.round(Math.PI * (sh.rx + sh.ry) / 8)));
+      const cos = Math.cos(sh.ang), sin = Math.sin(sh.ang);
+      // one step past the start to hide the join
+      for (let i = 0; i <= n + 1; i++) {
+        const t = (2 * Math.PI * i) / n;
+        const u = Math.cos(t) * sh.rx * scale, v = Math.sin(t) * sh.ry * scale;
+        out.push([sh.c[0] + u * cos - v * sin, sh.c[1] + u * sin + v * cos]);
+      }
+      return out;
+    } else {
+      // Gartic smooths every point; extra points just before and after a corner keep it sharp
+      const c = sh.pts.reduce((s, p) => [s[0] + p[0] / sh.pts.length, s[1] + p[1] / sh.pts.length], [0, 0]);
+      const ps = sh.pts.map((p) => [c[0] + (p[0] - c[0]) * scale, c[1] + (p[1] - c[1]) * scale]);
+      const k = ps.length;
+      const near = (p, q) => { const L = dist(p, q) || 1, e = Math.min(1.5, L / 4) / L; return [p[0] + (q[0] - p[0]) * e, p[1] + (q[1] - p[1]) * e]; };
+      for (let i = 0; i <= k; i++) {
+        const p = ps[i % k];
+        if (i) out.push(near(p, ps[i - 1]));
+        out.push(p);
+        if (i < k) out.push(near(p, ps[(i + 1) % k]));
+      }
+      // overshoot the first corner so it closes without a gap
+      const p = ps[0], q = ps[1], e = Math.min(6, dist(p, q) / 3) / (dist(p, q) || 1);
+      out.push([p[0] + (q[0] - p[0]) * e, p[1] + (q[1] - p[1]) * e]);
+      return out;
+    }
+    if (scale === 1) return out;
+    const c = snapCenter(sh);
+    return out.map((p) => [c[0] + (p[0] - c[0]) * scale, c[1] + (p[1] - c[1]) * scale]);
+  }
+
+  // resize origin
+  function snapCenter(sh) {
+    if (sh.kind === 'line') return sh.a;
+    if (sh.kind === 'ellipse') return sh.c;
+    if (sh.kind === 'poly') return sh.pts.reduce((s, p) => [s[0] + p[0] / sh.pts.length, s[1] + p[1] / sh.pts.length], [0, 0]);
+    // arc: centroid of its ends and middle
+    const at = (t) => [sh.c[0] + Math.cos(t) * sh.r, sh.c[1] + Math.sin(t) * sh.r];
+    const ps = [at(sh.a0), at(sh.a0 + sh.sweep / 2), at(sh.a0 + sh.sweep)];
+    return [(ps[0][0] + ps[1][0] + ps[2][0]) / 3, (ps[0][1] + ps[1][1] + ps[2][1]) / 3];
+  }
+
+  // the size most of the line was drawn with
+  function snapSize(s) {
+    if (s.pixel || !s.pieces.length) return s.psize;
+    const len = new Map();
+    for (const pc of s.pieces) len.set(pc.size, (len.get(pc.size) || 0) + lineLength(pc.pts) + 0.01);
+    return [...len].sort((a, b) => b[1] - a[1])[0][0];
+  }
+
+  function snapNow() {
+    const s = stroke;
+    if (!s || s.plain || s.snap || s.dead || s.tool !== 'pen' || !S.snap) return;
+    const sh = recognize(s.trail);
+    if (!sh) return;
+    s.snap = sh;
+    s.snapAt = [...s.raw];
+    s.snapScale = 1;
+    clearPreview(); // drops the hand-drawn line's mirror preview
+    drawSnapPreview(s);
+  }
+
+  // after snapping, moving resizes (a line moves its end)
+  function snapFollow(s, x, y) {
+    const sh = s.snap;
+    if (sh.kind === 'line') sh.b = snapAngle(sh.a, [x, y]);
+    else {
+      const c = snapCenter(sh), d0 = dist(s.snapAt, c);
+      if (d0 > 20) s.snapScale = Math.max(0.1, dist([x, y], c) / d0);
+    }
+    drawSnapPreview(s);
+  }
+
+  function drawSnapPreview(s) {
+    const pts = shapePoints(s.snap, s.snapScale);
+    if (s.pixel) { drawPixelPreview({ psize: s.psize, pixel: pts }); return; }
+    clearPending();
+    const ctx = overlay('ps-pen-pending');
+    const info = canvasInfo();
+    if (!ctx || !info) return;
+    // mask the hand-drawn line
+    ctx.save();
+    ctx.strokeStyle = '#fff';
+    ctx.globalAlpha = 0.9;
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (const pc of s.pieces) {
+      ctx.lineWidth = pc.size * info.unit + 3;
+      ctx.beginPath();
+      pc.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      if (pc.pts.length === 1) ctx.lineTo(pc.pts[0][0] + 0.1, pc.pts[0][1]);
+      ctx.stroke();
+    }
+    ctx.restore();
+    const size = snapSize(s);
+    previewLine(pts, size, 1, ctx);
+    if (S.sym) for (const f of mirrorFns()) previewLine(pts.map(f), size, 0.5, ctx);
+  }
+
+  // pen up: undo the hand-drawn pieces, draw the shape
+  async function applySnap(s) {
+    const pts = shapePoints(s.snap, s.snapScale);
+    if (s.pixel) { s.pixel = pts; return; } // 8-bit: nothing was drawn yet
+    const size = snapSize(s);
+    const hand = s.pieces.length;
+    s.pieces = [];
+    if (into) { if (hand) capture.drop(into, hand); } else if (hand && (await ready())) for (let i = 0; i < hand && live(); i++) if (!(await clickOnce('undo'))) break;
+    if (!live()) return;
+    if (s.rainbow) setInput(colorInput(), s.fx.color);
+    if (await drawPath(size, pts)) s.pieces = [{ size, pts }];
+    s.size = size;
+  }
+
+  // ----- copy and paste -----
+  // pieces are redrawn with Gartic's tools; bucket fills can't be (sent as many tiny rects)
+
+  const copy = { phase: 'select', start: null, box: null, sel: null, drag: null, hover: null };
+
+  function resetCopy() {
+    copy.phase = 'select';
+    copy.sel = copy.box = copy.drag = copy.hover = null;
+    clearPending();
+  }
+  MODES.copy = { cls: 'ps-pen-copy-on', enter: resetCopy, leave: resetCopy };
+
+  const toPaper = (info, [x, y]) => [(x - info.rect.left) / info.unit, (y - info.rect.top) / info.unit];
+  const toScreen = (info, [x, y]) => [info.rect.left + x * info.unit, info.rect.top + y * info.unit];
+
+  // pieces at least half inside the box (paper units)
+  function pickPieces([x0, y0, x1, y1]) {
+    const inBox = ([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+    const out = [];
+    for (const v of drawn.values()) {
+      const pc = G.decodePiece(v);
+      if (pc && pc.pts.filter(inBox).length * 2 >= pc.pts.length) out.push(pc);
+    }
+    return out;
+  }
+
+  // dx, dy in paper units; color/op override the pieces' own
+  function previewPieces(ctx, info, pieces, dx, dy, { color = null, op = null, alpha = 1 } = {}) {
+    ctx.save();
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (const pc of pieces) {
+      const ers = pc.tool === G.TOOLS.ers.id;
+      const pts = pc.pts.map(([x, y]) => toScreen(info, [x + dx, y + dy]));
+      ctx.globalAlpha = alpha * (ers ? 1 : (op ?? pc.op) / 10);
+      ctx.strokeStyle = ctx.fillStyle = ers ? '#fff' : color || pc.color;
+      ctx.lineWidth = Math.max(1, pc.size * info.unit * (ers ? 2 : 1));
+      ctx.beginPath();
+      if (pc.tool >= 4) {
+        const [[ax, ay], [bx, by]] = pts;
+        if (pc.tool === 4 || pc.tool === 6) ctx.rect(Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay));
+        else ctx.ellipse((ax + bx) / 2, (ay + by) / 2, Math.abs(bx - ax) / 2, Math.abs(by - ay) / 2, 0, 0, 2 * Math.PI);
+        if (pc.tool >= 6) ctx.fill(); else ctx.stroke();
+      } else {
+        ctx.moveTo(...pts[0]);
+        for (const p of pts.slice(1)) ctx.lineTo(...p);
+        if (pts.length === 1) ctx.lineTo(pts[0][0] + 0.1, pts[0][1]);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function selectPieces(box) {
+    const pieces = box ? pickPieces(box) : [];
+    if (!pieces.length) return null;
+    const all = pieces.flatMap((pc) => pc.pts);
+    const xs = all.map((q) => q[0]), ys = all.map((q) => q[1]);
+    const bounds = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    return { pieces, bounds, center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2] };
+  }
+
+  // box in paper units
+  function previewBox(ctx, info, [x0, y0, x1, y1], pad = 0) {
+    const [a, b] = [toScreen(info, [x0, y0]), toScreen(info, [x1, y1])];
+    ctx.save();
+    ctx.strokeStyle = '#CD4E75';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    ctx.strokeRect(a[0] - pad, a[1] - pad, b[0] - a[0] + 2 * pad, b[1] - a[1] + 2 * pad);
+    ctx.restore();
+  }
+
+  function drawCopyPreview() {
+    clearPending();
+    const info = canvasInfo();
+    const ctx = info && overlay('ps-pen-pending');
+    if (!ctx) return;
+    if (copy.phase === 'select' && copy.box) previewBox(ctx, info, copy.box);
+    else if (copy.phase === 'place' && copy.sel && copy.hover) {
+      const [dx, dy] = copy.hover;
+      const [x0, y0, x1, y1] = copy.sel.bounds;
+      previewPieces(ctx, info, copy.sel.pieces, dx, dy, { alpha: 0.6 });
+      previewBox(ctx, info, [x0 + dx, y0 + dy, x1 + dx, y1 + dy], 4);
+    }
+  }
+
+  // dx, dy in paper units
+  async function pasteCopy(sel, dx, dy) {
+    const info = canvasInfo();
+    if (!info) return;
+    const mark = sentMark();
+    let n = 0;
+    try {
+      await borrowing(async (use) => {
+        for (const pc of sel.pieces) {
+          if (!live()) return;
+          use(G.toolOfId(pc.tool));
+          if (pc.tool !== G.TOOLS.ers.id) paint(pc.color, pc.op);
+          n += await drawPath(pc.size, pc.pts.map(([x, y]) => toScreen(info, [x + dx, y + dy])));
+        }
+      });
+    } finally {
+      await recordGroup(mark, n); // one undo for the whole copy
+    }
+  }
+
+  // routed here by routeOf
+  function copyDown(e) {
+    if (e.button !== 0 || !G.isPaper(e.target)) return;
+    if (isOurs(e.target)) return;
+    const info = canvasInfo();
+    if (!info) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const p = toPaper(info, [e.clientX, e.clientY]);
+    if (copy.phase === 'select') {
+      copy.drag = e.pointerId;
+      copy.start = p;
+      copy.box = [...p, ...p];
+      try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
+    } else if (copy.sel) {
+      const [cx, cy] = copy.sel.center;
+      const sel = copy.sel;
+      queueLine(() => pasteCopy(sel, p[0] - cx, p[1] - cy));
+    }
+  }
+  function copyMove(e) {
+    const info = canvasInfo();
+    if (!info) return;
+    const p = toPaper(info, [e.clientX, e.clientY]);
+    if (copy.phase === 'select' && copy.drag === e.pointerId) {
+      e.stopImmediatePropagation();
+      const [sx, sy] = copy.start;
+      copy.box = [Math.min(sx, p[0]), Math.min(sy, p[1]), Math.max(sx, p[0]), Math.max(sy, p[1])];
+      drawCopyPreview();
+    } else if (copy.phase === 'place' && copy.sel) {
+      copy.hover = [p[0] - copy.sel.center[0], p[1] - copy.sel.center[1]];
+      drawCopyPreview();
+    }
+  }
+  function copyUp(e) {
+    if (copy.drag !== e.pointerId) return;
+    e.stopImmediatePropagation();
+    copy.drag = null;
+    const sel = selectPieces(copy.box);
+    if (!sel) { copy.box = null; clearPending(); return; }
+    copy.sel = sel;
+    copy.phase = 'place';
+    copy.box = null;
+    copy.hover = [0, 0];
+    drawCopyPreview();
+    updateUI();
+  }
+
+  // ----- ghost -----
+  // Fading copies of a selection, then the original redrawn on top where they overlap.
+  // Costly in pieces: small bits and pieces hidden in thicker ones are left out.
+
+  const GHOST = {
+    ops: [5, 3, 2],   // Gartic opacity of each copy, nearest first
+    blue: '#8fc1ff',
+    minExtent: 30,    // "Big only": smaller pieces (paper units) are left out
+  };
+
+  const ghost = { phase: 'select', start: null, box: null, sel: null, drag: null, aim: null };
+
+  function resetGhost() {
+    ghost.phase = 'select';
+    ghost.sel = ghost.box = ghost.drag = ghost.aim = null;
+    clearPending();
+  }
+  MODES.ghost = { cls: 'ps-pen-ghost-on', enter: resetGhost, leave: resetGhost };
+
+  const pieceBox = (pc, dx = 0, dy = 0) => {
+    const xs = pc.pts.map((q) => q[0] + dx), ys = pc.pts.map((q) => q[1] + dy), r = pc.size / 2;
+    return [Math.min(...xs) - r, Math.min(...ys) - r, Math.max(...xs) + r, Math.max(...ys) + r];
+  };
+  const boxesTouch = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+
+  // pen piece a hidden inside b (same path, b at least as thick), e.g. fill inside an outline
+  function insideOf(a, b) {
+    if (a.tool !== 1 || b.tool !== 1 || b.size < a.size) return false;
+    const room = (b.size - a.size) / 2 + 2;
+    const segs = b.pts.length > 1 ? b.pts.slice(1).map((q, i) => [b.pts[i], q]) : [[b.pts[0], b.pts[0]]];
+    return a.pts.every((p) => segs.some(([u, v]) => distToSegment(p, u, v) <= room));
+  }
+
+  // no eraser, no hidden pieces, and with "Big only" no small bits unless that's all there is
+  function ghostPieces(pieces) {
+    const ers = G.TOOLS.ers.id;
+    const extent = (pc) => {
+      const [x0, y0, x1, y1] = pieceBox(pc);
+      return Math.hypot(x1 - x0 - pc.size, y1 - y0 - pc.size) + pc.size;
+    };
+    const drawn = pieces.filter((pc) => pc.tool !== ers);
+    if (S.ghostDetail === 'all') return dropHidden(drawn);
+    const big = drawn.filter((pc) => extent(pc) >= GHOST.minExtent);
+    return dropHidden(big.length ? big : drawn);
+  }
+  const dropHidden = (use) => use.filter((a, i) => !use.some((b, j) => j !== i && insideOf(a, b) && (b.size > a.size || j < i)));
+
+  // pieces a ghost lands on, plus later pieces touching those (keeps the stacking order)
+  function piecesToRedraw(sel, dx, dy) {
+    const ghostBoxes = [];
+    for (const [k] of ghostSteps()) for (const pc of sel.ghosts) ghostBoxes.push(pieceBox(pc, dx * k, dy * k));
+    const again = [];
+    for (const pc of sel.pieces) {
+      const box = pieceBox(pc);
+      if (ghostBoxes.some((g) => boxesTouch(box, g)) || again.some((q) => boxesTouch(box, q.box))) again.push({ pc, box });
+    }
+    return again.map((q) => q.pc);
+  }
+
+  const ghostColor = () => (S.ghost === 'pen' ? (colorInput() && colorInput().value) || GHOST.blue : GHOST.blue);
+
+  // [share of the distance (1 = click), opacity], furthest first = drawing order
+  const ghostSteps = () => GHOST.ops.map((op, i) => [(i + 1) / GHOST.ops.length, op]).reverse();
+
+  function drawGhostPreview() {
+    clearPending();
+    const info = canvasInfo();
+    const ctx = info && overlay('ps-pen-pending');
+    if (!ctx) return;
+    if (ghost.phase === 'select' && ghost.box) previewBox(ctx, info, ghost.box);
+    else if (ghost.phase === 'aim' && ghost.sel && ghost.aim) {
+      const [dx, dy] = ghost.aim;
+      const color = ghostColor();
+      for (const [k, op] of ghostSteps()) previewPieces(ctx, info, ghost.sel.ghosts, dx * k, dy * k, { color, op });
+      previewPieces(ctx, info, piecesToRedraw(ghost.sel, dx, dy), 0, 0);
+      previewBox(ctx, info, ghost.sel.bounds, 4);
+    }
+  }
+
+  // dx, dy in paper units
+  async function drawGhosts(sel, dx, dy) {
+    const info = canvasInfo();
+    if (!info) return;
+    const color = ghostColor();
+    const mark = sentMark();
+    let n = 0;
+    try {
+      await borrowing(async (use) => {
+        for (const [k, op] of ghostSteps()) {
+          for (const pc of sel.ghosts) {
+            if (!live()) return;
+            use(G.toolOfId(pc.tool));
+            paint(color, op);
+            n += await drawPath(pc.size, pc.pts.map(([x, y]) => toScreen(info, [x + dx * k, y + dy * k])));
+          }
+        }
+        for (const pc of piecesToRedraw(sel, dx, dy)) {
+          if (!live()) return;
+          use(G.toolOfId(pc.tool));
+          if (pc.tool !== G.TOOLS.ers.id) paint(pc.color, pc.op);
+          n += await drawPath(pc.size, pc.pts.map((p) => toScreen(info, p)));
+        }
+      });
+    } finally {
+      await recordGroup(mark, n); // one undo for all of it
+    }
+  }
+
+  // routed here by routeOf
+  function ghostDown(e) {
+    if (e.button !== 0 || !G.isPaper(e.target)) return;
+    if (isOurs(e.target)) return;
+    const info = canvasInfo();
+    if (!info) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const p = toPaper(info, [e.clientX, e.clientY]);
+    if (ghost.phase === 'select') {
+      ghost.drag = e.pointerId;
+      ghost.start = p;
+      ghost.box = [...p, ...p];
+      try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
+    } else if (ghost.sel) {
+      const [cx, cy] = ghost.sel.center;
+      const [dx, dy] = [p[0] - cx, p[1] - cy];
+      if (Math.hypot(dx, dy) < 10) return; // too close: no direction
+      const sel = ghost.sel;
+      queueLine(() => drawGhosts(sel, dx, dy));
+      setMode('draw');
+    }
+  }
+  function ghostMove(e) {
+    const info = canvasInfo();
+    if (!info) return;
+    const p = toPaper(info, [e.clientX, e.clientY]);
+    if (ghost.phase === 'select' && ghost.drag === e.pointerId) {
+      e.stopImmediatePropagation();
+      const [sx, sy] = ghost.start;
+      ghost.box = [Math.min(sx, p[0]), Math.min(sy, p[1]), Math.max(sx, p[0]), Math.max(sy, p[1])];
+      drawGhostPreview();
+    } else if (ghost.phase === 'aim' && ghost.sel) {
+      ghost.aim = [p[0] - ghost.sel.center[0], p[1] - ghost.sel.center[1]];
+      drawGhostPreview();
+    }
+  }
+  function ghostUp(e) {
+    if (ghost.drag !== e.pointerId) return;
+    e.stopImmediatePropagation();
+    ghost.drag = null;
+    const sel = selectPieces(ghost.box);
+    ghost.box = null;
+    if (!sel) { clearPending(); return; }
+    ghost.sel = { ...sel, ghosts: ghostPieces(sel.pieces) };
+    ghost.phase = 'aim';
+    ghost.aim = [0, 0];
+    drawGhostPreview();
+    updateUI();
+  }
+
+  // ----- queue -----
+
+  let chain = Promise.resolve();
+  const enqueue = (fn, to = wanted()) => {
+    const ep = epoch;
+    chain = chain.then(() => { taskEpoch = ep; into = to; if (ep === epoch) return fn(); })
+      .catch((e) => ps.log.error('pen', 'Drawing error', e));
+  };
+
+  // finished lines not yet sent; anything left when the turn timer ends is lost
+  let linesWaiting = 0;
+  let busyTimer = null;
+  function lineQueued() {
+    linesWaiting++;
+    if (!busyTimer) busyTimer = setTimeout(() => { busyTimer = null; showBusy(); }, 400);
+  }
+  function lineSent() {
+    linesWaiting = Math.max(0, linesWaiting - 1);
+    showBusy();
+  }
+  function queueLine(fn, to = wanted()) {
+    lineQueued();
+    const ep = epoch;
+    enqueue(async () => { try { await fn(); } finally { if (ep === epoch) lineSent(); } }, to);
+  }
+  const busy = () => linesWaiting > 0 || takeover !== null;
+
+  // run after the queued lines, then wait for Gartic to re-register
+  function later(action) {
+    enqueue(async () => {
+      const before = regCount;
+      action();
+      await waitFor(() => regCount > before, 150);
+    });
+  }
+
+  function showBusy() {
+    if (!linesWaiting && busyTimer) { clearTimeout(busyTimer); busyTimer = null; }
+    ps.emit('sending');
+  }
+
+  // ----- pen input -----
+
+  let takeover = null; // pointerId of the stroke being driven
+
+  // perfect shapes: hold detection
+  let hold = null;
+  function holdFrom(e) {
+    if (hold) clearTimeout(hold.timer);
+    hold = null;
+    if (!S.snap) return;
+    const id = e.pointerId;
+    hold = { at: [e.clientX, e.clientY], timer: setTimeout(() => { if (takeover === id) enqueue(snapNow); }, HOLD_MS) };
+  }
+  function holdStop() {
+    if (hold) clearTimeout(hold.timer);
+    hold = null;
+  }
+
+  const selectedTool = () => {
+    const c = G.toolClass(G.selectedTool());
+    if (!G.selectedTool()) return null;
+    return c === 'pen' || c === 'ers' ? c : 'other';
+  };
+
+  function drawDown(e) {
+    if (e.pointerType === 'touch' || broken) return;
+    if (!G.isPaper(e.target)) return;
+    // missed pointerup (e.g. lifted outside the window): end the old stroke
+    if (takeover !== null) pointerEnd({ pointerId: takeover });
+    lastSample = null;
+    if (!hooks.down || panMode()) return;
+    const tool = borrowedTool ? 'pen' : selectedTool();
+    const { clientX: x, clientY: y, pressure: p } = e;
+    // eraser and bucket only work on Drawing
+    const real = G.toolClass(G.selectedTool());
+    if (wanted() && !borrowedTool && (real === 'ers' || real === 'fil')) capture.toLive();
+    const keeping = !!wanted() && (borrowedTool || KEEPS.includes(real));
+
+    // plain lines (other tool, Alt, right button) queue behind ours while busy, and go to a waiting layer
+    const plainLine = () => {
+      if (!busy() && !keeping) return; // idle: Gartic handles it
+      e.preventDefault();
+      takeover = e.pointerId;
+      grab(e);
+      const mods = { shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey };
+      enqueue(() => strokeStart(x, y, p, e.pointerType, tool, true, mods));
+    };
+    // Classic: Gartic's own line, only kept in order behind what's still being sent
+    if (ps.classic() || e.button !== 0 || e.altKey) { plainLine(); return; }
+
+    if (mode === 'curve') {
+      if (tool !== 'pen') { setMode('draw'); plainLine(); return; } // tool changed in Gartic
+      e.preventDefault();
+      takeover = e.pointerId;
+      grab(e);
+      if (curve.phase === 'idle') { curve.phase = 'line'; curve.p0 = [x, y]; curve.p1 = [x, y]; }
+      else if (curve.phase === 'wait') { curve.phase = 'bend'; bendTo(x, y); }
+      drawCurvePreview();
+      return;
+    }
+
+    if (tool !== 'pen' && tool !== 'ers') { plainLine(); return; }
+    const type = e.pointerType;
+    // take over only when a feature needs it
+    const taper = S.taper !== 'off' && tool === 'pen';
+    const fxOn = S.effect !== 'off' && tool === 'pen';
+    const snapOn = S.snap && tool === 'pen';
+    if (!((S.pressure && realPressure(type, p)) || S.stab !== 'off' || S.sym || taper || fxOn || snapOn)) { plainLine(); return; }
+
+    // preventDefault on pointerdown suppresses the compat mouse events
+    e.preventDefault();
+    takeover = e.pointerId;
+    grab(e);
+    if (snapOn) holdFrom(e);
+    // 2+ lines queued: skip the taper (the costliest part) to catch up
+    const rush = linesWaiting >= 2;
+    enqueue(() => strokeStart(x, y, p, type, tool, rush));
+  }
+
+  function grab(e) {
+    try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
+  }
+
+  function drawMove(e) {
+    if (e.pointerId !== takeover) return;
+    // missed pointerup
+    if (e.buttons === 0) { pointerEnd(e); return; }
+    const { clientX: x, clientY: y, pressure: p } = e;
+    if (mode === 'curve' && curve.phase !== 'idle') {
+      if (curve.phase === 'line') curve.p1 = [x, y];
+      else if (curve.phase === 'bend') bendTo(x, y);
+      drawCurvePreview();
+      return;
+    }
+    if (hold && Math.hypot(x - hold.at[0], y - hold.at[1]) > HOLD_TOL) holdFrom(e);
+    enqueue(() => strokeMove(penSamples(e)));
+  }
+
+  // coalesced points keep fast curves round; ones closer than SAMPLE_STEP are dropped (each is sent)
+  const SAMPLE_STEP = 6; // screen px
+  let lastSample = null;
+  function penSamples(e) {
+    const last = [e.clientX, e.clientY, e.pressure];
+    let list = [];
+    try { if (e.getCoalescedEvents) list = e.getCoalescedEvents(); } catch (_) {}
+    const out = [];
+    let prev = lastSample && lastSample.id === e.pointerId ? lastSample.pt : null;
+    for (let i = 0; i < list.length - 1; i++) {
+      const c = list[i];
+      if (prev && Math.hypot(c.clientX - prev[0], c.clientY - prev[1]) < SAMPLE_STEP) continue;
+      prev = [c.clientX, c.clientY, c.pressure];
+      out.push(prev);
+    }
+    out.push(last);
+    lastSample = { id: e.pointerId, pt: last };
+    return out;
+  }
+
+  function pointerEnd(e) {
+    if (e.pointerId !== takeover) return;
+    takeover = null;
+    holdStop();
+    if (mode === 'curve' && curve.phase !== 'idle') {
+      if (curve.phase === 'line') {
+        const [a, b] = [curve.p0, curve.p1];
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 4) curveCancel();
+        else { curve.phase = 'wait'; drawCurvePreview(); }
+      } else if (curve.phase === 'bend') {
+        curveCommit();
+      }
+      return;
+    }
+    queueLine(strokeEnd);
+  }
+
+  // a drag ends in the route it started in, even if the mode changes; curves use 'draw'
+  const ROUTES = {
+    copy: { pointerdown: copyDown, pointermove: copyMove, pointerup: copyUp, pointercancel: copyUp, lostpointercapture: copyUp },
+    ghost: { pointerdown: ghostDown, pointermove: ghostMove, pointerup: ghostUp, pointercancel: ghostUp, lostpointercapture: ghostUp },
+    draw: { pointerdown: drawDown, pointermove: drawMove, pointerup: pointerEnd, pointercancel: pointerEnd, lostpointercapture: pointerEnd },
+  };
+  // set by brushes.js; claims pointers via owns()
+  let painter = null;
+  ROUTES.paint = {
+    pointerdown: (e) => painter.down(e), pointermove: (e) => painter.move(e),
+    pointerup: (e) => painter.up(e), pointercancel: (e) => painter.up(e), lostpointercapture: (e) => painter.up(e),
+  };
+  function routeOf(e) {
+    if (painter && takeover === null && !ps.classic() && painter.owns(e)) return 'paint';
+    if (copy.drag !== null && e.pointerId === copy.drag) return 'copy';
+    if (ghost.drag !== null && e.pointerId === ghost.drag) return 'ghost';
+    if (takeover !== null && e.pointerId === takeover) return 'draw';
+    return ROUTES[mode] ? mode : 'draw';
+  }
+  for (const type of Object.keys(ROUTES.draw)) {
+    window.addEventListener(type, (e) => ROUTES[routeOf(e)][type](e), true);
+  }
+  window.addEventListener('blur', () => { if (takeover !== null) pointerEnd({ pointerId: takeover }); });
+
+  // Chrome already suppresses these after preventDefault; just in case
+  for (const type of ['mousedown', 'mousemove', 'mouseup']) {
+    window.addEventListener(type, (e) => {
+      if (e.isTrusted && takeover !== null) e.stopImmediatePropagation();
+    }, true);
+  }
+
+  // a plain Gartic line clears redo, as in Gartic (it draws with any button)
+  window.addEventListener('mousedown', (e) => {
+    if (!e.isTrusted) return;
+    if (G.isDrawingArea(e.target) && hooks.down && !panMode() && !wanted()) newAction();
+  }, true);
+
+  // ----- undo -----
+  // Gartic's undo removes its newest piece; Z clicks it while the top piece belongs to
+  // the newest action. Falls back to counting pieces if messages can't be read.
+  async function recordGroup(mark, n) {
+    if (!n || !live()) return;
+    if (mark < 0) { capture.group(into, -1 - mark, drawnSeq); return; }
+    // the last piece's message may still be in flight
+    await waitFor(() => sentSince(mark).length >= n, 300);
+    groups.push({ ids: sentSince(mark), n });
+  }
+
+  // false if Gartic didn't react
+  let lastRedo = 0;
+  async function clickOnce(which) {
+    const btn = G.tool(which);
+    if (!btn || !live()) return false;
+    // Gartic ignores redos that come less than 150ms apart
+    if (which === 'redo') {
+      const wait = lastRedo + 170 - performance.now();
+      if (wait > 0) await sleep(wait);
+      lastRedo = performance.now();
+    }
+    const before = regCount;
+    btn.click();
+    return waitFor(() => regCount > before, 400);
+  }
+
+  function onUndo() {
+    enqueue(async () => {
+      const top = topPiece();
+      const w = capture && capture.last();
+      if (w && (top === null || w.mark >= (drawnAt.get(top) || 0))) { capture.undo(); redoOrder.push('wait'); return; }
+      let i = -1;
+      if (top !== null) {
+        for (let k = groups.length - 1; k >= 0 && i < 0; k--) if (groups[k].ids.includes(top)) i = k;
+      } else if (groups.length && !groups[groups.length - 1].ids.length) {
+        i = groups.length - 1; // can't read Gartic's messages: go by count
+      }
+      const g = i >= 0 ? groups.splice(i, 1)[0] : null;
+      const undone = [];
+      const max = g ? (g.ids.length || g.n) : 1;
+      for (let k = 0; k < max; k++) {
+        const id = topPiece();
+        if (g && g.ids.length && !g.ids.includes(id)) break;
+        if (!(await clickOnce('undo'))) break;
+        undone.push(id);
+      }
+      if (undone.length) { redoGroups.push(undone); redoOrder.push('live'); }
+    }, null);
+  }
+
+  function onRedo() {
+    enqueue(async () => {
+      if (redoOrder.pop() === 'wait') { capture.redo(drawnSeq); return; }
+      // redo brings back the last undone piece first
+      const want = redoGroups.length ? redoGroups.pop().reverse() : [null];
+      const mark = sentMark();
+      let n = 0;
+      for (const id of want) {
+        if (!(await clickOnce('redo'))) break;
+        n++;
+        if (id !== null && topPiece() !== null && topPiece() !== id) break; // something else came back
+      }
+      await recordGroup(mark, n);
+    }, null);
+  }
+
+  // not after Done
+  const canUndo = () => !!hooks.down && !!G.book();
+
+  // ----- clicks and keys -----
+
+  // Gartic sets its own size first; the fine tip replaces size 0 right after
+  function pickedSize(i) {
+    userSize = lineSize = SIZES[i];
+    curSize = G.SIZES[i];
+    if (i === 0 && fineOn()) setTimeout(() => { if (!busy()) setSize(SIZES[0]); }, 0);
+    markFine();
+  }
+
+  // trusted clicks only; ours are synthetic
+  document.addEventListener('click', (e) => {
+    if (!e.isTrusted || !e.target.closest) return;
+    const sizeBtn = G.sizeButtonOf(e.target);
+    if (sizeBtn) {
+      const i = G.sizeButtons().indexOf(sizeBtn);
+      if (i >= 0) pickedSize(i);
+      if (curve.phase !== 'idle') drawCurvePreview();
+      return;
+    }
+    if (ps.classic() && !busy()) return;
+    const tool = G.toolButtonOf(e.target);
+    const isUndo = tool && tool.classList.contains('undo'), isRedo = tool && tool.classList.contains('redo');
+    if ((isUndo || isRedo) && canUndo()) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (isUndo) onUndo(); else onRedo();
+      return;
+    }
+    // tool/colour change while busy: defer, or the queued lines would come out in it
+    const swatch = G.swatchOf(e.target);
+    if ((tool || swatch) && !isUndo && !isRedo && busy()) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const el = tool || swatch;
+      later(() => { if (el.isConnected) el.click(); });
+    }
+    if (tool && !isUndo && !isRedo) {
+      setMode('draw');
+    }
+  }, true);
+
+  // text fields only: colour pickers and sliders keep focus after drawing
+  // our fields are in a shadow root: the event's target there is its host
+  const typing = (t) => !!t && (t.isContentEditable || t.tagName === 'TEXTAREA' ||
+    (t.tagName === 'INPUT' && !/^(color|range|checkbox|radio|button|file|submit|reset)$/i.test(t.type)));
+  const origin = (e) => (e.composedPath ? e.composedPath()[0] : e.target);
+
+  window.addEventListener('keydown', (e) => {
+    if (!e.isTrusted) return;
+    if (typing(origin(e))) return;
+
+    const classic = ps.classic();
+    if (e.altKey && e.code === 'KeyP' && !classic) { e.preventDefault(); e.stopImmediatePropagation(); S.pressure = !S.pressure; saveAll(); apply(); return; }
+    if (e.altKey) return;
+    if (!G.book()) return;
+
+    if (curve.phase !== 'idle') {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); curveCancel(); return; }
+      if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); curveCommit(); return; }
+    }
+    if (e.key === 'Escape' && (mode === 'copy' || mode === 'ghost')) { e.preventDefault(); e.stopImmediatePropagation(); setMode('draw'); return; }
+
+    const k = e.keyCode;
+    if (k >= 49 && k <= 57 && !e.ctrlKey && !e.metaKey) {
+      pickedSize(k - 49);
+      if (curve.phase !== 'idle') setTimeout(drawCurvePreview, 0);
+    }
+    else if ((k === 90 || k === 88) && canUndo() && !classic) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (k === 88 || ((e.ctrlKey || e.metaKey) && e.shiftKey)) onRedo(); else onUndo();
+    }
+    else if (G.KEYS.includes(k) && busy()) {
+      // defer tool keys while busy
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      later(() => pressKey(k));
+    }
+  }, true);
+
+  // ----- styles -----
+
+  const css = `
+  .ps-pen-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+  html.ps-pen-copy-on .draw .core, html.ps-pen-copy-on .draw .core *,
+  html.ps-pen-ghost-on .draw .core, html.ps-pen-ghost-on .draw .core * { cursor: crosshair !important; }
+  `;
+  function injectCss() {
+    if (document.getElementById('ps-pen-css')) return;
+    const style = document.createElement('style');
+    style.id = 'ps-pen-css';
+    style.textContent = css;
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  const updateUI = () => ps.emit('pen');
+
+  // ----- main loop -----
+
+  let lastBook = null, lastTurn = null;
+
+  // "2/6" counter + prompt: Gartic may keep the same screen across turns. The players-done
+  // badge must stay out of it, or queued lines get dropped on every Done.
+  function turnKey(book) {
+    if (!book) return null;
+    const step = G.stepCounter();
+    return [step ? step.textContent : '', ...G.prompt(book)].join('|');
+  }
+
+  function apply() {
+    injectCss();
+    glassEnd();
+    const book = G.book();
+
+    // stale undo groups would make the first undo of a turn remove too much
+    const turn = turnKey(book);
+    if (book !== lastBook || turn !== lastTurn) {
+      if (turn !== lastTurn) { epoch++; linesWaiting = 0; }
+      lastBook = book;
+      lastTurn = turn;
+      showBusy();
+      clearPending();
+      groups = [];
+      redoGroups = [];
+      redoOrder = [];
+      stroke = null;
+      pieceOpen = false;
+      staleAt = null;
+      curSize = null;
+      setMode('draw');
+      curve.phase = 'idle';
+      if (turn !== lastTurn) forgetDrawn();
+    }
+    applyFine();
+
+    updateUI();
+    if (book && !stroke && curve.phase === 'idle') clearPreview();
+  }
+
+  let pending = false;
+  function schedule() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => { pending = false; apply(); });
+  }
+
+  // Gartic is an SPA: screens change without reloads
+  function start() {
+    injectCss();
+    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+    schedule();
+  }
+
+  if (document.body) start();
+  else document.addEventListener('DOMContentLoaded', start, { once: true });
+
+  // ----- API for the panels -----
+  // synthetic clicks skip the watchers above, so these do the same work
+
+  ps.pen = {
+    settings: S,
+    mode: () => mode,
+    setMode, toggleMode,
+    busy,
+    linesWaiting: () => linesWaiting,
+    broken: () => broken,
+    run(fn) { if (busy()) later(fn); else fn(); },
+    canUndo,
+    undo: onUndo,
+    redo: onRedo,
+    // from our options bar
+    pickedSize(n) {
+      userSize = lineSize = n;
+      curSize = garticSize();
+      if (curve.phase !== 'idle') setTimeout(drawCurvePreview, 0);
+    },
+    setSymmetry(on) { S.sym = !!on; clearPreview(); updateUI(); },
+    setEffect(kind) { S.effect = kind; glassEnd(); clearPreview(); updateUI(); },
+    lastInput: () => lastInput,
+    refresh: () => { applyFine(); clearPreview(); },
+    // canvas rect + screen px per paper unit
+    paper() { const i = canvasInfo(); return i ? { rect: i.rect, unit: i.unit } : null; },
+    // symmetry copies in paper units, for the brushes
+    mirrorsOnPaper() {
+      const info = canvasInfo();
+      if (!S.sym || !info) return [];
+      return mirrorFns().map((f) => (p) => toPaper(info, f(toScreen(info, p))));
+    },
+    setPainter(p) { painter = p; },
+    setCapture(c) { capture = c; },
+    // a mode from elsewhere (layers.js): spec as in MODES, routes as in ROUTES
+    addMode(name, spec, routes) { MODES[name] = spec; ROUTES[name] = routes; },
+    newAction,
+    // the waiting layer the running task draws on, and pieces made elsewhere (brushes) kept there
+    into: () => into,
+    sentSeq: () => drawnSeq,
+    keep(pieces) { for (const p of pieces) capture.piece(into, p, ++heldSeq); return pieces.length; },
+    panning: () => panMode(),
+    pressKey,
+    overlay,
+    // queued, one undo; fn returns the number of pieces sent
+    action(fn) {
+      queueLine(async () => {
+        newAction();
+        const mark = sentMark();
+        const n = await fn();
+        if (live()) await recordGroup(mark, n);
+      });
+    },
+    // [{ tool: 'pen' | 'rec', color, op, size, pts }] in screen px, one undo; resolves to piece count
+    drawAction(items) {
+      return new Promise((resolve) => queueLine(async () => {
+        let n = 0;
+        try {
+          if (curSize === null) curSize = sizeFromButtons() || 12;
+          newAction();
+          const mark = sentMark();
+          await borrowing(async (use) => {
+            for (const it of items) {
+              if (!live()) break;
+              use(it.tool || 'pen');
+              paint(it.color, it.op);
+              n += await drawPath(it.size, it.pts);
+            }
+          });
+          await recordGroup(mark, n);
+        } finally { resolve(n); }
+      }, null));
+    },
+    // Gartic pieces [tool, id, look, ...] in paper units, sent in order as one undo; each() after every piece
+    sendPieces(pieces, each = () => {}) {
+      return new Promise((resolve) => queueLine(async () => {
+        let n = 0;
+        try {
+          if (curSize === null) curSize = sizeFromButtons() || 12;
+          newAction();
+          const mark = sentMark();
+          await borrowing(async (use) => {
+            for (const pc of pieces) {
+              const info = canvasInfo();
+              if (!live() || !info) break;
+              if (pc[0] === G.TOOLS.fil.id) {
+                if (ps.inject.add(pc[0], ...pc.slice(2)) !== null) n++;
+              } else {
+                // a shape clicked without dragging is a dot
+                const d = G.decodePiece(pc) || (pc.length === 5 ? { tool: pc[0], color: pc[2][0], size: pc[2][1], op: pc[2][2], pts: [[pc[3], pc[4]]] } : null);
+                if (!d) continue;
+                use(G.toolOfId(d.tool));
+                paint(d.color, d.op);
+                n += await drawPath(d.size, d.pts.map((p) => toScreen(info, p)));
+              }
+              each();
+            }
+          });
+          await recordGroup(mark, n);
+        } finally { resolve(n); }
+      }, null));
+    },
+  };
+
+  ps.on('settings', (k) => {
+    if (k === 'mode' && ps.classic()) { setMode('draw'); curveCancel(); holdStop(); glassEnd(); }
+    if (k === 'fineTip' || k === 'mode' || k === '*') applyFine();
+    if (k === 'symmetryAxis' || k === 'perfectShapes' || k === '*') clearPreview();
+    updateUI();
+  });
+})();

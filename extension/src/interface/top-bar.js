@@ -1,18 +1,31 @@
-// The bar along the top: what to draw (translated), turn and time,
-// light or dark, Settings, and Done.
-
 (() => {
   const ps = window.PsOnGartic;
   const { el, icon } = ps.ui;
+  const SVG = 'http://www.w3.org/2000/svg';
+  const RING = 2 * Math.PI * 12;
 
-  let bar = null, promptBox = null, clock = null, themeButton = null;
+  let bar = null, promptBox = null, clock = null, ring = null, themeButton = null, howTo = null;
+
+  function showHowTo() {
+    const m = ps.modes.active();
+    if (!m) return;
+    ps.windows.show({
+      title: m.name, iconName: 'album',
+      body: () => [el('div', { class: 'lb-view' },
+        el('div', null, m.gif ? el('div', { class: 'lb-gif', style: { backgroundImage: 'url("' + m.gif + '")' } }) : null,
+          m.link ? el('p', null, el('a', { class: 'lb-link', href: m.link, target: '_blank', rel: 'noopener' }, m.link)) : null),
+        ps.lobbyScreen.howToPlay(m, (ps.modes.current() || { index: -1 }).index)),
+        el('div', { class: 'lb-actions' }, ps.lobbyScreen.copyForChat(m))],
+    });
+  }
 
   function promptContent() {
     const p = ps.translate.current();
     const own = ps.gartic.headerText();
     const original = p.original || own;
     const showBoth = p.status === 'done' && ps.settings.get('showOriginal');
-    const main = p.status === 'done' ? p.translated : original;
+    // this screen may be on stream: banned words covered (features/words.js)
+    const main = ps.words.cover(p.status === 'done' ? p.translated : original, p.status === 'done' ? original : null).text;
     const extra = [];
     if (p.status === 'needs-download') {
       extra.push(el('button', { class: 'btn line small', onclick: () => ps.translate.download() },
@@ -21,7 +34,7 @@
       extra.push(el('span', { class: 'muted' }, ps.t('prompt.translating')));
     } else if (p.status === 'done') {
       extra.push(el('button', {
-        class: 'btn line small' + (ps.settings.get('showOriginal') ? ' on' : ''),
+        class: 'btn small' + (ps.settings.get('showOriginal') ? ' on' : ''),
         title: ps.t('prompt.showOriginal'),
         'aria-pressed': String(!!ps.settings.get('showOriginal')),
         onclick: () => ps.settings.set('showOriginal', !ps.settings.get('showOriginal')),
@@ -29,22 +42,36 @@
     }
     return [
       el('div', { class: 'prompt-text' },
-        showBoth ? el('div', { class: 'prompt-sub' }, original) : null,
-        el('div', { class: 'prompt-main', title: main }, main || ps.t('prompt.none'))),
+        el('div', { class: 'prompt-main', title: main }, main || ps.t('prompt.none')),
+        showBoth ? el('div', { class: 'prompt-sub' }, ps.words.cover(original).text) : null),
       ...extra,
     ];
   }
 
+  function makeRing() {
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', '0 0 30 30');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = '<circle cx="15" cy="15" r="12" fill="none" stroke="var(--soft)" stroke-width="4"/>'
+      + '<circle cx="15" cy="15" r="12" fill="none" stroke="var(--text)" stroke-width="4" transform="rotate(-90 15 15)"/>';
+    return svg;
+  }
+
+  const mmss = (ms) => { const n = Math.ceil(ms / 1000); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
+
   function build() {
     promptBox = el('div', { class: 'prompt' });
     clock = el('div', { class: 'clock' });
+    ring = makeRing();
     bar = el('header', { class: 'bar' },
       el('div', { class: 'brand' }, el('img', { class: 'logo', src: ps.logo, alt: '' }), ps.name),
       el('div', { class: 'divider' }),
       promptBox,
       clock,
-      themeButton = el('button', { class: 'btn line', onclick: () => ps.settings.set('theme', ps.settings.get('theme') === 'light' ? 'dark' : 'light') }),
-      el('button', { class: 'btn line', title: ps.t('settings.title'), 'aria-label': ps.t('settings.title'), onclick: () => ps.settingsWindow.open() }, icon('settings')),
+      howTo = el('button', { class: 'btn line small howto hidden', onclick: showHowTo }, icon('album'), el('span')),
+      el('div', { class: 'divider' }),
+      themeButton = el('button', { class: 'btn square', onclick: () => ps.themes.flip() }, icon('theme')),
+      el('button', { class: 'btn square', title: ps.t('settings.title'), 'aria-label': ps.t('settings.title'), onclick: () => ps.settingsWindow.open() }, icon('settings')),
       el('button', { class: 'btn main', onclick: () => ps.controls.done() }, icon('check'), ps.t('bar.done')));
     update();
     return bar;
@@ -53,16 +80,28 @@
   function update() {
     if (!bar) return;
     promptBox.replaceChildren(...promptContent());
-    const light = ps.settings.get('theme') === 'light';
-    themeButton.replaceChildren(icon(light ? 'moon' : 'sun'));
+    const m = ps.modes.active();
+    howTo.classList.toggle('hidden', !m);
+    if (m) {
+      const step = ps.modes.current();
+      howTo.lastChild.textContent = step ? ps.t('mode.step', { n: step.n, text: step.text }) : ps.t('mode.howTo', { name: m.name });
+      howTo.title = step ? m.name + ': ' + step.text : '';
+    }
+    const light = ps.themes.isLight();
     themeButton.title = light ? ps.t('bar.dark') : ps.t('bar.light');
     themeButton.setAttribute('aria-label', themeButton.title);
-    const step = ps.gartic.stepText(), time = ps.gartic.timeText();
-    clock.replaceChildren(step ? el('span', { class: 'muted' }, step) : '', time ? el('b', null, time) : '');
+
+    const step = ps.gartic.stepText(), t = ps.gartic.time();
+    if (t) ring.lastChild.setAttribute('stroke-dasharray', ((t.left / t.total) * RING).toFixed(1) + ' ' + RING.toFixed(1));
+    clock.replaceChildren(
+      step ? el('span', null, ps.t('bar.turn', { step })) : '',
+      t ? ring : '',
+      t ? el('b', { title: ps.t('bar.timeLeft') }, mmss(t.left)) : '');
   }
 
   ps.on('prompt', update);
-  ps.on('settings', (k) => { if (['showOriginal', 'translateTo', 'theme', '*'].includes(k)) update(); });
+  ps.on('turn', update);
+  ps.on('settings', (k) => { if (['showOriginal', 'translateTo', 'theme', 'activeMode', 'modes', '*'].includes(k) || k.startsWith('words')) update(); });
 
-  ps.topBar = { build, update, height: () => (bar ? bar.offsetHeight : 0) };
+  ps.topBar = { build, update, howTo: showHowTo, height: () => (bar ? bar.offsetHeight : 0) };
 })();

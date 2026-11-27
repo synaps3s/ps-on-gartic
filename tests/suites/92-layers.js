@@ -1,0 +1,238 @@
+// Waiting layers: kept on your screen, sent on top at Done, by hand or before the time runs out
+
+const { open } = require('../lib');
+
+const settings = (more) => ({ 'ps-on-gartic:settings': JSON.stringify({ ends: 'off', smoothing: 'low', ...more }) });
+const paper = (g) => g.ps(() => { const r = document.querySelector('.draw .core').getBoundingClientRect(); return { x: r.left, y: r.top }; });
+const drawMessages = (g) => g.ps(() => __sent.filter(([, d]) => d.startsWith('42[2,7,')).length);
+const inked = (g, id) => g.ps((cid) => {
+  const c = document.getElementById(cid);
+  if (!c) return 0;
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+  return n;
+}, 'ps-layer-' + id);
+
+async function line(g, from, to, steps = 14) {
+  const p = await paper(g);
+  await g.page.mouse.move(p.x + from[0], p.y + from[1]);
+  await g.page.mouse.down();
+  for (let i = 1; i <= steps; i++) await g.page.mouse.move(p.x + from[0] + (to[0] - from[0]) * i / steps, p.y + from[1] + (to[1] - from[1]) * i / steps);
+  await g.page.mouse.up();
+  await g.page.waitForTimeout(900);
+}
+
+async function newLayer(g) {
+  await g.page.click('.layers-section h2 .btn');
+  await g.page.waitForTimeout(200);
+  return g.ps(() => PsOnGartic.settings.get('layer'));
+}
+
+// the mock has no Done button: add one that records when it's pressed
+const doneButton = (g) => g.ps(() => {
+  const b = document.createElement('div');
+  b.className = 'bottom';
+  b.innerHTML = '<div class="content-button"><button>Done</button></div>';
+  b.querySelector('button').addEventListener('click', () => { window.__doneAt = __sent.length; });
+  document.querySelector('.draw').append(b);
+});
+
+// the mock isn't React: fake the canvas props Gartic's has (data, setData, emit), for fill pieces
+const fakeReact = () => {
+  const props = {
+    data: [],
+    setData(fn) { props.data = fn(props.data); },
+    emit(d, v) { const ws = new EventTarget(); Object.setPrototypeOf(ws, WebSocket.prototype); Object.defineProperty(ws, 'readyState', { value: 1 }); ws.send('42[2,7,' + JSON.stringify({ t: 0, d, v }) + ']'); },
+  };
+  document.querySelector('.drawingContainer canvas').__reactFiber$test = { memoizedProps: props, return: null };
+  window.__props = props;
+};
+
+module.exports = {
+  'switching to Classic sends what is waiting, and Gartic draws on Drawing again': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    const id = await newLayer(g);
+    await line(g, [120, 120], [520, 160]);
+    t.eq(await g.ps(() => __g.data.length), 0, 'waiting, nothing on Gartic\'s paper');
+    await g.ps(() => PsOnGartic.settings.set('mode', 'classic'));
+    await g.page.waitForTimeout(1500);
+    t.eq(await g.ps(() => __g.data.length), 1, 'the waiting line went out');
+    t.eq(await g.ps(() => PsOnGartic.settings.get('layer')), 'drawing', 'Drawing picked');
+    t.eq(await inked(g, id), 0, 'the layer is empty');
+    await line(g, [120, 300], [520, 340]);
+    t.eq(await g.ps(() => __g.data.length), 2, 'a Classic line goes straight to Gartic');
+  },
+
+  'a waiting layer keeps what you draw on your screen, and Done sends it on top': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    await doneButton(g);
+    const id = await newLayer(g);
+    t.eq(await g.ps(() => PsOnGartic.layers.list().map((l) => l.name)), ['Layer 1'], 'a new layer, picked');
+    const before = await drawMessages(g);
+    await line(g, [120, 120], [520, 160]);
+    t.eq(await drawMessages(g), before, 'nothing sent');
+    t.eq(await g.ps(() => __g.data.length), 0, 'nothing on Gartic\'s paper');
+    t.ok((await inked(g, id)) > 100, 'on your screen');
+    t.ok((await g.page.locator('aside.side .layer.waiting').innerText()).includes('waiting'), 'the row says it waits');
+    await g.page.click('aside.side .layer:has-text("Drawing")');
+    await line(g, [120, 300], [520, 340]);
+    const live = await g.ps(() => __g.data.length);
+    t.ok(live >= 1, 'Drawing goes out as you draw');
+    await g.page.click('header.bar button:has-text("Done")');
+    await g.page.waitForTimeout(3000);
+    const ys = await g.ps(() => __g.data.map((d) => d[2][1] - document.querySelector('.draw .core').getBoundingClientRect().top));
+    t.ok(ys.length > live, 'the waiting line went out');
+    t.ok(ys[0] > 250 && ys[ys.length - 1] < 200, 'on top of the drawing (first ' + Math.round(ys[0]) + ', last ' + Math.round(ys[ys.length - 1]) + ')');
+    t.eq(await g.ps(() => window.__doneAt), await g.ps(() => __sent.length), 'Done pressed after it');
+    t.eq(await inked(g, id), 0, 'nothing left waiting');
+  },
+
+  'undo takes back the newest step, on whichever layer it is': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    const id = await newLayer(g);
+    await line(g, [120, 120], [520, 160]);
+    await g.page.click('aside.side .layer:has-text("Drawing")');
+    await line(g, [120, 300], [520, 340]);
+    const live = await g.ps(() => __g.data.length);
+    const kept = await g.ps((l) => PsOnGartic.layers.pieces(l), id);
+    t.ok(live >= 1 && kept >= 1, 'one line on each');
+    await g.page.click('.paperbar button[aria-label="Undo"]');
+    await g.page.waitForTimeout(1200);
+    t.eq([await g.ps(() => __g.data.length), await g.ps((l) => PsOnGartic.layers.pieces(l), id)], [0, kept], 'first the newest, on Drawing');
+    await g.page.click('.paperbar button[aria-label="Undo"]');
+    await g.page.waitForTimeout(800);
+    t.eq(await g.ps((l) => PsOnGartic.layers.pieces(l), id), 0, 'then the one waiting');
+    await g.page.click('.paperbar button[aria-label="Redo"]');
+    await g.page.waitForTimeout(800);
+    t.eq(await g.ps((l) => PsOnGartic.layers.pieces(l), id), kept, 'redo brings back the last one undone');
+    await g.page.click('.paperbar button[aria-label="Redo"]');
+    await g.page.waitForTimeout(1500);
+    t.eq(await g.ps(() => __g.data.length), live, 'and then the other');
+  },
+
+  'layers: dragged into a new order, renamed, hidden; the eraser goes back to Drawing': async (t) => {
+    const g = t.page(await open({ storage: settings(), height: 1100 }));
+    await newLayer(g);
+    await newLayer(g);
+    t.eq(await g.ps(() => PsOnGartic.layers.list().map((l) => l.name)), ['Layer 1', 'Layer 2'], 'bottom to top');
+    const grip = await g.page.locator('aside.side .layer.waiting:has-text("Layer 1") .grip').boundingBox();
+    await g.page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await g.page.mouse.down();
+    for (let i = 1; i <= 8; i++) await g.page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 - i * 9);
+    await g.page.mouse.up();
+    await g.page.waitForTimeout(300);
+    t.eq(await g.ps(() => PsOnGartic.layers.list().map((l) => l.name)), ['Layer 2', 'Layer 1'], 'Layer 1 dragged on top');
+    await g.page.dblclick('aside.side .layer.waiting:has-text("Layer 1") .name b');
+    await g.page.keyboard.type('Lines');
+    await g.page.keyboard.press('Enter');
+    await g.page.waitForTimeout(200);
+    t.eq(await g.ps(() => PsOnGartic.layers.list().map((l) => l.name)), ['Layer 2', 'Lines'], 'renamed, typing didn\'t change the tool');
+    t.eq(await g.ps(() => __g.tool), 'pen', 'still the pen');
+    await g.page.click('aside.side .layer.waiting:has-text("Lines") .eye');
+    t.eq(await g.ps(() => PsOnGartic.layers.list()[1].shown), false, 'hidden');
+    await g.page.click('aside.side .layer.waiting:has-text("Lines")');
+    await g.page.keyboard.press('e');
+    await g.page.waitForTimeout(700);
+    t.eq(await g.ps(() => PsOnGartic.settings.get('layer')), 'drawing', 'the eraser works on Drawing');
+  },
+
+  'many layers: the list scrolls, the panel stays put': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    for (let i = 0; i < 7; i++) await newLayer(g);
+    const sizes = await g.ps(() => {
+      const sr = [...document.querySelectorAll('*')].map((e) => e.shadowRoot).find(Boolean);
+      const side = sr.querySelector('aside.side'), list = sr.querySelector('aside.side .layers'), on = list.querySelector('.layer.on');
+      const l = list.getBoundingClientRect(), r = on.getBoundingClientRect();
+      return { panel: side.scrollHeight - side.clientHeight, list: list.scrollHeight - list.clientHeight, inView: r.top >= l.top - 1 && r.bottom <= l.bottom + 1 };
+    });
+    t.ok(sizes.panel <= 1, 'the panel doesn\'t scroll (' + sizes.panel + ')');
+    t.ok(sizes.list > 0, 'the list of layers does');
+    t.ok(sizes.inView, 'the new layer in view');
+  },
+
+  'before the time runs out, the waiting layers go by themselves': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    const id = await newLayer(g);
+    await line(g, [120, 120], [520, 160]);
+    t.eq(await g.ps(() => __g.data.length), 0, 'waiting');
+    // Gartic's clock: its <p> is the time since the round began, not a countdown
+    await g.ps(() => { document.querySelector('.draw .time').innerHTML = '<p>00:03</p>'; });
+    await g.page.waitForTimeout(1800);
+    t.eq(await g.ps(() => __g.data.length), 0, 'still waiting with the clock at 00:03 and no countdown');
+    // the countdown is in the clock's props: 4 s left of 60
+    await g.ps(() => {
+      const clock = document.querySelector('.draw .time');
+      clock.__reactFiber$test = { memoizedProps: { className: 'time' }, return: { memoizedProps: { timeStarted: true, value: 60000, speed: 2, screen: 5, turnNum: 1, turnMax: 4, reduced: false, elapsedTime: performance.now() - 56000 }, return: null } };
+    });
+    await g.page.waitForTimeout(2500);
+    t.ok((await g.ps(() => __g.data.length)) >= 1, 'sent with 4 seconds left');
+    t.eq(await g.ps((l) => PsOnGartic.layers.pieces(l), id), 0, 'nothing left waiting');
+  },
+
+  'select and move: a line on a waiting layer is moved, undone, and goes out where it ends up': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    const id = await newLayer(g);
+    await line(g, [120, 120], [320, 140]);
+    const first = () => g.ps((l) => { const pc = PsOnGartic.layers.piecesOf(l)[0]; return [pc[3], pc[4]]; }, id);
+    const [x0, y0] = await first();
+    await g.page.keyboard.press('v');
+    t.eq(await g.ps(() => PsOnGartic.pen.mode()), 'move', 'V picks Select and move');
+    t.ok((await g.page.locator('.opts[role="toolbar"]').innerText()).includes('drag'), 'the options bar says how it works');
+    const p = await paper(g);
+    const unit = await g.ps(() => PsOnGartic.pen.paper().unit);
+    await g.page.mouse.move(p.x + 220, p.y + 130);
+    await g.page.mouse.down();
+    for (let i = 1; i <= 10; i++) await g.page.mouse.move(p.x + 220 + i * 20, p.y + 130 + i * 10);
+    await g.page.mouse.up();
+    await g.page.waitForTimeout(300);
+    const [x1, y1] = await first();
+    t.ok(Math.abs(x1 - x0 - 200 / unit) <= 2 && Math.abs(y1 - y0 - 100 / unit) <= 2, 'moved with the mouse (' + (x1 - x0) + ', ' + (y1 - y0) + ')');
+    await g.page.keyboard.press('ArrowRight');
+    t.eq((await first())[0], x1 + 1, 'an arrow nudges it');
+    await g.page.click('.paperbar button[aria-label="Undo"]');
+    await g.page.waitForTimeout(500);
+    await g.page.click('.paperbar button[aria-label="Undo"]');
+    await g.page.waitForTimeout(500);
+    t.eq(await first(), [x0, y0], 'undo puts it back');
+    t.eq(await g.ps(() => __g.data.length), 0, 'nothing sent while moving');
+    await g.page.click('.paperbar button[aria-label="Redo"]');
+    await g.page.waitForTimeout(500);
+    await g.ps((l) => PsOnGartic.layers.send(l), id);
+    await g.page.waitForTimeout(1500);
+    const sentX = await g.ps(() => { const r = document.querySelector('.draw .core').getBoundingClientRect(); return (__g.data[0][2][0] - r.left) / PsOnGartic.pen.paper().unit; });
+    t.ok(Math.abs(sentX - x1) <= 2, 'sent where it was moved (' + Math.round(sentX) + ')');
+  },
+
+  'select and move: a box picks what it touches, Delete removes it': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    const id = await newLayer(g);
+    await line(g, [120, 120], [320, 140]);
+    await line(g, [120, 300], [320, 320]);
+    await g.page.click('nav.tools button[aria-label^="Select and move"]');
+    const p = await paper(g);
+    await g.page.mouse.move(p.x + 60, p.y + 260);
+    await g.page.mouse.down();
+    await g.page.mouse.move(p.x + 400, p.y + 360, { steps: 6 });
+    await g.page.mouse.up();
+    await g.page.keyboard.press('Delete');
+    await g.page.waitForTimeout(200);
+    const ys = await g.ps((l) => PsOnGartic.layers.piecesOf(l).map((pc) => pc[4]), id);
+    const unit = await g.ps(() => PsOnGartic.pen.paper().unit);
+    t.ok(ys.length >= 1 && ys.every((y) => y < 200 / unit), 'the line in the box is gone, the other stays');
+  },
+
+  'brush strokes wait too, and go out as fill pieces': async (t) => {
+    const g = t.page(await open({ storage: settings({ brush: 'marker' }) }));
+    await g.ps((s) => new Function('return ' + s)()(), fakeReact.toString());
+    const id = await newLayer(g);
+    const before = await drawMessages(g);
+    await line(g, [120, 120], [520, 160]);
+    t.eq(await drawMessages(g), before, 'nothing sent');
+    t.ok((await inked(g, id)) > 100, 'on your screen');
+    await g.ps((l) => PsOnGartic.layers.send(l), id);
+    await g.page.waitForTimeout(1500);
+    const fills = await g.ps(() => __sent.map(([, d]) => d).filter((d) => d.startsWith('42[2,7,')).map((d) => JSON.parse(d.slice(2))[2].v).filter((v) => v[0] === 8));
+    t.ok(fills.length >= 1, fills.length + ' fill pieces, sent by hand');
+    t.eq(await g.ps(() => __props.data.length), fills.length, 'in Gartic\'s drawing');
+  },
+};

@@ -1,4 +1,4 @@
-// Loading, words, settings, language guessing
+// Loading, strings, settings, language guessing
 
 const fs = require('fs');
 const path = require('path');
@@ -32,12 +32,26 @@ module.exports = {
     const missing = await g.ps((keys) => keys.filter((k) => PsOnGartic.t(k) === k), [...used]);
     t.ok(used.size > 50, 'found the words in the code (' + used.size + ')');
     t.eq(missing, [], 'words missing from en.js');
-    // the ones put together from pieces
+    // keys built at runtime
     const built = await g.ps(() => [
       ...['all', 'warn', 'error'].map((l) => 'debug.level.' + l), ...['log', 'numbers', 'report'].map((x) => 'debug.tab.' + x),
-      ...['dark', 'light', 'gartic'].map((x) => 'settings.theme.' + x), ...Object.keys(PsOnGartic.gartic.TOOLS).map((x) => 'tool.' + x),
+      ...['dark', 'light'].map((x) => 'settings.theme.' + x), ...Object.keys(PsOnGartic.gartic.TOOLS).map((x) => 'tool.' + x),
     ].filter((k) => PsOnGartic.t(k) === k));
     t.eq(built, [], 'built-up words missing from en.js');
+  },
+
+  'other languages: the same words, and the screen changes at once': async (t) => {
+    const g = t.page(await open());
+    const langs = await g.ps(() => PsOnGartic.i18n.list().map((l) => l.code));
+    t.eq(langs, ['en', 'it', 'es'], 'English, Italian, Spanish');
+    await g.page.click('header.bar button[aria-label="Settings"]');
+    await g.page.click('.nav-item:has-text("Language")');
+    await g.page.locator('.window select').selectOption('it');
+    await g.page.waitForTimeout(300);
+    t.eq(await g.ps(() => PsOnGartic.settings.get('language')), 'it', 'remembered');
+    t.ok(!(await g.page.locator('header.bar .btn.main').innerText()).includes('Done'), 'the top bar speaks Italian: ' + await g.page.locator('header.bar .btn.main').innerText());
+    t.ok(await g.page.locator('.window').isVisible(), 'the settings stay open');
+    t.ok(!(await g.page.locator('.window-head h1').innerText()).includes('Settings'), 'the settings window too: ' + await g.page.locator('.window-head h1').innerText());
   },
 
   'versions match: manifest, code and changelog': async (t) => {
@@ -54,10 +68,12 @@ module.exports = {
     await g.ps(() => { PsOnGartic.settings.set('theme', 'light'); PsOnGartic.settings.set('size', 'XL'); });
     const saved = await g.ps(() => JSON.parse(localStorage.getItem('ps-on-gartic:settings')));
     t.eq([saved.theme, saved.size], ['light', 'XL'], 'saved');
-    const g2 = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ theme: 'gartic' }) } }));
-    t.eq(await g2.ps(() => PsOnGartic.settings.get('theme')), 'gartic', 'read back');
+    const g2 = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ theme: 'light' }) } }));
+    t.eq(await g2.ps(() => PsOnGartic.settings.get('theme')), 'light', 'read back');
     const bg = await g2.ps(() => document.querySelector('ps-on-gartic').shadowRoot.querySelector('.ps').style.getPropertyValue('--panel'));
-    t.eq(bg, '#3a1f6e', 'theme colours applied');
+    t.eq(bg, '#efefef', 'theme colours applied');
+    const g3 = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ theme: 'gartic' }) } }));
+    t.eq(await g3.ps(() => PsOnGartic.settings.get('theme')), 'dark', 'the old violet theme becomes dark');
   },
 
   'guesses the language of a prompt': async (t) => {

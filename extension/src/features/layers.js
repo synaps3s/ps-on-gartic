@@ -1,0 +1,542 @@
+// Waiting layers. Gartic draws pieces in the order they arrive, so nothing can go under what's
+// already sent: what you draw on a waiting layer stays on your screen and goes out on top of
+// everything, at Done, when you send it, or by itself before the time runs out.
+
+(() => {
+  const ps = window.PsOnGartic;
+  const s = ps.settings;
+  const PIECE_MS = 2600 / 12; // gartic/socket.js pace
+  const MARGIN_S = 6;
+  const KEPT = ['pen', 'lin', 'reb', 'ellb', 'rec', 'ell'];
+
+  // this turn's pieces by layer id; outgoing: sent but not yet drawn by Gartic
+  const content = new Map();
+  // undo steps of all layers, oldest first: added pieces { id, n, first, mark } or an edit { id, kind, before, mark }
+  let steps = [];
+  let redo = [];  // { id, pieces } or { id, kind, after }
+  let drawing = null; // { id, piece } being drawn
+  let sending = false;
+
+  const list = () => s.get('layers');
+  const byId = (id) => list().find((l) => l.id === id) || null;
+  // version: bumped when the pieces change, for the cached picture
+  const data = (id) => {
+    if (!content.has(id)) content.set(id, { pieces: [], outgoing: [], version: 0, cache: null, cacheKey: '' });
+    return content.get(id);
+  };
+  const changed = (id) => { data(id).version++; };
+  const active = () => byId(s.get('layer'));
+  const count = (l) => (l.shown ? data(l.id).pieces.length : 0);
+  const waitingPieces = () => list().reduce((n, l) => n + count(l), 0);
+
+  // ----- on screen -----
+
+  const canvasId = (id) => 'ps-layer-' + id;
+  let paperKey = '';
+
+  function paint(ctx, p, pieces) {
+    if (!pieces.length) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p.rect.left, p.rect.top, 1516 * p.unit, 848 * p.unit);
+    ctx.clip();
+    ctx.translate(p.rect.left, p.rect.top);
+    ctx.scale(p.unit, p.unit);
+    ps.render.draw(ctx, pieces);
+    ctx.restore();
+  }
+
+  // the kept pieces are drawn once into a cache; the line being drawn goes on top every move
+  function render(id) {
+    const ctx = ps.pen.overlay(canvasId(id));
+    if (!ctx) return;
+    ctx.canvas.style.zIndex = '2';
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+    const l = byId(id), p = ps.pen.paper();
+    if (!l || !l.shown || !p) return;
+    const d = data(id);
+    paint(ctx, p, d.outgoing);
+    if (d.pieces.length) {
+      const key = [ctx.canvas.width, ctx.canvas.height, p.rect.left, p.rect.top, p.unit, d.version].join('|');
+      if (key !== d.cacheKey) {
+        d.cache = d.cache || document.createElement('canvas');
+        d.cache.width = ctx.canvas.width;
+        d.cache.height = ctx.canvas.height;
+        const c = d.cache.getContext('2d');
+        c.setTransform(ctx.getTransform());
+        paint(c, p, d.pieces.filter((x, i) => !(d.hide && d.hide.has(i))).map((x) => x.piece));
+        d.cacheKey = key;
+      }
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(d.cache, 0, 0);
+      ctx.restore();
+    }
+    if (drawing && drawing.id === id) paint(ctx, p, [drawing.piece]);
+    if (grab && grab.kind === 'move' && grab.id === id) paint(ctx, p, grab.pieces.map((pc) => shift(pc, grab.dx, grab.dy)));
+  }
+
+  // canvases in stack order, removed ones dropped
+  function renderAll() {
+    const core = ps.gartic.core();
+    if (core) {
+      const ids = new Set(list().map((l) => canvasId(l.id)));
+      for (const c of [...core.querySelectorAll('canvas[id^="ps-layer-"]')]) if (!ids.has(c.id)) c.remove();
+    }
+    for (const l of list()) {
+      render(l.id);
+      const c = document.getElementById(canvasId(l.id));
+      if (c && core) core.appendChild(c);
+    }
+  }
+
+  // ----- what the pen engine calls -----
+
+  const capture = {
+    target() {
+      const l = active();
+      return l && ps.gartic.book() ? l.id : null;
+    },
+    piece(id, piece, seq) {
+      const l = byId(id);
+      if (!l) return;
+      if (!l.shown) setLayer(id, { shown: true });
+      data(id).pieces.push({ piece, seq });
+      changed(id);
+      steps.push({ id, n: 1, first: seq, mark: ps.pen.sentSeq() });
+      render(id);
+      ps.emit('layers');
+    },
+    preview(id, piece) {
+      const was = drawing && drawing.id;
+      drawing = piece ? { id, piece } : null;
+      render(id);
+      if (was && was !== id) render(was);
+    },
+    // the last pieces of this layer, kept since fromSeq, undo as one
+    group(id, fromSeq, mark) {
+      let n = 0, first = Infinity;
+      while (steps.length) {
+        const st = steps[steps.length - 1];
+        if (st.kind || st.id !== id || st.first <= fromSeq) break;
+        steps.pop();
+        n += st.n;
+        first = Math.min(first, st.first);
+      }
+      if (n) steps.push({ id, n, first, mark });
+    },
+    drop(id, n) {
+      const d = data(id);
+      d.pieces.splice(Math.max(0, d.pieces.length - n), n);
+      changed(id);
+      while (n > 0 && steps.length && steps[steps.length - 1].id === id && !steps[steps.length - 1].kind) {
+        const st = steps[steps.length - 1];
+        const k = Math.min(n, st.n);
+        st.n -= k;
+        n -= k;
+        if (!st.n) steps.pop();
+      }
+      render(id);
+    },
+    last: () => steps[steps.length - 1] || null,
+    undo() {
+      const st = steps.pop();
+      if (!st) return;
+      const d = data(st.id);
+      deselect();
+      if (st.kind === 'edit') {
+        redo.push({ id: st.id, kind: 'edit', after: d.pieces });
+        d.pieces = st.before;
+        changed(st.id);
+        render(st.id);
+        ps.emit('layers');
+        return;
+      }
+      redo.push({ id: st.id, pieces: d.pieces.splice(Math.max(0, d.pieces.length - st.n), st.n) });
+      changed(st.id);
+      render(st.id);
+      ps.emit('layers');
+    },
+    redo(mark) {
+      const r = redo.pop();
+      if (!r || !byId(r.id)) return;
+      deselect();
+      if (r.kind === 'edit') {
+        const d = data(r.id);
+        steps.push({ id: r.id, kind: 'edit', before: d.pieces, mark });
+        d.pieces = r.after;
+        changed(r.id);
+        render(r.id);
+        ps.emit('layers');
+        return;
+      }
+      data(r.id).pieces.push(...r.pieces);
+      changed(r.id);
+      steps.push({ id: r.id, n: r.pieces.length, first: 0, mark });
+      render(r.id);
+      ps.emit('layers');
+    },
+    forgetRedo() { redo = []; },
+    toLive() {
+      ps.log.info('layers', 'Eraser and bucket work on Drawing: switched to it');
+      s.set('layer', 'drawing');
+    },
+  };
+  ps.pen.setCapture(capture);
+
+  // ----- select and move, on the waiting layer picked -----
+  // Click a piece or drag a box around some, then drag them; arrows nudge, Delete removes.
+
+  let sel = null;  // { id, idx: Set of piece indexes }
+  let grab = null; // { id, pointer, kind: 'move' | 'box', from, to, dx, dy, pieces, add }
+
+  // pieces in paper units: pen = first point then steps, shapes = corners, fill = [x, y, w, h, ref] rects
+  function pointsOf(pc) {
+    const [tool, , , ...v] = pc;
+    const pts = [];
+    if (tool === 8) for (let i = 0; i + 3 < v.length; i += 5) pts.push([v[i], v[i + 1]], [v[i] + v[i + 2], v[i + 1] + v[i + 3]]);
+    else if (tool === 1) { let x = v[0], y = v[1]; pts.push([x, y]); for (let i = 2; i + 1 < v.length; i += 2) pts.push([x += v[i], y += v[i + 1]]); }
+    else for (let i = 0; i + 1 < v.length; i += 2) pts.push([v[i], v[i + 1]]);
+    return pts;
+  }
+  function boxOf(pc) {
+    const pts = pointsOf(pc);
+    const pad = pc[0] === 8 || pc[0] === 6 || pc[0] === 7 ? 0 : pc[2][1] / 2;
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    return [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
+  }
+  function hits(pc, [x, y]) {
+    if (pc[0] === 8) {
+      for (let i = 3; i + 3 < pc.length; i += 5) if (x >= pc[i] && x <= pc[i] + pc[i + 2] && y >= pc[i + 1] - 1 && y <= pc[i + 1] + pc[i + 3] + 1) return true;
+      return false;
+    }
+    if (pc[0] === 1) {
+      const pts = pointsOf(pc), r = pc[2][1] / 2 + 4;
+      if (pts.length === 1) return Math.hypot(x - pts[0][0], y - pts[0][1]) <= r;
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+        const L = (bx - ax) ** 2 + (by - ay) ** 2;
+        const t = L ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L)) : 0;
+        if (Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)) <= r) return true;
+      }
+      return false;
+    }
+    const b = boxOf(pc);
+    return x >= b[0] - 4 && x <= b[2] + 4 && y >= b[1] - 4 && y <= b[3] + 4;
+  }
+  function shift(pc, dx, dy) {
+    const out = pc.slice();
+    if (out[0] === 8) for (let i = 3; i + 1 < out.length; i += 5) { out[i] += dx; out[i + 1] += dy; }
+    else if (out[0] === 1) { out[3] += dx; out[4] += dy; }
+    else for (let i = 3; i + 1 < out.length; i += 2) { out[i] += dx; out[i + 1] += dy; }
+    return out;
+  }
+  const union = (boxes) => boxes.reduce((u, b) => [Math.min(u[0], b[0]), Math.min(u[1], b[1]), Math.max(u[2], b[2]), Math.max(u[3], b[3])], [Infinity, Infinity, -Infinity, -Infinity]);
+  const selBox = () => (sel && sel.idx.size ? union([...sel.idx].map((i) => boxOf(data(sel.id).pieces[i].piece))) : null);
+
+  function showSelection() {
+    const ctx = ps.pen.overlay('ps-layer-select');
+    if (!ctx) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+    const p = ps.pen.paper();
+    if (!p) return;
+    const box = grab && grab.kind === 'box' && grab.to
+      ? [Math.min(grab.from[0], grab.to[0]), Math.min(grab.from[1], grab.to[1]), Math.max(grab.from[0], grab.to[0]), Math.max(grab.from[1], grab.to[1])]
+      : selBox();
+    if (!box) return;
+    const [dx, dy] = grab && grab.kind === 'move' ? [grab.dx, grab.dy] : [0, 0];
+    const x = p.rect.left + (box[0] + dx) * p.unit - 3, y = p.rect.top + (box[1] + dy) * p.unit - 3;
+    const w = (box[2] - box[0]) * p.unit + 6, h = (box[3] - box[1]) * p.unit + 6;
+    ctx.save();
+    ctx.lineWidth = 1;
+    for (const [colour, offset] of [['#fff', 0], ['#000', 5]]) {
+      ctx.strokeStyle = colour;
+      ctx.setLineDash([5, 5]);
+      ctx.lineDashOffset = offset;
+      ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w), Math.round(h));
+    }
+    ctx.restore();
+  }
+
+  function deselect() {
+    if (!sel && !grab) return;
+    sel = null;
+    if (grab) { data(grab.id).hide = null; changed(grab.id); grab = null; }
+    showSelection();
+  }
+
+  // one undo step: the layer as it was
+  function edit(id, change) {
+    const d = data(id);
+    const before = d.pieces;
+    d.pieces = d.pieces.map((x) => ({ ...x }));
+    change(d);
+    changed(id);
+    ps.pen.newAction();
+    steps.push({ id, kind: 'edit', before, mark: ps.pen.sentSeq() });
+    render(id);
+    showSelection();
+    ps.emit('layers');
+  }
+
+  function nudge(dx, dy) {
+    if (!sel) return;
+    edit(sel.id, (d) => { for (const i of sel.idx) d.pieces[i].piece = shift(d.pieces[i].piece, dx, dy); });
+  }
+
+  function removeSelected() {
+    if (!sel) return;
+    const { id, idx } = sel;
+    sel = null;
+    edit(id, (d) => { d.pieces = d.pieces.filter((x, i) => !idx.has(i)); });
+  }
+
+  const paperAt = (e) => { const p = ps.pen.paper(); return p ? [(e.clientX - p.rect.left) / p.unit, (e.clientY - p.rect.top) / p.unit] : null; };
+  const onPaper = (e) => !!(e.target && e.target.closest && e.target.closest('.draw .core'));
+
+  const routes = {
+    pointerdown(e) {
+      if (e.button !== 0 || !onPaper(e) || ps.pen.panning()) return;
+      // nothing gets drawn with this tool
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const l = active(), at = paperAt(e);
+      if (!l || !at) { ps.log.info('layers', 'Select and move works on a waiting layer'); return; }
+      try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
+      const d = data(l.id);
+      if (!l.shown) setLayer(l.id, { shown: true });
+      grab = { id: l.id, pointer: e.pointerId, from: at, to: null, dx: 0, dy: 0, pieces: [] };
+      const box = sel && sel.id === l.id ? selBox() : null;
+      let hit = -1;
+      for (let i = d.pieces.length - 1; i >= 0 && hit < 0; i--) if (hits(d.pieces[i].piece, at)) hit = i;
+      if (box && at[0] >= box[0] - 4 && at[0] <= box[2] + 4 && at[1] >= box[1] - 4 && at[1] <= box[3] + 4) grab.kind = 'move';
+      else if (hit >= 0) { sel = { id: l.id, idx: new Set([hit]) }; grab.kind = 'move'; }
+      else { grab.kind = 'box'; grab.add = e.shiftKey; if (!e.shiftKey) sel = null; }
+      if (grab.kind === 'move') {
+        d.hide = sel.idx;
+        changed(l.id);
+        grab.pieces = [...sel.idx].sort((a, b) => a - b).map((i) => d.pieces[i].piece);
+        grab.box = selBox();
+      }
+      render(l.id);
+      showSelection();
+    },
+    pointermove(e) {
+      if (!grab || e.pointerId !== grab.pointer) return;
+      e.stopImmediatePropagation();
+      const at = paperAt(e);
+      if (!at) return;
+      if (grab.kind === 'box') { grab.to = at; showSelection(); return; }
+      // the whole selection stays on the paper
+      const b = grab.box;
+      grab.dx = Math.round(Math.max(-b[0], Math.min(1516 - b[2], at[0] - grab.from[0])));
+      grab.dy = Math.round(Math.max(-b[1], Math.min(848 - b[3], at[1] - grab.from[1])));
+      render(grab.id);
+      showSelection();
+    },
+    pointerup(e) {
+      if (!grab || (e.pointerId !== undefined && e.pointerId !== grab.pointer)) return;
+      const g = grab;
+      grab = null;
+      const d = data(g.id);
+      d.hide = null;
+      changed(g.id);
+      if (g.kind === 'move' && (g.dx || g.dy)) {
+        const idx = sel.idx;
+        edit(g.id, (dd) => { for (const i of idx) dd.pieces[i].piece = shift(dd.pieces[i].piece, g.dx, g.dy); });
+        return;
+      }
+      if (g.kind === 'box' && g.to) {
+        const box = [Math.min(g.from[0], g.to[0]), Math.min(g.from[1], g.to[1]), Math.max(g.from[0], g.to[0]), Math.max(g.from[1], g.to[1])];
+        const idx = new Set(g.add && sel && sel.id === g.id ? sel.idx : []);
+        if (box[2] - box[0] > 2 || box[3] - box[1] > 2) {
+          d.pieces.forEach((x, i) => {
+            const b = boxOf(x.piece);
+            if (b[0] <= box[2] && box[0] <= b[2] && b[1] <= box[3] && box[1] <= b[3]) idx.add(i);
+          });
+        }
+        sel = idx.size ? { id: g.id, idx } : null;
+      }
+      render(g.id);
+      showSelection();
+    },
+  };
+  routes.pointercancel = routes.lostpointercapture = routes.pointerup;
+  ps.pen.addMode('move', { cls: 'ps-layer-move-on', enter: deselect, leave: deselect }, routes);
+
+  window.addEventListener('keydown', (e) => {
+    const t = e.composedPath ? e.composedPath()[0] : e.target;
+    if (!e.isTrusted || !ps.gartic.book() || (t && (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'INPUT'))) return;
+    const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (ps.classic()) return;
+    if (e.code === 'KeyV' && !e.ctrlKey && !e.metaKey && !e.altKey) { stop(); ps.pen.toggleMode('move'); return; }
+    if (ps.pen.mode() !== 'move') return;
+    if (e.key === 'Escape') { stop(); if (sel) deselect(); else ps.pen.setMode('draw'); return; }
+    if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey)) {
+      stop();
+      const l = active();
+      if (l && data(l.id).pieces.length) { sel = { id: l.id, idx: new Set(data(l.id).pieces.map((_, i) => i)) }; showSelection(); }
+      return;
+    }
+    if (!sel) return;
+    const step = e.shiftKey ? 10 : 1;
+    const arrows = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    if (arrows[e.key]) { stop(); nudge(...arrows[e.key]); } else if (e.key === 'Delete' || e.key === 'Backspace') { stop(); removeSelected(); }
+  }, true);
+
+  // ----- layers -----
+
+  function setLayer(id, change) {
+    s.set('layers', list().map((l) => (l.id === id ? { ...l, ...change } : l)));
+  }
+
+  function add() {
+    const used = new Set(list().map((l) => l.name));
+    let n = list().length + 1;
+    while (used.has(ps.t('layer.name', { n }))) n++;
+    const l = { id: 'w' + Date.now().toString(36), name: ps.t('layer.name', { n }), shown: true };
+    // above the one picked, or on top
+    const all = list().slice();
+    const at = all.findIndex((x) => x.id === s.get('layer'));
+    all.splice(at >= 0 ? at + 1 : all.length, 0, l);
+    s.set('layers', all);
+    s.set('layer', l.id);
+    if (!KEPT.includes(ps.gartic.selectedTool())) ps.controls.tool('pen');
+    return l.id;
+  }
+
+  function remove(id) {
+    if (sel && sel.id === id) deselect();
+    s.set('layers', list().filter((l) => l.id !== id));
+    content.delete(id);
+    steps = steps.filter((st) => st.id !== id);
+    redo = redo.filter((r) => r.id !== id);
+    if (s.get('layer') === id) s.set('layer', 'drawing');
+    renderAll();
+  }
+
+  // index: bottom to top
+  function move(id, index) {
+    const all = list().slice();
+    const from = all.findIndex((l) => l.id === id);
+    if (from < 0) return;
+    const [l] = all.splice(from, 1);
+    all.splice(Math.max(0, Math.min(all.length, index)), 0, l);
+    s.set('layers', all);
+  }
+
+  // shown layers up to upTo (all if none), bottom first, as one action
+  function send(upTo = null, why = 'asked') {
+    const all = list();
+    const stop = upTo ? all.findIndex((l) => l.id === upTo) : all.length - 1;
+    const go = all.slice(0, stop + 1).filter((l) => count(l));
+    if (!go.length || !ps.gartic.book()) return Promise.resolve(0);
+    const pieces = [];
+    const owner = [];
+    for (const l of go) {
+      const d = data(l.id);
+      const mine = d.pieces.map((x) => x.piece);
+      d.outgoing.push(...mine);
+      d.pieces = [];
+      changed(l.id);
+      pieces.push(...mine);
+      owner.push(...mine.map(() => l.id));
+    }
+    const ids = new Set(go.map((l) => l.id));
+    if (sel && ids.has(sel.id)) deselect();
+    steps = steps.filter((st) => !ids.has(st.id));
+    redo = redo.filter((r) => !ids.has(r.id));
+    ps.log.info('layers', 'Sending ' + pieces.length + ' pieces from ' + go.map((l) => '"' + l.name + '"').join(', ') + ' (' + why + ')');
+    sending = true;
+    ps.emit('layers');
+    let i = 0;
+    return ps.pen.sendPieces(pieces, () => {
+      const id = owner[i++];
+      data(id).outgoing.shift();
+      render(id);
+    }).then((n) => {
+      for (const id of ids) { data(id).outgoing = []; render(id); }
+      sending = false;
+      ps.emit('layers');
+      return n;
+    });
+  }
+
+  function secondsLeft() {
+    const t = ps.gartic.time();
+    return t ? t.left / 1000 : null;
+  }
+
+  // before the time runs out, with room for what's already queued
+  setInterval(ps.safe('layers', () => {
+    if (sending || ps.gartic.screen() !== 'draw' || !ps.gartic.book()) return;
+    const n = waitingPieces();
+    const left = secondsLeft();
+    if (!n || left === null) return;
+    const need = ((ps.socket.waiting() + ps.pen.linesWaiting() * 2 + n) * PIECE_MS) / 1000 + MARGIN_S;
+    if (left <= need) send(null, Math.round(left) + ' s left');
+  }), 1000);
+
+  const done = ps.controls.done;
+  ps.controls.done = () => { if (waitingPieces()) send(null, 'Done'); done(); };
+
+  // Gartic's own Done button (Classic mode)
+  document.addEventListener('click', (e) => {
+    if (!e.isTrusted || !waitingPieces()) return;
+    const b = ps.gartic.doneButton();
+    if (!b || !(e.target === b || b.contains(e.target))) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    ps.controls.done();
+  }, true);
+
+  // eraser and bucket work on Drawing
+  ps.on('gartic-changed', () => {
+    if (active() && ['ers', 'fil'].includes(ps.gartic.selectedTool())) capture.toLive();
+  });
+
+  ps.on('turn', () => {
+    sel = grab = null;
+    showSelection();
+    content.clear();
+    steps = [];
+    redo = [];
+    drawing = null;
+    sending = false;
+    renderAll();
+    ps.emit('layers');
+  });
+  ps.on('settings', (k) => {
+    // what's waiting is part of the drawing: it goes now, and Gartic's lines land on Drawing
+    if (k === 'mode' && ps.classic()) {
+      if (waitingPieces() && ps.gartic.screen() === 'draw') send(null, 'Classic');
+      if (s.get('layer') !== 'drawing') s.set('layer', 'drawing');
+    }
+    if (k === 'layer' && sel && sel.id !== s.get('layer')) deselect();
+    if (k === 'layers' || k === '*') { renderAll(); ps.emit('layers'); }
+  });
+
+  ps.layers = {
+    list, add, remove, move, send,
+    rename: (id, name) => { const v = String(name || '').trim().slice(0, 40); if (v) setLayer(id, { name: v }); },
+    toggle: (id) => { const l = byId(id); if (l) setLayer(id, { shown: !l.shown }); },
+    pieces: (id) => data(id).pieces.length,
+    piecesOf: (id) => data(id).pieces.map((x) => x.piece),
+    seconds: (id) => Math.ceil((data(id).pieces.length * PIECE_MS) / 1000),
+    sending: () => sending,
+    waitingPicked: () => !!active(),
+    waiting: waitingPieces,
+    // polled by the layout; redraws when the paper moved
+    tick() {
+      const p = ps.pen.paper();
+      const key = p ? [p.rect.left, p.rect.top, p.unit].join('|') : '';
+      if (key !== paperKey) { paperKey = key; renderAll(); showSelection(); }
+    },
+  };
+})();

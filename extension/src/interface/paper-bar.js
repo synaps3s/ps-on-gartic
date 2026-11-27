@@ -1,15 +1,17 @@
-// The strip under the paper: undo and redo, grid, reference, and how
-// many pieces are still on their way to Gartic.
+// MARKS: Gartic's server takes about 12 pieces every 2.6 s; the rest wait.
 
 (() => {
   const ps = window.PsOnGartic;
   const { el, icon } = ps.ui;
   const GRID_NAMES = ['8 × 4.5', '16 × 9', '32 × 18'];
+  const MARKS = 12;
 
-  let bar = null, sending = null;
+  let bar = null, sending = null, label = null, meter = null, kept = null, zoomOut = null, zoomLevel = null, zoomIn = null, move = null;
 
   function build() {
-    sending = el('div', { class: 'sending' });
+    label = el('span');
+    meter = el('div', { class: 'meter', 'aria-hidden': 'true' }, Array.from({ length: MARKS }, () => el('i')));
+    sending = el('div', { class: 'sending', title: ps.t('paper.sending.note') }, label, meter);
     bar = el('div', { class: 'paperbar' });
     update();
     return bar;
@@ -20,25 +22,50 @@
     const s = ps.settings;
     const ref = s.get('reference');
     bar.replaceChildren(
-      el('button', { class: 'btn', 'aria-label': ps.t('paper.undo'), title: ps.t('paper.undo'), onclick: () => ps.controls.undo() }, icon('undo')),
-      el('button', { class: 'btn', 'aria-label': ps.t('paper.redo'), title: ps.t('paper.redo'), onclick: () => ps.controls.redo() }, icon('redo')),
+      el('button', { class: 'btn square', 'aria-label': ps.t('paper.undo'), title: ps.t('paper.undo'), onclick: () => ps.controls.undo() }, icon('undo')),
+      el('button', { class: 'btn square', 'aria-label': ps.t('paper.redo'), title: ps.t('paper.redo'), onclick: () => ps.controls.redo() }, icon('redo')),
       el('div', { class: 'sep' }),
       el('button', { class: 'btn' + (s.get('grid') ? ' on' : ''), 'aria-pressed': String(!!s.get('grid')), onclick: () => s.set('grid', !s.get('grid')) }, icon('grid'), ps.t('paper.grid')),
       el('button', { class: 'btn small', title: ps.t('paper.gridSize'), onclick: () => { s.set('gridStep', (s.get('gridStep') + 1) % 3); s.set('grid', true); } }, GRID_NAMES[s.get('gridStep')]),
       el('button', { class: 'btn' + (ref.open ? ' on' : ''), 'aria-pressed': String(!!ref.open), onclick: () => s.set('reference', { ...ref, open: !ref.open }) }, icon('picture'), ps.t('paper.reference')),
+      el('div', { class: 'sep' }),
+      zoomOut = el('button', { class: 'btn square', title: ps.t('zoom.out'), 'aria-label': ps.t('zoom.out'), onclick: () => ps.zoom.zoomOut() }, icon('zoomOut')),
+      zoomLevel = el('button', { class: 'btn small zoom-level', title: ps.t('zoom.whole'), onclick: () => ps.zoom.whole() }),
+      zoomIn = el('button', { class: 'btn square', title: ps.t('zoom.in'), 'aria-label': ps.t('zoom.in'), onclick: () => ps.zoom.zoomIn() }, icon('zoomIn')),
+      move = el('button', { class: 'btn square', title: ps.t('zoom.move'), 'aria-label': ps.t('zoom.move'), onclick: () => ps.zoom.setHand(!ps.zoom.hand()) }, icon('move')),
+      el('div', { class: 'sep' }),
+      el('button', { class: 'btn', title: ps.t('corner.classic.note'), onclick: () => s.set('mode', 'classic') }, icon('classic'), ps.t('corner.classic')),
+      kept = el('button', { class: 'btn', title: ps.t('keep.note'), onclick: () => ps.gallery.open() }, icon('album'), ps.t('keep.button', { n: ps.keep.all().length })),
       sending);
-    showSending(ps.socket.waiting());
+    showZoom();
+    tick();
   }
 
-  function showSending(n) {
+  function showZoom() {
+    if (!zoomLevel) return;
+    const z = ps.zoom.level();
+    zoomLevel.textContent = Math.round(z * 100) + '%';
+    zoomOut.disabled = z <= 1;
+    zoomIn.disabled = z >= 3;
+    move.disabled = z <= 1;
+    move.classList.toggle('on', ps.zoom.hand());
+    move.setAttribute('aria-pressed', String(ps.zoom.hand()));
+  }
+
+  function tick() {
     if (!sending) return;
-    if (!n) { sending.replaceChildren(ps.t('paper.allSent')); return; }
-    const pct = Math.max(5, 100 - Math.min(95, n * 5));
-    sending.replaceChildren(ps.t('paper.sending', { n }), el('div', { class: 'meter' }, el('i', { style: { width: pct + '%' } })));
+    const lines = ps.pen ? ps.pen.linesWaiting() : 0;
+    const waiting = ps.socket.waiting();
+    if (lines) label.textContent = lines === 1 ? ps.t('paper.drawing.one') : ps.t('paper.drawing', { n: lines });
+    else label.textContent = !waiting ? ps.t('paper.allSent') : waiting === 1 ? ps.t('paper.sending.one') : ps.t('paper.sending', { n: waiting });
+    const used = Math.min(MARKS, ps.socket.recent());
+    [...meter.children].forEach((m, i) => m.classList.toggle('used', i < used));
   }
 
-  ps.on('sending', showSending);
+  ps.on('sending', tick);
+  ps.on('zoom', showZoom);
+  ps.on('kept', () => { if (kept) kept.lastChild.textContent = ps.t('keep.button', { n: ps.keep.all().length }); });
   ps.on('settings', (k) => { if (['grid', 'gridStep', 'reference', '*'].includes(k)) update(); });
 
-  ps.paperBar = { build, update };
+  ps.paperBar = { build, update, tick };
 })();

@@ -1,19 +1,16 @@
-// Where things are on Gartic's page. When Gartic changes its site and
-// something stops working, this is the first file to look at.
+// Gartic's DOM: the first place to check when Gartic updates its site.
 
 (() => {
   const ps = window.PsOnGartic;
   const $ = (s) => document.querySelector(s);
 
   ps.gartic = {
-    // Gartic's paper is 1516 x 848 of its own units, whatever its size on screen.
+    // Gartic units, whatever the size on screen
     PAPER: { w: 1516, h: 848 },
-    // Its tools: class of the button, and the number used in its messages
+    // button class -> tool number in Gartic's messages
     TOOLS: { pen: 1, ers: 2, lin: 3, reb: 4, ellb: 5, rec: 6, ell: 7, fil: 8 },
     SIZES: [4, 12, 20, 28, 36],
 
-    // Which screen we're on: the drawing screen if its notebook is there,
-    // otherwise from the address (/write, /book, /lobby...)
     screen() {
       if ($('.draw .book')) return 'draw';
       const last = location.pathname.split('/').filter(Boolean).pop() || '';
@@ -38,6 +35,28 @@
     doneButton: () => $('.draw .bottom .content-button button') || $('.content-button button'),
     stepText: () => (($('.draw .step > p') || {}).textContent || '').trim(),
     timeText: () => (($('.draw .time p') || {}).textContent || '').trim(),
+    // The turn's countdown, from the props of Gartic's clock (chunk 69). Its <p> is not the time
+    // left: it's hours:minutes since the round began, shown when there is no countdown.
+    // { left, total } in ms, or null when there's no countdown (or no clock).
+    time() {
+      // the same clock on the drawing, sentence and describe pages
+      const clock = $('.draw .time') || $('.first .time, .write .time');
+      const e = clock && ps.lobby && ps.lobby.propsOf(clock, (x) => 'timeStarted' in x && 'elapsedTime' in x, 6);
+      if (!e || !e.timeStarted || !(e.value > 0)) return null;
+      // speeds 11, 9, 10, 5, 8, 3, 1 and screens 5, 11 as in Gartic's code
+      let r = +e.value;
+      const speed = +e.speed, screen = +e.screen, turn = +e.turnNum, turns = +e.turnMax;
+      if (screen !== 11) {
+        if (speed === 11) { if (screen === 5) r *= 0.2; } else if (speed === 9) { if (turn === 0) r *= 0.2; } else if (speed === 10) { if (turn === 0) r *= 2; } else if (speed === 5 || speed === 8) {
+          const t = 0.2 * r, a = Math.pow((2 * r - t) / 100, 1 / turns);
+          r = speed === 5 ? t + 100 * Math.pow(a, turns - turn) : t + 100 * Math.pow(a, turn + 1);
+        } else {
+          r = speed === 3 ? 0.5 * r : speed === 1 ? 2 * r : r;
+          if (e.reduced) r /= 4;
+        }
+      }
+      return { left: Math.max(0, r - (performance.now() - e.elapsedTime)), total: r };
+    },
     headerText() {
       const h = $('.draw .header h3') || $('.draw .header h4');
       return h ? h.textContent.trim() : '';

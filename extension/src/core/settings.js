@@ -1,21 +1,71 @@
-// Your choices, remembered between games (in this browser only).
-
 (() => {
   const ps = window.PsOnGartic;
   const KEY = 'ps-on-gartic:settings';
 
   const defaults = {
-    language: 'en',
-    mode: 'ps',                 // 'ps': our screen, 'classic': Gartic as it comes
-    theme: 'dark',              // 'dark', 'light', 'gartic'
-    accent: '#7c5cff',
-    size: 'M',                  // buttons and text: 'S', 'M', 'L', 'XL'
-    layout: 'right',            // panels on the 'right' (tools left), or 'left' for left-handed
+    langFollows: false,         // 0.8.4 migration flag
+    language: 'auto',           // 'auto' (Gartic's), 'en', 'it', 'es'
+    mode: 'ps',                 // 'ps' or 'classic' (Gartic's own UI)
+    theme: 'dark',              // 'dark' or 'light'
+    size: 'M',                  // UI scale: 'S', 'M', 'L', 'XL'
+    layout: 'right',            // panels side: 'right' or 'left'
     toolsOpen: true,
     panelsOpen: true,
     panelsWidth: 320,
     filledShapes: false,
+    // pen/engine.js
+    penPressure: true,
+    pressureFeel: 'medium',     // pressure curve: 'low', 'medium', 'high'
+    smoothing: 'medium',        // 'off', 'low', 'medium', 'high'
+    ends: 'short',              // taper: 'off', 'short', 'long'
+    symmetryAxis: 'v',          // 'v', 'h', 'both', 'k6', 'k8'
+    perfectShapes: true,
+    fineTip: 'off',             // smallest size override: 'off', '3', '2', '1'
+    ghostColour: 'blue',        // 'blue' or 'pen'
+    ghostDetail: 'all',         // 'all' or 'big'
+    // pen/brushes.js, sketch layer
+    brush: 'pen',               // an id in pen/brushes.js
+    layer: 'drawing',           // 'drawing' (sent), 'sketch' (local only) or a waiting layer's id
+    layers: [],                 // features/layers.js, bottom to top: { id, name, shown }
+    sketchShown: true,
+    sketchOpacity: 6,
+    sketchColour: '#3d7bf0',
+    // interface/animation-panel.js (Solo games)
+    animFps: 8,                 // drawings a second, Gartic's album choices: 12, 8, 6, 2.4, 0.5
+    onion: 0.25,                // the frame before, on the paper: 0, 0.25 (Gartic's) or 0.5
+    // features/signature.js: strokes of [x, y] in a 760x300 box
+    signature: [],
+    signEvery: true,
+    signCorner: 'bl',           // 'tl', 'tr', 'bl', 'br'
+    signSize: 'S',              // 'XS', 'S', 'M', 'L'
+    signOpacity: 6,             // 1-10, Gartic's opacity scale
+    signColour: 'auto',         // 'auto', 'black', 'white', 'pen'
+    introMine: false,           // signature intro at turn start
+    introReplay: false,         // features/album-intro.js
     hideLogo: true,
+    studioLobby: true,          // interface/lobby-screen.js
+    studioAlbum: true,          // interface/album-screen.js
+    studioTurns: true,          // interface/turn-screen.js: first sentence, describe, scores
+    palette: 'gartic',          // features/palettes.js: 'gartic', a ready-made id or one of yours
+    customPalettes: [],
+    customThemes: [],           // interface/themes.js; theme can also be one of their ids
+    streamer: false,            // interface/album-screen.js: album pages wait until you put them on stream
+    // features/words.js, Settings › Words
+    wordsOn: true,
+    wordsLists: {},             // language -> on; unset: only the language Gartic is in
+    wordsAllowed: [],           // words of the ready-made lists turned off one by one
+    wordsMine: [],
+    wordsTricks: true,
+    wordsInside: false,
+    wordsTranslations: true,
+    wordsCover: 'word',         // 'word' or 'all'
+    wordsAlbumSkip: true,       // streamer mode: pages with a banned word are skipped
+    wordsModAuto: true,         // moderator's page: blocked as they arrive
+    wordsWarn: true,
+    studioPopups: true,         // interface/popups.js
+    modes: [],                  // features/modes.js
+    examplesAdded: [],          // example modes already seeded
+    activeMode: null,
     tabIcon: true,
     translate: true,
     translateTo: (navigator.language || 'en').slice(0, 2).toLowerCase(),
@@ -33,6 +83,10 @@
   } catch (e) {
     ps.log.warn('settings', 'Could not read saved settings, using the defaults', e);
   }
+  // pre-0.8.4 default 'en' becomes 'auto', once
+  if (!values.langFollows) { if (values.language === 'en') values.language = 'auto'; values.langFollows = true; }
+  // the 'gartic' theme was removed in 0.2.0
+  if (!['dark', 'light'].includes(values.theme)) values.theme = 'dark';
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(values)); } catch (e) { ps.log.warn('settings', 'Could not save settings', e); }
@@ -55,4 +109,5 @@
       ps.emit('settings', '*');
     },
   };
+  ps.classic = () => ps.settings.get('mode') === 'classic';
 })();

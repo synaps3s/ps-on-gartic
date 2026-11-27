@@ -1,6 +1,6 @@
-// Runs every test in tests/suites/, in a hidden Chrome, on the fake Gartic.
+// Runs tests/suites/ in headless Chrome on the fake Gartic.
 //   npm test             everything
-//   npm test -- colour   only tests whose name has "colour" in it
+//   npm test -- colour   only tests whose name contains "colour"
 
 const fs = require('fs');
 const path = require('path');

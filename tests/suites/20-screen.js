@@ -1,4 +1,4 @@
-// The layout: panels, the paper filling the space, folding, resizing, Classic
+// Layout: panels, paper fit, folding, resizing, Classic
 
 const { open } = require('../lib');
 
@@ -72,7 +72,8 @@ module.exports = {
 
   'Classic: Gartic as it comes, and back': async (t) => {
     const g = t.page(await open());
-    await g.page.click('button.corner');
+    t.eq(await g.page.locator('button.corner').isVisible(), false, 'no corner button over our screen');
+    await g.page.click('.paperbar button:has-text("Classic")');
     await g.page.waitForTimeout(400);
     const classic = await g.ps(() => ({
       on: document.documentElement.classList.contains('ps-on'),
@@ -88,7 +89,8 @@ module.exports = {
   },
 
   'a line drawn on the bigger paper lands under the pen': async (t) => {
-    const g = t.page(await open());
+    // pen extras off, so the line is Gartic's own
+    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ ends: 'off', smoothing: 'off', perfectShapes: false }) } }));
     const c = await g.ps(() => { const r = document.querySelector('.drawingContainer canvas').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
     const x0 = c.x + c.w * 0.25, y0 = c.y + c.h * 0.5;
     await g.page.mouse.move(x0, y0);
@@ -100,6 +102,37 @@ module.exports = {
     t.eq(sent.length, 1, 'one line sent');
     const [, , , px, py] = sent[0];
     t.ok(Math.abs(px - 1516 * 0.25) < 3 && Math.abs(py - 848 * 0.5) < 3, 'starts where the pen went down (' + px + ', ' + py + ')');
+  },
+
+  'the start of a turn: Gartic\'s countdown and lobby leaving stay out of our frame, the paper is covered till it\'s in place': async (t) => {
+    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ mode: 'classic' }) } }));
+    // as Gartic's screens change: draw coming in, lobby and countdown going out (fade, 800 ms)
+    await g.ps(() => {
+      document.querySelector('.draw').parentNode.className = 'fade-enter fade-enter-active';
+      const lobby = document.createElement('div');
+      lobby.className = 'fade-exit fade-exit-active';
+      lobby.innerHTML = '<div class="lobby">players</div>';
+      document.querySelector('.screen').append(lobby);
+      const countdown = document.createElement('div');
+      countdown.className = 'popup-wrapper fade-exit fade-exit-active';
+      countdown.innerHTML = '<span class="lottie">3 2 1</span>';
+      document.getElementById('__next').append(countdown);
+    });
+    await g.ps(() => PsOnGartic.settings.set('mode', 'ps'));
+    const covered = await g.ps(() => new Promise((ok) => requestAnimationFrame(() => {
+      const cover = [...document.querySelectorAll('*')].map((e) => e.shadowRoot).find(Boolean).querySelector('.paper-cover');
+      ok(!cover.classList.contains('hidden'));
+    })));
+    t.ok(covered, 'the paper is covered while it moves into place');
+    const look = await g.ps(() => ({
+      draw: getComputedStyle(document.querySelector('.draw').parentNode).opacity,
+      lobby: getComputedStyle(document.querySelector('.lobby').parentNode).visibility,
+      countdown: getComputedStyle(document.querySelector('.lottie').parentNode).visibility,
+    }));
+    t.eq(look, { draw: '1', lobby: 'hidden', countdown: 'hidden' }, 'the draw screen still, the rest out of sight');
+    await g.page.waitForTimeout(800);
+    const shown = await g.ps(() => [...document.querySelectorAll('*')].map((e) => e.shadowRoot).find(Boolean).querySelector('.paper-cover').classList.contains('hidden'));
+    t.ok(shown, 'then the paper itself');
   },
 
   'other screens: nothing of ours': async (t) => {

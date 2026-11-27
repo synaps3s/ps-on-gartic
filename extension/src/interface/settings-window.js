@@ -1,6 +1,4 @@
-// Settings: one big window, the sections listed on the left. Each section
-// lives in its own file in interface/settings/ and adds itself to the list.
-// Debug and the changelog are sections too.
+// Sections live in interface/settings/ and register with add().
 
 (() => {
   const ps = window.PsOnGartic;
@@ -11,7 +9,6 @@
   let current = 'look';
   let win = null;
 
-  // Small building blocks the sections share
   const form = {
     head: (title, note) => el('div', { class: 'section-head' }, el('h2', { class: 'section-title' }, title), note ? el('p', null, note) : null),
     group: (title, ...rows) => el('div', { class: 'group-box' }, title ? el('div', { class: 'group-title' }, title) : null, el('div', { class: 'group' }, rows)),
@@ -44,7 +41,7 @@
   }
 
   ps.settingsWindow = {
-    // Sections call this from their own files: { id, icon, title, build(form, refresh) }
+    // { id, icon, title, build(form, refresh) }
     add: (section) => sections.push(section),
     open(id) {
       if (id) current = id;
@@ -56,4 +53,5 @@
   ps.form = form;
 
   ps.on('settings', () => { if (win) win.refresh(); });
+  ps.on('language', () => { if (win) ps.settingsWindow.open(current); });
 })();

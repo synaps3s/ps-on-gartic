@@ -1,4 +1,4 @@
-// Our buttons press Gartic's: tools, colours, sizes, opacity, undo
+// Tools, colours, sizes, opacity, undo
 
 const { open } = require('../lib');
 
@@ -16,10 +16,24 @@ module.exports = {
     await g.page.waitForTimeout(150);
     t.eq((await garticState(g)).tool, 'rec', 'filled rectangle');
     t.eq(await g.page.locator('nav.tools button[aria-label="Rectangle"]').getAttribute('aria-pressed'), 'true', 'rectangle shown as on');
-    // and the other way round: Gartic's own shortcut shows up in our panel
     await g.page.keyboard.press('b');
     await g.page.waitForTimeout(500);
     t.eq(await g.page.locator('nav.tools button[aria-label="Pen"]').getAttribute('aria-pressed'), 'true', 'follows Gartic\'s keyboard shortcut');
+  },
+
+  'colours: the shade square and the hue strip': async (t) => {
+    const g = t.page(await open());
+    // top-left of the square is near white
+    await g.page.locator('aside.side .sv').click({ position: { x: 4, y: 4 } });
+    await g.page.waitForTimeout(150);
+    t.ok(/^#F[0-9A-F]F[0-9A-F]F[0-9A-F]$/.test((await garticState(g)).colour), 'picked from the shade square');
+    // full saturation, hue at 1/3: green
+    const sv = await g.page.locator('aside.side .sv').boundingBox();
+    await g.page.locator('aside.side .sv').click({ position: { x: sv.width - 2, y: 2 } });
+    await g.page.locator('aside.side .hue').click({ position: { x: (await g.page.locator('aside.side .hue').boundingBox()).width / 3, y: 6 } });
+    await g.page.waitForTimeout(150);
+    const c = (await garticState(g)).colour;
+    t.ok(parseInt(c.slice(3, 5), 16) > 200 && parseInt(c.slice(1, 3), 16) < 40, 'picked from the hue strip (' + c + ')');
   },
 
   'colours: palette, any colour, recent ones': async (t) => {
@@ -35,21 +49,21 @@ module.exports = {
     t.eq(await g.page.locator('aside.side .hex').innerText(), '#12AB34', 'shown as current');
   },
 
-  'sizes: Gartic\'s five, the slider, or type a number': async (t) => {
+  'sizes: Gartic\'s five on the keys, the slider, or type a number': async (t) => {
     const g = t.page(await open());
-    await g.page.click('aside.side .presets button[aria-label="Size 36"]');
-    await g.page.waitForTimeout(150);
-    t.eq((await garticState(g)).size, 36, 'size button');
-    t.eq(await g.page.locator('aside.side .rows input[type=number]').inputValue(), '36', 'number shows it');
-    await g.page.locator('aside.side .rows input[type=range]').first().evaluate((i) => { i.value = '70'; i.dispatchEvent(new Event('change', { bubbles: true })); });
+    await g.page.keyboard.press('5');
+    await g.page.waitForTimeout(400);
+    t.eq((await garticState(g)).size, 36, 'key 5');
+    t.eq(await g.page.locator('.opts input[type=number]').inputValue(), '36', 'number shows it');
+    await g.page.locator('.opts input[type=range]').first().evaluate((i) => { i.value = '70'; i.dispatchEvent(new Event('change', { bubbles: true })); });
     await g.page.waitForTimeout(150);
     t.eq((await garticState(g)).size, 70, 'slider');
-    const number = g.page.locator('aside.side .rows input[type=number]');
+    const number = g.page.locator('.opts input[type=number]');
     await number.fill('55');
     await number.press('Enter');
     await g.page.waitForTimeout(150);
     t.eq((await garticState(g)).size, 55, 'typed');
-    t.eq(await g.page.locator('aside.side .rows input[type=range]').first().inputValue(), '55', 'slider follows');
+    t.eq(await g.page.locator('.opts input[type=range]').first().inputValue(), '55', 'slider follows');
     await number.fill('0');
     await number.press('Enter');
     await g.page.waitForTimeout(150);
@@ -62,7 +76,7 @@ module.exports = {
 
   'dragging a slider is never interrupted': async (t) => {
     const g = t.page(await open());
-    const range = g.page.locator('aside.side .rows input[type=range]').nth(1);
+    const range = g.page.locator('.opts input[type=range]').nth(1);
     const before = await range.elementHandle();
     const b = await range.boundingBox();
     await g.page.mouse.move(b.x + b.width - 4, b.y + b.height / 2);
@@ -76,7 +90,7 @@ module.exports = {
 
   'opacity slider': async (t) => {
     const g = t.page(await open());
-    await g.page.locator('aside.side .rows input[type=range]').nth(1).evaluate((i) => { i.value = '4'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+    await g.page.locator('.opts input[type=range]').nth(1).evaluate((i) => { i.value = '4'; i.dispatchEvent(new Event('input', { bubbles: true })); });
     await g.page.waitForTimeout(150);
     t.eq((await garticState(g)).op, 4, 'Gartic opacity');
   },

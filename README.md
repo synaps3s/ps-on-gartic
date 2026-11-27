@@ -11,14 +11,37 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 ## What it does
 
 - **A bigger paper.** Gartic keeps the paper small, inside its notebook. Here only the white paper shows, on a clean background, filling all the space between the panels, and if you fold the panels away it gets bigger still.
-- **Tools in groups.** Pen and eraser, the shapes, the fill. Colour, size and opacity sit in a panel on the other side.
+- **A screen like a real paint program.** Tools in a column on one side, the colour panel on the other, and an options bar on top with size and opacity, like in Photoshop. Neutral greys all round, so the only colour on screen is the one you paint with, and the paper sits on mid grey so colours look the way they will on the white page.
+- **Its own icons.** The tool you're using takes your colour on its tip: the brush, the bucket, the inside of the shapes.
 - **Panels you can move and fold.** Tools on the left and colours on the right, or the other way round if you're left-handed. Each panel folds into a thin tab, and you can drag the colour panel to make it wider.
-- **Any colour, any size.** Gartic's palette, plus any colour you like, a colour picked from the screen, and your last eight colours. Sizes go from 1 to 100, not just Gartic's five: drag the slider or type the number.
+- **A real pen.** Press harder with a tablet pen for a thicker line, smoothing that irons out the wobbles, lines that start and end thin like a brush. Hold the pen still at the end of a circle, box, triangle or line and it becomes a clean one.
+- **Effects:** glass, neon, outline, shadow, rainbow and 8-bit, all made of Gartic's own lines.
+- **Special tools:** Curve (drag a line, drag again to bend it), Copy and paste (drag a box, click where the copy goes), Ghosts (see-through copies of a character behind it), and Symmetry, from left and right to a kaleidoscope.
+- **Keep every drawing.** Yours, the ones you describe and the whole album are kept while you play, under "This game", to save as PNG or copy. Gartic doesn't let you save the drawing you're describing; this does.
+- **Your signature,** written once and added to every drawing as real pen lines, so in the album everyone sees it being written by hand. And an intro if you like: a black page with your signature before each of your drawings, or before every drawing of the album on your screen only.
+- **Brushes that paint,** in a list to scroll like in Photoshop: soft round, airbrush, marker, pencil, chalk, charcoal, wax crayon, watercolour, ink nib, paint, glow, dry brush, and the special ones from Big Canvas (glass, neon, outline, shadow, rainbow, 8-bit). Gartic has only hard lines, but its bucket fill is any patch of one colour at any opacity: each stroke becomes a few of those patches laid over each other, so the edge comes out soft, and everyone sees exactly what you painted. They follow the symmetry too.
+- **Layers:** a Sketch only you see, the Drawing everyone sees, and as many waiting layers as you like. Gartic draws pieces in the order they arrive, so nothing can go under what's already sent: what you draw on a waiting layer stays on your screen and goes out on top of everything when you press Done, when you send it, or by itself before the time runs out. Lines over colours, the way you'd do it in a paint program. Drag them into a new order, hide them, rename them, and move what's on them with Select and move.
+- **Zoom and move** around the paper, with Gartic's own zoom, so your lines still land under the pen.
+- **Undo that makes sense.** A line with its mirrors and its effect is many pieces for Gartic, but one undo takes all of it back.
+- **Any colour, any size.** Any colour from the shade square and the hue strip, a colour picked from the screen, your last eight colours, and palettes: Gartic's, well-known ones ready to use (PICO-8, Sweetie 16, DawnBringer 16, Endesga 32, Nord, Solarized, Dracula, Catppuccin, Gruvbox, each credited to its makers), a few I made for drawing (skin tones, pastels, nature, greys), and your own with up to 64 colours. You can paste a list of colours from Lospec or Coolors, and share a palette as a code. Sizes go from 1 to 100, not just Gartic's five: drag the slider or type the number.
 - **Translated prompts.** If someone writes in a language you don't know, you get it in yours, with the original just above. More on this below.
 - **A reference window.** A picture to look at while you draw, in a small window you can move, resize and close. Only you see it.
 - **A grid** over the paper, in three sizes. Only you see it.
-- **Classic button.** A small button on the paper takes you back to Gartic exactly as it is, for quick rounds. The same button brings Ps On Gartic back.
-- **Themes.** Dark, light or Gartic purple, a main colour of your choice, and four sizes for buttons and text (I made the biggest one for people who see badly, like me).
+- **Time and sending at a glance.** The time left is a ring that empties. Under the paper, twelve marks show how much Gartic's server will take right now (more on this below).
+- **Classic button.** Under the paper, a button takes you back to Gartic exactly as it is, for quick rounds. A small button on the paper brings Ps On Gartic back.
+- **Dark or light,** and four sizes for buttons and text (I made the biggest one for people who see badly, like me). The font is Atkinson Hyperlegible, made to be easy to read.
+- **A real lobby:** the players, Gartic's games as tiles, every rule of the game in view and changeable, invites and Start, built like the drawing screen over Gartic's own lobby.
+- **The albums, done properly:** the page large on the desk and replayed the way Gartic does, every page of the album in a strip to look back at, the players in album order, the drawings of the game to save, and only the choices this game has, over Gartic's own album page.
+- **Gartic's popups and its countdown,** drawn like the rest: the questions and warnings as our own windows (our buttons press Gartic's), and 3, 2, 1 on the white paper before the game.
+- **Your modes:** save a game with its rules and an explanation of how to play it (plus tags, a GIF and a link, like the custom modes on NataDeGallery), find it again with the search, and start with it in one click. While you play it, its explanation is one click away.
+- **Every page of the game in the same style:** the first sentence, the one where you describe a drawing, and the scores, built over Gartic's own pages.
+- **Modes turn by turn:** a mode's explanation can say what to do in each turn, and the top bar tells you the one for the turn you're on.
+- **Your animation as it grows:** playing Animation on your own, a panel plays every frame so far, at the speed you like, with the previous frame faintly under the paper if you want it.
+- **Moderation:** the host can kick players from the lobby, and Gartic's moderation rule gets a proper window with the moderator's link. The moderator's page (mod.garticphone.com) is redrawn too: block a drawing or a sentence for everyone before it shows up.
+- **Streamer mode:** the album waits for you. Each page, the first one too, shows up first in a small window only you see, and goes on screen when you press "Show it", or you skip it.
+- **A word filter** for streams, on or off: a list of banned words for each language (yours first), plus words of your own. They're covered in prompts, names and the album, and with the moderator's page they can be blocked for everyone.
+- **Themes of your own:** five colours and, if you like, a picture behind the screens (never on the paper), darker or blurred. Share one as a code.
+- **In English, Italian or Spanish,** switched in the settings, right away.
 - **Small things:** the faded Gartic logo behind the paper can go, and the tab gets the Ps On Gartic icon so you know it's on.
 
 | Light theme, grid and reference | Panels folded away |
@@ -33,11 +56,13 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 
 The gear in the top bar opens the settings, one section at a time:
 
-- **Look:** dark, light or Gartic purple, the main colour, and how big buttons and text are.
+- **Look:** dark, light or a theme of yours, and how big buttons and text are.
 - **Layout:** which side the tools go, the colour panel's width, which panels start open, and whether a drawing turn starts in Ps On Gartic or in Classic.
 - **Gartic:** the logo behind the paper, the tab icon, and how many of your pieces were sent and made it to the album.
 - **Translation:** on or off, into which language, with or without the original. There's a box to try it, too.
-- **Language:** the language of Ps On Gartic itself.
+- **Pen** and **Signature:** how the pen feels, and your signature and intro.
+- **Words:** the word filter, its lists and your own words, with a box to try it.
+- **Language:** the language of Ps On Gartic itself: English, Italian or Spanish.
 - **Debug**, **What's new** and **About**, below.
 
 ![Translation settings](docs/images/window-translation.png)
@@ -88,6 +113,7 @@ There's no way to put a picture into your drawing, and there won't be. The refer
 
 Settings › Debug is for the curious, and for when something goes wrong:
 
+- **What works:** Ps On Gartic keeps checking the parts of Gartic it relies on (its tools, its paper, its lobby, its albums). If an update of Gartic breaks one, a notice says so straight away, offers Gartic's own screen to go on with, and the report is one click away.
 - **Log:** everything Ps On Gartic did, with the time, and the problems and errors in colour.
 - **Numbers:** pieces and bytes sent, the longest wait, the album check, how big the paper is, your browser.
 - **Report:** all of that as text, to copy or save as a file. If something doesn't work, send me that file. It has no names or drawings in it, only what the extension did.
@@ -102,10 +128,11 @@ Everything is plain JavaScript that Chrome runs as it is: nothing is compiled or
 |---|---|
 | `bridge.js` | The only file on Chrome's side: tells the rest where the fonts are |
 | `core/` | The basics: settings, the log, the words of the interface |
-| `locales/` | The words in each language (only English for now) |
+| `locales/` | The words in each language: English, Italian and Spanish |
 | `gartic/` | Everything that knows about Gartic: where its buttons are, its connection to the server, the paper size |
-| `features/` | Translation, the hidden logo, the tab icon |
-| `interface/` | What you see: the bars, the panels, the reference, the grid |
+| `pen/` | The pen: pressure, smoothing, tapered ends, effects, symmetry, curve, copy, ghosts and undo. It comes from my other extension, Gartic Big Canvas |
+| `features/` | Translation, layers, modes, palettes, the word filter, the signature, the hidden logo, the tab icon, the drawings kept during the game |
+| `interface/` | What you see: the bars, the panels, the lobby, the album, the other pages, the moderator's page, themes, the reference, the grid, the icons |
 | `interface/settings/` | One file for each section of the settings |
 | `changelog.js` | What changed in each version |
 
@@ -113,11 +140,11 @@ If Gartic changes its site and something stops working, `gartic/page.js` is the 
 
 ### Translating it
 
-Every word Ps On Gartic shows is in `extension/src/locales/en.js`. To add a language, copy that file (as `it.js`, `es.js`...), translate the text on the right of each line, and add it to `manifest.json` under `en.js`. It then shows up under Settings → Language.
+Every word Ps On Gartic shows is in `extension/src/locales/`: `en.js`, `it.js` and `es.js`. To add a language, copy `en.js` (as `fr.js`, `de.js`...), translate the text on the right of each line, and add it to `manifest.json` under the others. It then shows up under Settings → Language. A word you haven't translated yet shows in English.
 
 ### Tests
 
-The `tests/` folder has a pretend Gartic drawing screen and about thirty checks that run in a hidden Chrome: the panels, the paper size, the tools, the colours, the translation, the sending speed, the Debug window. To run them you need [Node.js](https://nodejs.org):
+The `tests/` folder has a pretend Gartic and about a hundred checks that run in a hidden Chrome: the panels, the paper size, the tools, the colours, the lobby, the album, the moderation, the word filter, the themes, the sending speed, the Debug window. To run them you need [Node.js](https://nodejs.org):
 
 ```
 npm install
@@ -128,11 +155,7 @@ npm test
 
 ## What's next
 
-- Layers and new brushes (soft, airbrush, watercolour, texture)
-- My Big Canvas pen tools: pressure, tapered lines, the stabiliser, symmetry, perfect shapes, effects
-- An intro before your drawings in the album, and your signature in a corner
-- Saving the drawings you see during a game
-- A nicer lobby
+- Trying everything from 0.11 on in real games
 - More languages
 
 The changes in each version are in [CHANGELOG.md](CHANGELOG.md), and in Settings › What's new inside the extension.
@@ -141,6 +164,6 @@ The changes in each version are in [CHANGELOG.md](CHANGELOG.md), and in Settings
 
 Made by **synaps3s**. Logo and icons made for Ps On Gartic.
 
-Fonts: [Inter](https://github.com/rsms/inter) and [Space Grotesk](https://github.com/floriankarsten/space-grotesk), under the SIL Open Font License (the licences are in `extension/fonts/`). Icons: [Lucide](https://lucide.dev), ISC licence (copied into the extension by `tools/make-icons.js`).
+Font: [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) by the Braille Institute, under the SIL Open Font License (the licence is in `extension/fonts/`). The icons are drawn for Ps On Gartic, in `extension/src/interface/icons.js`.
 
 Ps On Gartic isn't made by or connected to Gartic Phone or Adobe Photoshop. Gartic Phone belongs to its owners.

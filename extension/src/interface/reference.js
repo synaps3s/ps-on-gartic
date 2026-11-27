@@ -1,6 +1,4 @@
-// A picture to look at while you draw. It floats in its own window that
-// you can move, resize and close, and only you can see it. It never goes
-// into your drawing: Ps On Gartic has no way to put a picture in there.
+// Floating reference picture: view only, never put into the drawing.
 
 (() => {
   const ps = window.PsOnGartic;

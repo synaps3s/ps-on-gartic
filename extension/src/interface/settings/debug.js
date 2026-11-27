@@ -1,9 +1,3 @@
-// Settings › Debug: for the curious, and for when something goes wrong.
-//
-//   Log      everything Ps On Gartic did, newest at the bottom
-//   Numbers  pieces sent, bytes, waits, album checks, your settings
-//   Report   all of the above as text, to copy or save and send to me
-
 (() => {
   const ps = window.PsOnGartic;
   const { el, icon } = ps.ui;
@@ -36,6 +30,9 @@
     out.push('Ps On Gartic ' + ps.version + ' report, ' + new Date().toISOString(), '');
     out.push('[environment]');
     for (const [k, v] of Object.entries(environment())) out.push(k + ': ' + v);
+    out.push('', '[health]', 'gartic build: ' + (ps.health.build() || '?') + ' (checked: ' + ps.health.checkedBuild + ')');
+    for (const c of ps.health.list()) out.push(c.id + ': ' + (c.state || 'not checked yet') + (c.strikes ? ' (' + c.strikes + ' failed in a row)' : ''));
+    for (const [area, message] of ps.health.errors()) out.push('errors in ' + area + ': ' + message);
     out.push('', '[numbers]');
     for (const [k, v] of Object.entries(ps.stats.all())) out.push(k + ': ' + v);
     out.push('', '[settings]', JSON.stringify({ ...ps.settings.all(), recentColours: undefined }, null, 1));
@@ -66,6 +63,20 @@
     ];
   }
 
+  function healthTab() {
+    const b = ps.health.build();
+    const rows = ps.health.list().map((c) => el('tr', null,
+      el('td', null, ps.t('health.' + c.id)),
+      el('td', { class: c.state === 'broken' ? 'bad' : '' }, ps.t(c.state === 'broken' ? 'health.state.broken' : c.state === 'ok' ? 'health.state.ok' : 'health.state.none'))));
+    return [
+      el('div', { class: 'note' }, ps.t('health.lead')),
+      el('div', { class: 'field' }, el('b', null, ps.t('health.checks')), el('table', { class: 'health-table' }, rows)),
+      el('div', { class: 'field' }, el('b', null, ps.t('health.build')),
+        el('div', null, b ? (b === ps.health.checkedBuild ? ps.t('health.build.same', { build: b }) : ps.t('health.build.new', { build: b, checked: ps.health.checkedBuild })) : ps.t('health.build.none'))),
+      ...ps.health.errors().map(([area, message]) => el('div', { class: 'note' }, ps.t('health.errors', { area }) + ': ' + message)),
+    ];
+  }
+
   function reportTab() {
     const text = report();
     return [
@@ -85,7 +96,10 @@
     ];
   }
 
-  ps.debug = { report };
+  ps.debug = {
+    report,
+    open(which) { tab = which; ps.settingsWindow.open('debug'); },
+  };
 
   ps.settingsWindow.add({
     id: 'debug', icon: 'debug', title: 'debug.title',
@@ -96,9 +110,9 @@
         if (!ps.settingsWindow.isOpen() || ps.settingsWindow.section() !== 'debug') { clearInterval(follow); return; }
         if (tab !== 'report') refresh();
       }, 1500);
-      const tabs = el('div', { class: 'choices' }, ['log', 'numbers', 'report'].map((t) =>
+      const tabs = el('div', { class: 'choices' }, ['health', 'log', 'numbers', 'report'].map((t) =>
         el('button', { class: 'choice' + (tab === t ? ' on' : ''), 'aria-pressed': String(tab === t), onclick: () => { tab = t; refresh(); } }, ps.t('debug.tab.' + t))));
-      const content = tab === 'log' ? logTab() : tab === 'numbers' ? numbersTab() : reportTab();
+      const content = tab === 'health' ? healthTab() : tab === 'log' ? logTab() : tab === 'numbers' ? numbersTab() : reportTab();
       return [f.head(ps.t('debug.title'), ps.t('debug.note')), tabs, ...content];
     },
   });

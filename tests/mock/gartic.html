@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf-8><title>Fake Gartic</title>
 <script>
-// No server: whatever the extension finally sends is recorded here, with the time
+// no server: records what the extension sends, with timestamps
 window.__sent = [];
 WebSocket.prototype.send = function (d) { window.__sent.push([performance.now(), d]); };
 </script>
@@ -59,8 +59,7 @@ h3{font-size:24px;color:#fff;line-height:27px;text-align:center}
 <button class="jsx-t1 tool undo"></button><button class="jsx-t1 tool redo"></button></div></div>
 </div></div></div></div></div>
 </body></html><script>
-// Demo only: draw the strokes the fake Gartic received, at Gartic's real
-// line width (sizes are in 1516x848 paper pixels, shown at half size)
+// demo only: draws the fake Gartic's strokes at Gartic's line width (sizes in 1516x848 paper units)
 (function () {
   const strokes = [];
   let seen = 0;
@@ -76,8 +75,7 @@ h3{font-size:24px;color:#fff;line-height:27px;text-align:center}
       x.setTransform(dpr, 0, 0, dpr, -r.left * dpr, -r.top * dpr);
       x.lineCap = 'round'; x.lineJoin = 'round';
       for (const d of __g.cur ? [...__g.data, __g.cur] : __g.data) {
-        // like Gartic: one path per piece, one opacity for the whole piece,
-        // corners smoothed with curves through the midpoints
+        // as Gartic: one path and one opacity per piece, midpoint curves
         x.globalAlpha = d[0] === 'ers' ? 1 : (d.op || 10) / 10;
         x.strokeStyle = x.fillStyle = d[0] === 'ers' ? '#fff' : (d.color || '#000');
         x.lineWidth = d[1] * r.height / 848 * (d[0] === 'ers' ? 2 : 1);

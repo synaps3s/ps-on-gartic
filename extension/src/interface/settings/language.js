@@ -1,5 +1,3 @@
-// Settings › Language: the language of Ps On Gartic itself.
-
 (() => {
   const ps = window.PsOnGartic;
   const { el } = ps.ui;
@@ -11,8 +9,9 @@
       f.group(null,
         f.row(ps.t('settings.language'), null, el('select', {
           'aria-label': ps.t('settings.language'),
-          onchange: (e) => { ps.settings.set('language', e.target.value); ps.i18n.use(e.target.value); },
-        }, ps.i18n.list().map((l) => el('option', { value: l.code, selected: ps.settings.get('language') === l.code }, l.name))))),
+          onchange: (e) => { ps.i18n.use(e.target.value); ps.settings.set('language', e.target.value); },
+        }, [el('option', { value: 'auto', selected: ps.settings.get('language') === 'auto' }, ps.t('settings.language.auto', { name: (ps.i18n.list().find((l) => l.code === ps.i18n.gartic()) || {}).name || 'English' }))]
+          .concat(ps.i18n.list().map((l) => el('option', { value: l.code, selected: ps.settings.get('language') === l.code }, l.name)))))),
       el('div', { class: 'note' }, ps.t('settings.language.help')),
     ],
   });

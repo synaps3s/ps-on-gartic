@@ -1,5 +1,4 @@
-// Takes the pictures for the README (docs/images/screen-*.png), on the
-// fake Gartic, in a hidden Chrome.   npm run screenshots
+// README screenshots into docs/images/: npm run screenshots
 
 const path = require('path');
 const { writePage, open, closeBrowser, ROOT } = require('./lib');
@@ -12,7 +11,6 @@ const translator = { content: '(' + (() => {
   } });
 }).toString() + ')()' };
 
-// A little drawing on the fake paper, so the pictures aren't empty
 async function doodle(g) {
   await g.ps(() => {
     const add = (size, colour, pts) => __addPiece('pen', size, colour, 10, pts);
@@ -55,7 +53,7 @@ const shot = (g, name) => g.page.screenshot({ path: path.join(OUT, name + '.png'
 
   g = await open({ storage: settings({}), width: 1440, height: 860 });
   await doodle(g);
-  await g.page.click('button.corner'); await g.page.waitForTimeout(600);
+  await g.page.click('.paperbar button:has-text("Classic")'); await g.page.waitForTimeout(600);
   await shot(g, 'screen-classic');
   await g.close();
 

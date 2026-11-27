@@ -3,7 +3,7 @@
 const path = require('path');
 const { open, ROOT } = require('../lib');
 
-// A pretend Chrome translator: "available" or "downloadable"
+// fake Chrome Translator, state 'available' or 'downloadable'
 const fakeTranslator = (state) => ({ content: '(' + ((first) => {
   Object.defineProperty(window, 'Translator', { configurable: true, value: {
     availability: async () => window.__translatorState || first,

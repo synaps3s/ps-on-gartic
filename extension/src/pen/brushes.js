@@ -1,0 +1,500 @@
+// Painting brushes and the local-only sketch layer. Gartic has no soft brush, so a
+// stroke is rasterized, cut into alpha bands and sent as low-opacity fill pieces.
+
+(() => {
+  const ps = window.PsOnGartic;
+  const W = 1516, H = 848;
+  const MIN_PATCH = 12; // paper pixels; smaller patches are dropped
+  const FILL = 8;
+
+  // A brush is one or more coats, each painted on its own mask and cut into bands.
+  // size: multiple of the toolbar size; bands: [min alpha, Gartic opacity];
+  // grain: share of the coat taken out, in specks of grainSize px; most: patches kept per copy, largest first.
+  // Every patch is a piece, so grainy coats keep few: under ~35% grain the coat stays mostly in one piece.
+  const BRUSHES = {
+    pen: { group: 'general', kind: 'line' },
+    soft: { group: 'general', coats: [{ size: 2.2, hard: 0.15, flow: 0.35, spacing: 0.12, bands: [[0.06, 3], [0.35, 4], [0.72, 9]] }] },
+    air: { group: 'general', coats: [{ size: 4, hard: 0, flow: 0.08, spacing: 0.08, bands: [[0.05, 2], [0.3, 2], [0.6, 3]] }] },
+    marker: { group: 'general', coats: [{ size: 1.6, hard: 0.9, flow: 1, spacing: 0.08, bands: [[0.5, 5]] }] },
+    pencil: { group: 'dry', coats: [
+      { size: 0.5, hard: 1, flow: 1, spacing: 0.12, bands: [[0.5, 4]] },
+      { size: 0.5, hard: 1, flow: 1, spacing: 0.12, bands: [[0.5, 8]], grain: 0.28, most: 6 }] },
+    chalk: { group: 'dry', coats: [{ size: 1.4, hard: 0.9, flow: 1, spacing: 0.12, bands: [[0.5, 9]], grain: 0.33, most: 4 }] },
+    charcoal: { group: 'dry', coats: [
+      { size: 2.4, hard: 0.5, flow: 1, spacing: 0.1, bands: [[0.25, 2]] },
+      { size: 2.2, hard: 0.8, flow: 1, spacing: 0.1, bands: [[0.5, 9]], grain: 0.36, grainSize: [6, 1], most: 5 }] },
+    crayon: { group: 'dry', coats: [{ size: 1.6, hard: 0.9, flow: 1, spacing: 0.1, bands: [[0.5, 10]], grain: 0.3, grainSize: [3, 3], most: 4 }] },
+    water: { group: 'wet', coats: [{ size: 2, hard: 0.85, flow: 1, spacing: 0.1, bands: [[0.5, 3]], rim: [1.6, 4] }] },
+    ink: { group: 'wet', coats: [{ size: 2.2, tip: 'flat', ratio: 0.22, angle: -45, hard: 1, flow: 1, spacing: 0.04, bands: [[0.5, 10]] }] },
+    paint: { group: 'wet', coats: [{ size: 1.8, hard: 0.75, flow: 0.9, spacing: 0.08, bands: [[0.15, 5], [0.6, 10]] }] },
+    // Big Canvas's pen effects: Gartic's pen, plus lines drawn when you lift it (pen/engine.js)
+    glass: { group: 'special', kind: 'line', effect: 'glass' },
+    neon: { group: 'special', kind: 'line', effect: 'neon' },
+    outline: { group: 'special', kind: 'line', effect: 'outline' },
+    shadow: { group: 'special', kind: 'line', effect: 'shadow' },
+    rainbow: { group: 'special', kind: 'line', effect: 'rainbow' },
+    pixel: { group: 'special', kind: 'line', effect: 'pixel' },
+    glow: { group: 'special', coats: [
+      { size: 4.5, hard: 0, flow: 0.1, spacing: 0.08, bands: [[0.05, 2], [0.25, 3]] },
+      { size: 0.7, hard: 0.95, flow: 1, spacing: 0.1, bands: [[0.5, 10]] }] },
+    bristle: { group: 'special', coats: [
+      { size: 1.8, hard: 0.9, flow: 1, spacing: 0.1, bands: [[0.5, 2]] },
+      { size: 1.8, tip: 'bristle', bristles: 7, hard: 1, flow: 1, spacing: 0.05, bands: [[0.5, 9]], most: 8 }] },
+  };
+  const GROUPS = ['general', 'dry', 'wet', 'special'];
+
+  const brush = () => BRUSHES[ps.settings.get('brush')] || BRUSHES.pen;
+  const painting = () => brush().kind !== 'line';
+
+  let stroke = null;
+  let sketch = []; // lines of [x, y], paper units
+  let sketchLine = null;
+  let shownAt = '';
+
+  function showSketch(force) {
+    const p = ps.pen.paper();
+    const key = p ? [p.rect.left, p.rect.top, p.unit, sketch.length].join('|') : '';
+    if (!force && key === shownAt) return;
+    shownAt = key;
+    const ctx = ps.pen.overlay('ps-pen-sketch');
+    if (!ctx) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+    if (!p || !ps.settings.get('sketchShown')) return;
+    ctx.save();
+    ctx.globalAlpha = ps.settings.get('sketchOpacity') / 10;
+    ctx.strokeStyle = ps.settings.get('sketchColour');
+    ctx.lineWidth = Math.max(1.5, 3 * p.unit);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (const line of sketch) {
+      ctx.beginPath();
+      line.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](p.rect.left + x * p.unit, p.rect.top + y * p.unit));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function toPaper(e) {
+    const p = ps.pen.paper();
+    return p ? [(e.clientX - p.rect.left) / p.unit, (e.clientY - p.rect.top) / p.unit] : null;
+  }
+
+  const onPaper = (e) => !!(e.target && e.target.closest && e.target.closest('.draw .core'));
+
+  // ----- painting a stroke -----
+
+  // seeded per brush, so bristles stay put along the stroke
+  const rand = (n) => { const v = Math.sin(n * 91.7 + 13.1) * 43758.5453; return v - Math.floor(v); };
+  // where (x, y) + v lands after the symmetry map f
+  const along = (f, at, v) => { const a = f(at), b = f([at[0] + v[0], at[1] + v[1]]); return [b[0] - a[0], b[1] - a[1]]; };
+  const same = (p) => p;
+
+  // size: toolbar size, paper units; maps: identity + symmetry copies
+  function newStroke(b, at, size, { w = W, h = H, maps = [same], pressure = false, colour = '#000000', op = 10 } = {}) {
+    const coats = b.coats.map((c) => {
+      const mask = document.createElement('canvas');
+      mask.width = w; mask.height = h;
+      const bristles = c.tip === 'bristle' ? Array.from({ length: c.bristles }, (_, i) => [rand(i + 1) * 2 - 1, 0.7 + 0.5 * rand(i + 40)]) : null;
+      return { c, mask, ctx: mask.getContext('2d'), box: [Infinity, Infinity, -Infinity, -Infinity], radius: Math.max(1.2, size * c.size / 2), bristles };
+    });
+    return { brush: b, coats, w, h, maps, pressure, colour, op, last: at, dir: [1, 0] };
+  }
+
+  function grow(k, x, y, r) {
+    k.box = [Math.min(k.box[0], x - r), Math.min(k.box[1], y - r), Math.max(k.box[2], x + r), Math.max(k.box[3], y + r)];
+  }
+
+  function stamp(s, k, f, at, r) {
+    const c = k.c, ctx = k.ctx;
+    ctx.fillStyle = `rgba(0,0,0,${c.flow})`;
+    if (c.tip === 'flat') {
+      const a = (c.angle * Math.PI) / 180;
+      const u = along(f, at, [Math.cos(a) * r, Math.sin(a) * r]);
+      const [x, y] = f(at);
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, Math.max(0.8, r * c.ratio), Math.atan2(u[1], u[0]), 0, Math.PI * 2);
+      ctx.fill();
+      grow(k, x, y, r);
+    } else if (c.tip === 'bristle') {
+      const side = [-s.dir[1], s.dir[0]];
+      for (const [o, q] of k.bristles) {
+        const [x, y] = f([at[0] + side[0] * o * r, at[1] + side[1] * o * r]);
+        const br = Math.max(0.8, r * 0.16 * q);
+        ctx.beginPath();
+        ctx.arc(x, y, br, 0, Math.PI * 2);
+        ctx.fill();
+        grow(k, x, y, br);
+      }
+    } else {
+      const [x, y] = f(at);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(0,0,0,${c.flow})`);
+      g.addColorStop(Math.min(0.99, c.hard), `rgba(0,0,0,${c.flow})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      grow(k, x, y, r);
+    }
+  }
+
+  function dab(s, k, at, pressure) {
+    const r = Math.max(1, k.radius * (s.pressure ? 0.35 + 0.65 * pressure : 1));
+    for (const f of s.maps) stamp(s, k, f, at, r);
+  }
+
+  function paintTo(s, x, y, pressure) {
+    const [lx, ly] = s.last;
+    const d = Math.hypot(x - lx, y - ly);
+    if (d > 0.5) s.dir = [(x - lx) / d, (y - ly) / d];
+    for (const k of s.coats) {
+      const step = Math.max(0.6, k.radius * 2 * k.c.spacing);
+      const n = Math.max(1, Math.ceil(d / step));
+      for (let i = 1; i <= n; i++) dab(s, k, [lx + (x - lx) * i / n, ly + (y - ly) * i / n], pressure);
+    }
+    s.last = [x, y];
+  }
+
+  // Gartic fill piece: one [x, y, w, 1, ref] rect per row run, ref = flat index of an
+  // already listed run it touches above or below. The server checks this.
+  function patchRects(runs) {
+    const out = [];
+    const at = new Map();
+    const byRow = new Map();
+    for (const r of runs) { if (!byRow.has(r.y)) byRow.set(r.y, []); byRow.get(r.y).push(r); }
+    const seen = new Set([runs[0]]);
+    const queue = [[runs[0], 0]];
+    while (queue.length) {
+      const [r, from] = queue.shift();
+      at.set(r, out.length / 5);
+      out.push(r.x0, r.y, r.x1 - r.x0, 1, from * 5);
+      for (const ny of [r.y - 1, r.y + 1]) {
+        for (const o of byRow.get(ny) || []) {
+          if (seen.has(o) || o.x1 <= r.x0 || o.x0 >= r.x1) continue;
+          seen.add(o);
+          queue.push([o, at.get(r)]);
+        }
+      }
+    }
+    return out;
+  }
+
+  // connected patches of the pixels that pass keep(), with their size
+  function patches(alpha, bw, bh, ox, oy, min, keep) {
+    const runs = [];
+    for (let y = 0; y < bh; y++) {
+      let x = 0;
+      while (x < bw) {
+        if (!keep(alpha[y * bw + x])) { x++; continue; }
+        const x0 = x;
+        while (x < bw && keep(alpha[y * bw + x])) x++;
+        runs.push({ x0: x0 + ox, x1: x + ox, y: y + oy });
+      }
+    }
+    // join runs that touch into patches
+    const parent = runs.map((_, i) => i);
+    const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+    let prev = [], rowStart = 0;
+    for (let i = 0; i <= runs.length; i++) {
+      if (i === runs.length || (i > rowStart && runs[i].y !== runs[rowStart].y)) {
+        const row = runs.slice(rowStart, i);
+        if (prev.length && row.length && prev[0].y === row[0].y - 1) {
+          for (const a of row) for (const b of prev) if (b.x1 > a.x0 && b.x0 < a.x1) parent[find(runs.indexOf(a))] = find(runs.indexOf(b));
+        }
+        prev = row;
+        rowStart = i;
+      }
+    }
+    const groups = new Map();
+    runs.forEach((r, i) => { const k = find(i); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
+    return [...groups.values()].map((g) => ({ runs: g, size: g.reduce((n, r) => n + r.x1 - r.x0, 0) })).filter((g) => g.size >= min);
+  }
+
+  // deterministic hash noise for the grain
+  const grainAt = (x, y) => { const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return n - Math.floor(n); };
+
+  // [[colour, opacity], rects] per piece, faint ones first
+  function pieces(s) {
+    const out = [];
+    const opOf = (op) => Math.max(1, Math.min(10, Math.round(op * s.op / 10)));
+    for (const k of s.coats) {
+      const c = k.c;
+      if (k.box[0] === Infinity) continue;
+      const [x0, y0, x1, y1] = k.box.map((v, i) => Math.max(0, Math.min(i % 2 ? s.h : s.w, Math[i < 2 ? 'floor' : 'ceil'](v))));
+      const bw = x1 - x0, bh = y1 - y0;
+      if (bw < 1 || bh < 1) continue;
+      const data = k.ctx.getImageData(x0, y0, bw, bh).data;
+      const alpha = new Float32Array(bw * bh);
+      const [gx, gy] = c.grainSize || [1, 1];
+      for (let i = 0; i < alpha.length; i++) {
+        let a = data[i * 4 + 3] / 255;
+        if (c.grain && grainAt(Math.floor((x0 + (i % bw)) / gx), Math.floor((y0 + ((i / bw) | 0)) / gy)) < c.grain) a = 0;
+        alpha[i] = a;
+      }
+      const most = c.most ? c.most * s.maps.length : Infinity;
+      const add = (list, op) => {
+        list.sort((a, b) => b.size - a.size);
+        for (const g of list.slice(0, most)) out.push([[s.colour, opOf(op)], patchRects(g.runs)]);
+      };
+      for (const [min, op] of c.bands) add(patches(alpha, bw, bh, x0, y0, MIN_PATCH, (a) => a >= min), op);
+      // watercolour: darker rim at the edge
+      if (c.rim) {
+        const [width, op] = c.rim;
+        const r = Math.max(1, Math.round(k.radius * 0.12 * width));
+        const inside = (i) => alpha[i] >= 0.5;
+        const rim = new Float32Array(alpha.length);
+        for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+          const i = y * bw + x;
+          if (!inside(i)) continue;
+          let edge = false;
+          for (let d = 1; d <= r && !edge; d++) {
+            if (x - d < 0 || x + d >= bw || y - d < 0 || y + d >= bh) { edge = true; break; }
+            edge = !inside(i - d) || !inside(i + d) || !inside(i - d * bw) || !inside(i + d * bw);
+          }
+          rim[i] = edge ? 1 : 0;
+        }
+        add(patches(rim, bw, bh, x0, y0, MIN_PATCH, (a) => a > 0), op);
+      }
+    }
+    // stable: the order inside each opacity stays
+    return out.map((p, i) => [p, i]).sort((a, b) => a[0][0][1] - b[0][0][1] || a[1] - b[1]).map(([p]) => p);
+  }
+
+  // ----- what you see while painting -----
+
+  function showStroke(s) {
+    const ctx = ps.pen.overlay('ps-pen-paint');
+    const p = ps.pen.paper();
+    if (!ctx || !p) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = s.op / 10;
+    for (const k of s.coats) ctx.drawImage(tinted(s, k), p.rect.left, p.rect.top, W * p.unit, H * p.unit);
+    ctx.restore();
+  }
+
+  function tinted(s, k) {
+    if (!k.tint) { k.tint = document.createElement('canvas'); k.tint.width = s.w; k.tint.height = s.h; }
+    const t = k.tint.getContext('2d');
+    t.globalCompositeOperation = 'copy';
+    t.drawImage(k.mask, 0, 0);
+    t.globalCompositeOperation = 'source-in';
+    t.fillStyle = s.colour;
+    t.fillRect(0, 0, s.w, s.h);
+    return k.tint;
+  }
+
+  function clearShown() {
+    const ctx = ps.pen.overlay('ps-pen-paint');
+    if (!ctx) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+  }
+
+  // the brush as it ends up in Gartic, on a small canvas; colour: CSS colour
+  function preview(id, canvas, colour) {
+    const b = BRUSHES[id];
+    const w = canvas.width, h = canvas.height;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+    if (!b) return;
+    const path = Array.from({ length: 41 }, (_, i) => {
+      const t = i / 40;
+      return [w * (0.08 + 0.84 * t), h * (0.5 + 0.22 * Math.sin(t * Math.PI * 2 - 0.6))];
+    });
+    if (b.kind === 'line') { previewLine(ctx, b.effect, path, h * (b.effect ? 0.2 : 0.12), colour); return; }
+    const s = newStroke(b, path[0], h * 0.15, { w, h, colour });
+    for (const k of s.coats) dab(s, k, path[0], 0.5);
+    for (const [x, y] of path.slice(1)) paintTo(s, x, y, 0.5);
+    for (const [[c, op], rects] of pieces(s)) {
+      ctx.fillStyle = c;
+      ctx.globalAlpha = op / 10;
+      ctx.beginPath();
+      for (let i = 0; i < rects.length; i += 5) ctx.rect(rects[i], rects[i + 1], rects[i + 2], rects[i + 3]);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // close to what pen/engine.js draws for each effect
+  function previewLine(ctx, effect, path, w, colour) {
+    const trace = (dx = 0, dy = 0) => { ctx.beginPath(); path.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x + dx, y + dy)); };
+    const line = (width, style, alpha = 1, dx = 0, dy = 0) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = style;
+      ctx.lineWidth = width;
+      trace(dx, dy);
+      ctx.stroke();
+      ctx.restore();
+    };
+    ctx.lineCap = ctx.lineJoin = 'round';
+    if (effect === 'glass') {
+      line(w, colour, 0.9);
+      ctx.globalCompositeOperation = 'destination-out';
+      line(w - 4, '#000', 0.7);
+      ctx.globalCompositeOperation = 'source-over';
+      line(w * 0.16, '#fff', 0.8, -w * 0.18, -w * 0.18);
+    } else if (effect === 'neon') {
+      line(w * 2.2, colour, 0.12);
+      line(w * 1.5, colour, 0.22);
+      line(w * 0.8, colour, 1);
+      line(w * 0.3, '#fff', 0.75);
+    } else if (effect === 'outline') {
+      line(w, colour);
+      ctx.globalCompositeOperation = 'destination-out';
+      line(w - 5, '#000');
+      ctx.globalCompositeOperation = 'source-over';
+      line(w - 5, colour, 0.4);
+    } else if (effect === 'shadow') {
+      ctx.save();
+      ctx.filter = 'blur(' + Math.round(w * 0.15) + 'px)';
+      line(w, colour, 0.3, w * 0.25, w * 0.3);
+      ctx.restore();
+      line(w * 0.8, colour);
+    } else if (effect === 'rainbow') {
+      for (let i = 1; i < path.length; i++) {
+        ctx.strokeStyle = 'hsl(' + Math.round((i / path.length) * 330) + ' 85% 60%)';
+        ctx.lineWidth = w * 0.7;
+        ctx.beginPath();
+        ctx.moveTo(...path[i - 1]);
+        ctx.lineTo(...path[i]);
+        ctx.stroke();
+      }
+    } else if (effect === 'pixel') {
+      const cell = Math.max(3, Math.round(w * 0.55)), seen = new Set();
+      ctx.fillStyle = colour;
+      for (let i = 1; i < path.length; i++) {
+        for (let k = 0; k <= 8; k++) {
+          const x = path[i - 1][0] + (path[i][0] - path[i - 1][0]) * k / 8, y = path[i - 1][1] + (path[i][1] - path[i - 1][1]) * k / 8;
+          const key = Math.floor(x / cell) + ',' + Math.floor(y / cell);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          ctx.fillRect(Math.floor(x / cell) * cell, Math.floor(y / cell) * cell, cell, cell);
+        }
+      }
+    } else {
+      line(w, colour);
+    }
+  }
+
+  // ----- pointer -----
+
+  function wants(e) {
+    if (e.type !== 'pointerdown' || e.button !== 0 || e.pointerType === 'touch' || !onPaper(e) || ps.pen.panning()) return false;
+    if (ps.pen.mode() !== 'draw') return false;
+    if (ps.settings.get('layer') === 'sketch') return true;
+    return painting() && ps.gartic.selectedTool() === 'pen' && ps.inject.ready();
+  }
+
+  const painter = {
+    owns: (e) => (stroke && e.pointerId === stroke.id) || (sketchLine && e.pointerId === sketchLine.id) || wants(e),
+
+    down(e) {
+      if (!wants(e)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
+      const at = toPaper(e);
+      if (!at) return;
+      if (ps.settings.get('layer') === 'sketch') {
+        if (!ps.settings.get('sketchShown')) ps.settings.set('sketchShown', true);
+        sketchLine = { id: e.pointerId, pts: [at] };
+        sketch.push(sketchLine.pts);
+        showSketch(true);
+        return;
+      }
+      stroke = newStroke(brush(), at, ps.controls.size(), {
+        maps: [same, ...ps.pen.mirrorsOnPaper()],
+        pressure: e.pointerType === 'pen' && ps.settings.get('penPressure'),
+        colour: ps.controls.colour().toLowerCase(), op: ps.controls.opacity(),
+      });
+      stroke.id = e.pointerId;
+      for (const k of stroke.coats) dab(stroke, k, at, e.pressure || 0.5);
+      showStroke(stroke);
+    },
+
+    move(e) {
+      const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      if (sketchLine && e.pointerId === sketchLine.id) {
+        e.stopImmediatePropagation();
+        for (const c of list.length ? list : [e]) {
+          const at = toPaper(c);
+          if (at) sketchLine.pts.push(at);
+        }
+        showSketch(true);
+        return;
+      }
+      if (!stroke || e.pointerId !== stroke.id) return;
+      e.stopImmediatePropagation();
+      for (const c of list.length ? list : [e]) {
+        const at = toPaper(c);
+        if (at) paintTo(stroke, at[0], at[1], c.pressure || 0.5);
+      }
+      showStroke(stroke);
+    },
+
+    up(e) {
+      if (sketchLine && e.pointerId === sketchLine.id) { sketchLine = null; return; }
+      if (!stroke || e.pointerId !== stroke.id) return;
+      const s = stroke;
+      stroke = null;
+      const list = pieces(s);
+      ps.log.info('brush', 'Stroke: ' + list.length + ' fill pieces');
+      if (!list.length) { clearShown(); return; }
+      // keep the preview until the pieces are sent (or kept by a waiting layer)
+      ps.pen.action(async () => {
+        let n = 0;
+        if (ps.pen.into()) n = ps.pen.keep(list.map(([look, rects]) => [FILL, 0, look, ...rects]));
+        else for (const [look, rects] of list) if (ps.inject.add(FILL, look, ...rects) !== null) n++;
+        clearShown();
+        return n;
+      });
+    },
+  };
+
+  ps.pen.setPainter(painter);
+
+  // a special brush is the pen with an effect: picking one sets the effect, picking the effect
+  // in the options bar picks it here. Effects start off each time, so do they.
+  const fxBrush = (fx) => Object.keys(BRUSHES).find((id) => BRUSHES[id].effect === fx) || 'pen';
+  if (brush().effect) ps.settings.set('brush', 'pen');
+  ps.on('settings', (k) => {
+    if (k !== 'brush' && k !== '*') return;
+    const want = brush().effect || 'off';
+    if (ps.pen.settings.effect !== want) ps.pen.setEffect(want);
+  });
+  // only when the effect itself changed: 'pen' also fires while a brush is being picked
+  let lastFx = ps.pen.settings.effect;
+  ps.on('pen', () => {
+    const fx = ps.pen.settings.effect;
+    if (fx === lastFx) return;
+    lastFx = fx;
+    if ((brush().effect || 'off') !== fx && (brush().kind === 'line' || fx !== 'off')) ps.settings.set('brush', fxBrush(fx));
+  });
+
+  const wipe = () => { sketch = []; showSketch(true); };
+  ps.on('settings', (k) => { if (['sketchShown', 'sketchOpacity', 'sketchColour', '*'].includes(k)) showSketch(true); });
+  ps.on('turn', wipe);
+
+  ps.brushes = {
+    list: Object.keys(BRUSHES),
+    isLine: (id) => (BRUSHES[id] || BRUSHES.pen).kind === 'line',
+    effectOf: (id) => (BRUSHES[id] || BRUSHES.pen).effect || null,
+    groups: GROUPS.map((g) => ({ id: g, brushes: Object.keys(BRUSHES).filter((id) => BRUSHES[id].group === g) })),
+    painting,
+    preview,
+    clearSketch: wipe,
+    // polled by the layout; redraws only when the paper moved
+    tick: () => showSketch(false),
+    patchRects, // for the tests
+  };
+})();

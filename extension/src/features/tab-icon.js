@@ -1,5 +1,3 @@
-// Our icon on Gartic's browser tab, so you can see Ps On Gartic is on.
-
 (() => {
   const ps = window.PsOnGartic;
   let watching = null;
@@ -23,7 +21,7 @@
     if (watching) { watching.disconnect(); watching = null; }
     const mine = document.querySelector('link#ps-on-gartic-icon');
     if (!on) { if (mine) mine.remove(); return; }
-    // the last icon in the page wins, and Gartic may add its own again later
+    // the last icon link wins, and Gartic may append its own again
     const put = () => { const link = ours(); if (head.lastElementChild !== link) head.append(link); };
     put();
     watching = new MutationObserver(put);

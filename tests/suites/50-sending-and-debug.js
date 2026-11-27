@@ -1,4 +1,4 @@
-// Sending at Gartic's pace, the album check, and the Debug window
+// Send rate limit, album check, Debug window
 
 const fs = require('fs');
 const path = require('path');
@@ -83,7 +83,7 @@ module.exports = {
     const box = await g.page.locator('.window').boundingBox();
     t.ok(box.width > box.height, 'wider than tall (' + Math.round(box.width) + ' x ' + Math.round(box.height) + ')');
     const sections = await g.page.locator('.nav-item').allInnerTexts();
-    t.eq(sections, ['Look', 'Layout', 'Gartic', 'Translation', 'Language', 'Debug', 'What\'s new', 'About'], 'sections');
+    t.eq(sections, ['Look', 'Pen', 'Signature', 'Layout', 'Gartic', 'Words', 'Translation', 'Language', 'Debug', 'What\'s new', 'About'], 'sections');
     await g.page.click('.window .theme-card:has-text("Light")');
     t.eq(await g.ps(() => PsOnGartic.settings.get('theme')), 'light', 'theme picked');
     await g.page.click('.window .choice:has-text("XL")');

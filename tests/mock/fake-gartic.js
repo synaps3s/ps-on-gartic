@@ -1,18 +1,13 @@
-// A tiny stand-in for Gartic Phone's drawing screen, close enough for the
-// extension to work on it: it registers its "pen down" handler on the
-// canvas and re-registers it after every change (like Gartic's React effect),
-// ignores fake mouse events, keeps the lines in window.__g.data (screen
-// coordinates; d[0] tool, d[1] size, then the points; .color and .op) and
-// sends the same websocket messages as the real game.
-//
-// window.__sync = true re-renders straight away instead of in a microtask.
-// Tests can slow it down by replacing queueMicrotask.
+// Minimal Gartic drawing screen: re-registers its mousedown handler after every change (like
+// Gartic's React effect), ignores untrusted events, keeps lines in window.__g.data (screen coords;
+// d[0] tool, d[1] size, then points; .color, .op) and sends Gartic's websocket messages.
+// window.__sync = true renders synchronously (tests slow it down by replacing queueMicrotask);
 // window.__newTurn() starts the next drawing on the same screen.
 (function(){
   const SIZES=[4,12,20,28,36,44,52,60,68];
   const st={size:12,tool:'pen',color:'#cc0044',op:10,data:[],redo:[]};
   window.__g=st;
-  // pretend to talk to Gartic's server the way the real game does (paper units)
+  // fake socket, Gartic's message format (paper units)
   const ws=Object.create(WebSocket.prototype); Object.defineProperty(ws,'readyState',{value:1});
   let idc=0;
   function emit(dd,v){ if(v!=null) ws.send('42[2,7,'+JSON.stringify({t:0,d:dd,v})+']'); }
@@ -26,7 +21,7 @@
     if(cleanup) cleanup();
     const b=document.querySelector('.drawingContainer');
     let d=[]; const size=st.size, tool=st.tool, color=st.color, op=st.op;
-    function E(t){ if(d.length||("isTrusted" in t&&!t.isTrusted))return; if(tool==='dropper')return; /* picks a colour, draws nothing */ d=[tool,size,[t.clientX,t.clientY]]; d.color=color; d.op=op; st.cur=d;
+    function E(t){ if(d.length||("isTrusted" in t&&!t.isTrusted))return; if(tool==='dropper')return; d=[tool,size,[t.clientX,t.clientY]]; d.color=color; d.op=op; st.cur=d;
       document.addEventListener('mousemove',F,false); document.addEventListener('mouseup',C,false); }
     function F(e){ if(!d.length||("isTrusted" in e&&!e.isTrusted))return; d.push([e.clientX,e.clientY]); }
     function C(){ if(!d.length)return; document.removeEventListener('mousemove',F,false); document.removeEventListener('mouseup',C,false);
@@ -44,12 +39,12 @@
   }
   document.addEventListener('DOMContentLoaded',()=>{
     document.querySelectorAll('.thickness').forEach((el,i)=>el.addEventListener('click',()=>setState(()=>{st.size=SIZES[i];})));
-    // like the real one, React keeps the size buttons' props on the element; the size setter takes any number
+    // fake React fiber, as on Gartic's size buttons; onChangeThickness takes any size
     document.querySelectorAll('.thickness').forEach(el=>{ el.__reactFiber$mock={memoizedProps:{className:'thickness'},return:{memoizedProps:{onChangeThickness:n=>setState(()=>{st.size=n;})},return:null}}; });
     document.querySelectorAll('.tools .tool.pick').forEach(el=>el.addEventListener('click',()=>setState(()=>{st.tool=el.dataset.t;})));
     document.querySelector('.tool.undo').addEventListener('click',()=>setState(()=>{const x=st.data.pop(); if(x){st.redo.push(x); emit(2,x.id);}}));
     let lastRedo=0; document.querySelector('.tool.redo').addEventListener('click',()=>{ const n=Date.now(); if(n-lastRedo<150) return; lastRedo=n; setState(()=>{const x=st.redo.pop(); if(x){st.data.push(x); emit(1,enc(x));}}); });
-    // put a finished piece on the paper as if it had just been drawn (paper units), for demos
+    // a finished piece in paper units, for demos
     window.__addPiece=(tool,size,color,op,pts)=>{ const c=document.querySelector('.drawingContainer canvas').getBoundingClientRect(), u=c.height/848;
       const t=[tool,size,...pts.map(([x,y])=>[c.left+x*u,c.top+y*u])]; t.color=color; t.op=op; t.id=++idc; emit(3,enc(t)); setState(()=>{st.data.push(t); st.redo=[];}); };
     window.__newTurn=()=>{ st.data=[]; st.redo=[]; document.querySelector('.step p').textContent='2/4'; render(); effect(); };

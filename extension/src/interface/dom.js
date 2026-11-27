@@ -1,7 +1,4 @@
-// Small helpers to build the interface without a framework.
-//
-//   el('button', { class: 'btn', onclick: go }, 'Click me')
-//   icon('pen')
+// el('button', { class: 'btn', onclick: go }, 'Click me'), icon('pen')
 
 (() => {
   const ps = window.PsOnGartic;
@@ -25,19 +22,12 @@
   }
 
   function icon(name) {
-    const parts = ps.icons[name] || ps.icons.close;
     const svg = document.createElementNS(SVG, 'svg');
-    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', class: 'icon', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor',
-      'stroke-width': '1.75', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) svg.setAttribute(k, v);
-    for (const [tag, attrs] of parts) {
-      const part = document.createElementNS(SVG, tag);
-      for (const [k, v] of Object.entries(attrs)) part.setAttribute(k, v);
-      svg.append(part);
-    }
+    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', class: 'icon', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+    svg.innerHTML = ps.icons[name] || ps.icons.close;
     return svg;
   }
 
-  // Our whole interface hangs off one element, in its own shadow root
   let host = null, root = null, frame = null;
   function mount() {
     if (root) return root;
@@ -58,13 +48,84 @@
   function theme() {
     if (!frame) return;
     const s = ps.settings;
-    const colours = ps.styles.themes[s.get('theme')] || ps.styles.themes.dark;
-    for (const [k, v] of Object.entries(colours)) frame.style.setProperty('--' + k, v);
-    frame.style.setProperty('--accent', s.get('accent'));
+    const t = ps.themes.resolve(s.get('theme'));
+    for (const [k, v] of Object.entries(t.vars)) frame.style.setProperty('--' + k, v);
     frame.style.setProperty('--s', ps.styles.sizes[s.get('size')] || 1);
+    frame.classList.toggle('light', t.light);
+    // the picture: behind the paper (the desk) or behind everything, never on the paper
+    const bg = t.bg;
+    frame.classList.toggle('bg-desk', !!bg && bg.where !== 'all');
+    frame.classList.toggle('bg-all', !!bg && bg.where === 'all');
+    if (bg) {
+      frame.style.setProperty('--theme-size', bg.fit === 'fit' ? 'contain' : bg.fit === 'tile' ? 'calc(var(--s) * 360px) auto' : 'cover');
+      frame.style.setProperty('--theme-repeat', bg.fit === 'tile' ? 'repeat' : 'no-repeat');
+      const want = s.get('theme');
+      ps.themes.picture(t.theme).then((url) => { if (frame && s.get('theme') === want) frame.style.setProperty('--theme-image', url ? 'url("' + url + '")' : 'none'); });
+    } else frame.style.setProperty('--theme-image', 'none');
+    ink(ps.controls.colour());
   }
 
-  ps.on('settings', (k) => { if (['theme', 'accent', 'size', '*'].includes(k)) theme(); });
+  // --ink-edge: darker or lighter, so white or yellow still shows
+  let lastInk = '';
+  function ink(hex) {
+    if (!frame || !/^#[0-9a-f]{6}$/i.test(hex) || hex === lastInk) return;
+    lastInk = hex;
+    const n = parseInt(hex.slice(1), 16);
+    const rgb = [n >> 16, (n >> 8) & 255, n & 255];
+    const lum = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+    const mix = (to, a) => rgb.map((c) => Math.round(c + (to - c) * a));
+    const edge = lum > 0.55 ? mix(0, 0.5) : mix(255, 0.45);
+    frame.style.setProperty('--ink', hex);
+    frame.style.setProperty('--ink-edge', 'rgb(' + edge.join(',') + ')');
+  }
+  ps.on('gartic-changed', () => ink(ps.controls.colour()));
 
-  ps.ui = { el, icon, mount, frame: () => frame, host: () => host };
+  ps.on('settings', (k) => { if (['theme', 'size', 'customThemes', '*'].includes(k)) theme(); });
+
+  // custom <select>; choices: [[value, name, note?, extra element?]]; a null value is a group title
+  let openList = null;
+  function closeList() {
+    if (!openList) return;
+    openList.list.remove();
+    openList.button.setAttribute('aria-expanded', 'false');
+    openList = null;
+  }
+  function showList(button, { label, choices, get, set, side }) {
+    if (openList && openList.button === button) { closeList(); return; }
+    closeList();
+    const list = el('div', { class: 'pick-list', role: 'listbox', 'aria-label': label },
+      choices.map(([value, text, note, extra]) => (value === null ? el('div', { class: 'pick-group' }, text) : el('button', {
+        class: 'pick-item' + (get() === value ? ' on' : ''), role: 'option', 'aria-selected': String(get() === value),
+        onclick: (ev) => { ev.stopPropagation(); closeList(); set(value); },
+      }, el('span', null, text), note ? el('small', null, note) : null, extra || null))));
+    const r = button.getBoundingClientRect();
+    const at = side === 'right' ? { left: r.right + 6, top: r.top } : { left: r.left, top: r.bottom + 4 };
+    Object.assign(list.style, { left: at.left + 'px', top: at.top + 'px', minWidth: (side === 'right' ? 0 : r.width) + 'px' });
+    frame.append(list);
+    const box = list.getBoundingClientRect();
+    const W = document.documentElement.clientWidth, H = document.documentElement.clientHeight;
+    if (box.right > W - 8) list.style.left = Math.max(8, W - 8 - box.width) + 'px';
+    if (box.bottom > H - 8) list.style.top = Math.max(8, H - 8 - box.height) + 'px';
+    button.setAttribute('aria-expanded', 'true');
+    openList = { list, button };
+  }
+
+  function picker({ label, choices, get, set, title }) {
+    const name = el('span', { class: 'pick-name' });
+    const button = el('button', { class: 'pick', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': label, title: title || label,
+      onclick: (e) => { e.stopPropagation(); showList(button, { label, choices, get, set }); } }, name, icon('more'));
+    button.refresh = () => {
+      const now = choices.find(([value]) => value === get());
+      name.textContent = now ? now[1] : '';
+    };
+    button.refresh();
+    return button;
+  }
+  document.addEventListener('pointerdown', (e) => {
+    const path = e.composedPath();
+    if (openList && !path.includes(openList.list) && !path.includes(openList.button)) closeList();
+  }, true);
+  document.addEventListener('keydown', (e) => { if (openList && e.key === 'Escape') { e.stopPropagation(); closeList(); } }, true);
+
+  ps.ui = { el, icon, mount, ink, picker, showList, closeList, frame: () => frame, host: () => host };
 })();

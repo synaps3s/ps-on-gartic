@@ -1,36 +1,244 @@
-// The icons, from Lucide (https://lucide.dev, ISC licence).
-// Made by tools/make-icons.js: to add one, put it in that list and run it again.
+// 24 x 24 grid. Part classes:
+//   s solid, t tint, ls solid line, lt tinted line
+//   k paint, kl paint line, ke edge under a paint line (paint takes --ink on the active tool)
 
 window.PsOnGartic.icons = {
-  pen: [["path",{"d":"m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"}],["path",{"d":"M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"}]],
-  ers: [["path",{"d":"m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"}],["path",{"d":"M22 21H7"}],["path",{"d":"m5 11 9 9"}]],
-  lin: [["path",{"d":"M22 2 2 22"}]],
-  reb: [["rect",{"width":"18","height":"18","x":"3","y":"3","rx":"2"}]],
-  ellb: [["circle",{"cx":"12","cy":"12","r":"10"}]],
-  filled: [["path",{"d":"M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"}],["rect",{"x":"3","y":"14","width":"7","height":"7","rx":"1"}],["circle",{"cx":"17.5","cy":"17.5","r":"3.5"}]],
-  fil: [["path",{"d":"m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"}],["path",{"d":"m5 2 5 5"}],["path",{"d":"M2 13h15"}],["path",{"d":"M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"}]],
-  dropper: [["path",{"d":"m2 22 1-1h3l9-9"}],["path",{"d":"M3 21v-3l9-9"}],["path",{"d":"m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"}]],
-  undo: [["path",{"d":"M9 14 4 9l5-5"}],["path",{"d":"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"}]],
-  redo: [["path",{"d":"m15 14 5-5-5-5"}],["path",{"d":"M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"}]],
-  check: [["path",{"d":"M20 6 9 17l-5-5"}]],
-  close: [["path",{"d":"M18 6 6 18"}],["path",{"d":"m6 6 12 12"}]],
-  left: [["path",{"d":"m15 18-6-6 6-6"}]],
-  right: [["path",{"d":"m9 18 6-6-6-6"}]],
-  translate: [["path",{"d":"m5 8 6 6"}],["path",{"d":"m4 14 6-6 2-3"}],["path",{"d":"M2 5h12"}],["path",{"d":"M7 2h1"}],["path",{"d":"m22 22-5-10-5 10"}],["path",{"d":"M14 18h6"}]],
-  grid: [["rect",{"width":"18","height":"18","x":"3","y":"3","rx":"2"}],["path",{"d":"M3 9h18"}],["path",{"d":"M3 15h18"}],["path",{"d":"M9 3v18"}],["path",{"d":"M15 3v18"}]],
-  picture: [["rect",{"width":"18","height":"18","x":"3","y":"3","rx":"2","ry":"2"}],["circle",{"cx":"9","cy":"9","r":"2"}],["path",{"d":"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"}]],
-  classic: [["rect",{"x":"2","y":"4","width":"20","height":"16","rx":"2"}],["path",{"d":"M10 4v4"}],["path",{"d":"M2 8h20"}],["path",{"d":"M6 4v4"}]],
-  settings: [["path",{"d":"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"}],["circle",{"cx":"12","cy":"12","r":"3"}]],
-  debug: [["path",{"d":"m8 2 1.88 1.88"}],["path",{"d":"M14.12 3.88 16 2"}],["path",{"d":"M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"}],["path",{"d":"M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"}],["path",{"d":"M12 20v-9"}],["path",{"d":"M6.53 9C4.6 8.8 3 7.1 3 5"}],["path",{"d":"M6 13H2"}],["path",{"d":"M3 21c0-2.1 1.7-3.9 3.8-4"}],["path",{"d":"M20.97 5c0 2.1-1.6 3.8-3.5 4"}],["path",{"d":"M22 13h-4"}],["path",{"d":"M17.2 17c2.1.1 3.8 1.9 3.8 4"}]],
-  changes: [["path",{"d":"M15 12h-5"}],["path",{"d":"M15 8h-5"}],["path",{"d":"M19 17V5a2 2 0 0 0-2-2H4"}],["path",{"d":"M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"}]],
-  about: [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M12 16v-4"}],["path",{"d":"M12 8h.01"}]],
-  copy: [["rect",{"width":"14","height":"14","x":"8","y":"8","rx":"2","ry":"2"}],["path",{"d":"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"}]],
-  save: [["path",{"d":"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"}],["polyline",{"points":"7 10 12 15 17 10"}],["line",{"x1":"12","x2":"12","y1":"15","y2":"3"}]],
-  trash: [["path",{"d":"M3 6h18"}],["path",{"d":"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"}],["path",{"d":"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"}],["line",{"x1":"10","x2":"10","y1":"11","y2":"17"}],["line",{"x1":"14","x2":"14","y1":"11","y2":"17"}]],
-  look: [["circle",{"cx":"13.5","cy":"6.5","r":".5","fill":"currentColor"}],["circle",{"cx":"17.5","cy":"10.5","r":".5","fill":"currentColor"}],["circle",{"cx":"8.5","cy":"7.5","r":".5","fill":"currentColor"}],["circle",{"cx":"6.5","cy":"12.5","r":".5","fill":"currentColor"}],["path",{"d":"M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"}]],
-  layout: [["rect",{"width":"7","height":"18","x":"3","y":"3","rx":"1"}],["rect",{"width":"7","height":"7","x":"14","y":"3","rx":"1"}],["rect",{"width":"7","height":"7","x":"14","y":"14","rx":"1"}]],
-  gartic: [["line",{"x1":"6","x2":"10","y1":"11","y2":"11"}],["line",{"x1":"8","x2":"8","y1":"9","y2":"13"}],["line",{"x1":"15","x2":"15.01","y1":"12","y2":"12"}],["line",{"x1":"18","x2":"18.01","y1":"10","y2":"10"}],["path",{"d":"M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"}]],
-  language: [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"}],["path",{"d":"M2 12h20"}]],
-  sun: [["circle",{"cx":"12","cy":"12","r":"4"}],["path",{"d":"M12 2v2"}],["path",{"d":"M12 20v2"}],["path",{"d":"m4.93 4.93 1.41 1.41"}],["path",{"d":"m17.66 17.66 1.41 1.41"}],["path",{"d":"M2 12h2"}],["path",{"d":"M20 12h2"}],["path",{"d":"m6.34 17.66-1.41 1.41"}],["path",{"d":"m19.07 4.93-1.41 1.41"}]],
-  moon: [["path",{"d":"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"}]],
+  pen: `
+    <g transform="rotate(45 12 12)">
+      <path class="s" d="M10.7 1.5a.9.9 0 0 1 .9-.9h.8a.9.9 0 0 1 .9.9l.7 9.6H10z"/>
+      <rect class="t" x="9.6" y="11" width="4.8" height="3.5" rx=".6"/>
+      <path class="k" d="M9.6 14.5h4.8v1.8c0 2.9-1.1 5-2.4 6.8-1.3-1.8-2.4-3.9-2.4-6.8z"/>
+    </g>`,
+
+  ers: `
+    <g transform="rotate(45 12 11)">
+      <path class="s" d="M9 2.5h6a1.5 1.5 0 0 1 1.5 1.5v7.2h-9V4A1.5 1.5 0 0 1 9 2.5z"/>
+      <path class="t" d="M7.5 12h9v5.6a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2z"/>
+    </g>
+    <path class="lt" stroke-width="1.6" stroke-linecap="round" d="M10.5 21.2h10"/>`,
+
+  lin: `
+    <path class="ke" stroke-width="4.8" d="M6.2 17.8 17.8 6.2"/>
+    <path class="kl" stroke-width="2.6" d="M6.2 17.8 17.8 6.2"/>
+    <rect class="s" x="2.5" y="16.5" width="5" height="5" rx="1"/>
+    <rect class="s" x="16.5" y="2.5" width="5" height="5" rx="1"/>`,
+
+  rect: `
+    <rect class="k" x="3.5" y="5.5" width="17" height="13" rx="1.6"/>
+    <rect class="ls" stroke-width="2" x="3.5" y="5.5" width="17" height="13" rx="1.6"/>`,
+
+  ellipse: `
+    <ellipse class="k" cx="12" cy="12" rx="8.8" ry="7"/>
+    <ellipse class="ls" stroke-width="2" cx="12" cy="12" rx="8.8" ry="7"/>`,
+
+  filled: `
+    <circle class="t" cx="15.4" cy="8.6" r="5.8"/>
+    <rect class="s" x="3" y="9.4" width="11.2" height="11.2" rx="1.6"/>`,
+
+  fil: `
+    <g transform="rotate(35 11 14) translate(-1 0)">
+      <path class="ls" stroke-width="1.7" d="M4.6 9.2C4.6 3 17.4 3 17.4 9.2"/>
+      <path class="s" d="M4.4 9.2 6.3 19.3c.2 1 .9 1.7 2 1.7h5.4c1.1 0 1.8-.7 2-1.7l1.9-10.1z"/>
+      <ellipse class="k" cx="11" cy="9.2" rx="6.6" ry="2.1"/>
+    </g>
+    <path class="k" d="M19.6 14.6s-2.1 2.6-2.1 3.9a2.1 2.1 0 0 0 4.2 0c0-1.3-2.1-3.9-2.1-3.9z"/>`,
+
+  dropper: `
+    <g transform="rotate(45 12 12)">
+      <rect class="s" x="9.4" y=".6" width="5.2" height="6.8" rx="2.6"/>
+      <rect class="s" x="8.3" y="7.2" width="7.4" height="2.3" rx=".8"/>
+      <path class="ls" stroke-width="1.3" stroke-linejoin="round" d="M10.2 9.4v7.7l1.8 3.8 1.8-3.8V9.4"/>
+      <path class="k" d="M10.85 12.6h2.3v4.4L12 19.4l-1.15-2.4z"/>
+    </g>`,
+
+  undo: `
+    <path class="s" d="M2.8 9.6 8.9 4.2v10.8z"/>
+    <path class="ls" stroke-width="2.4" d="M8 9.6h6.4a5.2 5.2 0 0 1 0 10.4H9.5"/>`,
+
+  redo: `
+    <g transform="matrix(-1 0 0 1 24 0)">
+      <path class="s" d="M2.8 9.6 8.9 4.2v10.8z"/>
+      <path class="ls" stroke-width="2.4" d="M8 9.6h6.4a5.2 5.2 0 0 1 0 10.4H9.5"/>
+    </g>`,
+
+  grid: `
+    <path class="lt" stroke-width="1.4" d="M9 3.6v16.8M15 3.6v16.8M3.6 9h16.8M3.6 15h16.8"/>
+    <rect class="ls" stroke-width="1.9" x="3" y="3" width="18" height="18" rx="1.6"/>`,
+
+  picture: `
+    <g transform="rotate(-6 12 13)">
+      <rect class="ls" stroke-width="1.8" x="3.4" y="6.4" width="17.2" height="14" rx="1.2"/>
+      <path class="t" d="M5.6 18.4 10 12.8l3 3.1 2.6-2.5 3 5z"/>
+      <circle class="t" cx="16.2" cy="10.2" r="1.5"/>
+    </g>
+    <path class="ls" stroke-width="1.6" d="M12 7v2.6"/>
+    <circle class="s" cx="12" cy="4.6" r="2.7"/>`,
+
+  settings: `
+    <path class="lt" stroke-width="2" stroke-linecap="round" d="M3 6h18M3 12h18M3 18h18"/>
+    <circle class="s" cx="8" cy="6" r="2.7"/>
+    <circle class="s" cx="15.6" cy="12" r="2.7"/>
+    <circle class="s" cx="10.4" cy="18" r="2.7"/>`,
+
+  theme: `
+    <circle class="ls" stroke-width="1.8" cx="12" cy="12" r="8.6"/>
+    <path class="s" d="M12 3.4a8.6 8.6 0 0 1 0 17.2z"/>`,
+
+  check: `
+    <path class="ls" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" d="m4.6 12.8 4.8 4.7L19.4 7"/>`,
+
+  close: `
+    <path class="ls" stroke-width="2.4" stroke-linecap="round" d="M6.4 6.4l11.2 11.2M17.6 6.4 6.4 17.6"/>`,
+
+  classic: `
+    <path class="ls" stroke-width="3.4" stroke-linecap="round" d="M5.6 11.8C6.4 5.6 17.6 5.6 18.4 11.8"/>
+    <rect class="s" x="2.4" y="10.6" width="7.4" height="5.6" rx="2.2" transform="rotate(-12 6.1 13.4)"/>
+    <rect class="s" x="14.2" y="10.6" width="7.4" height="5.6" rx="2.2" transform="rotate(12 17.9 13.4)"/>`,
+
+  fold: `
+    <path class="s" d="M12.6 6.4 7 12l5.6 5.6zM18.8 6.4 13.2 12l5.6 5.6z"/>`,
+
+  unfold: `
+    <path class="s" d="M11.4 6.4 17 12l-5.6 5.6zM5.2 6.4 10.8 12l-5.6 5.6z"/>`,
+
+  translate: `
+    <path class="t" d="M3.4 3h10.2a1.6 1.6 0 0 1 1.6 1.6v6.2a1.6 1.6 0 0 1-1.6 1.6H8.2l-3.4 2.8v-2.8H3.4a1.6 1.6 0 0 1-1.6-1.6V4.6A1.6 1.6 0 0 1 3.4 3z"/>
+    <path class="s" d="M10.4 8.8h10.2a1.6 1.6 0 0 1 1.6 1.6v6.2a1.6 1.6 0 0 1-1.6 1.6h-1.4V21l-3.4-2.8h-5.4a1.6 1.6 0 0 1-1.6-1.6v-6.2a1.6 1.6 0 0 1 1.6-1.6z"/>`,
+
+  save: `
+    <path class="t" d="M4 15.6h2.2v3.2h11.6v-3.2H20v4.2a1.4 1.4 0 0 1-1.4 1.4H5.4A1.4 1.4 0 0 1 4 19.8z"/>
+    <path class="s" d="M10.8 3.2h2.4v8.2l2.9-2.9 1.7 1.7L12 16l-5.8-5.8 1.7-1.7 2.9 2.9z"/>`,
+
+  copy: `
+    <rect class="t" x="2.8" y="2.8" width="12.6" height="12.6" rx="1.6"/>
+    <rect class="ls" stroke-width="2" x="8.6" y="8.6" width="12.4" height="12.4" rx="1.6"/>`,
+
+  trash: `
+    <path class="s" d="M9.2 3.4h5.6l.7 1.6h4a1 1 0 0 1 0 2h-15a1 1 0 0 1 0-2h4z"/>
+    <path class="s" fill-rule="evenodd" d="M5.9 8.4h12.2l-1.1 11.4a1.9 1.9 0 0 1-1.9 1.7H8.9A1.9 1.9 0 0 1 7 19.8zm4.1 2.6v7.4h1.3V11zm2.7 0v7.4H14V11z"/>`,
+
+  look: `
+    <path class="s" fill-rule="evenodd" d="M12 3.2c-5 0-9 3.6-9 8.3 0 4.5 3.7 8.3 8.4 8.3 1.4 0 2.2-.8 2.2-1.9 0-.6-.3-1-.6-1.4-.4-.4-.6-.9-.6-1.4 0-1 .9-1.9 2-1.9h2.4c2.8 0 5-2.1 5-4.8C21.8 6.4 17.5 3.2 12 3.2zM7.6 8.9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm3-3.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm4.6.3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/>`,
+
+  layout: `
+    <rect class="s" x="2.6" y="3.6" width="4.4" height="16.8" rx="1.2"/>
+    <rect class="t" x="8.6" y="3.6" width="7" height="16.8" rx="1.2"/>
+    <rect class="s" x="17" y="3.6" width="4.4" height="16.8" rx="1.2"/>`,
+
+  language: `
+    <circle class="ls" stroke-width="1.9" cx="12" cy="12" r="8.6"/>
+    <ellipse class="lt" stroke-width="1.6" cx="12" cy="12" rx="3.8" ry="8.6"/>
+    <path class="ls" stroke-width="1.9" d="M3.6 12h16.8"/>`,
+
+  debug: `
+    <path class="ls" stroke-width="1.7" stroke-linecap="round" d="M7.2 11.4 3.8 9.6M6.8 15H3.2M7.6 18.2l-3 2.2M16.8 11.4l3.4-1.8M17.2 15h3.6M16.4 18.2l3 2.2M10.4 4.6 9 2.8M13.6 4.6 15 2.8"/>
+    <circle class="t" cx="12" cy="6.6" r="2.8"/>
+    <path class="s" d="M12 8.6c3 0 5.2 2.6 5.2 6.2S15 21.2 12 21.2s-5.2-2.8-5.2-6.4S9 8.6 12 8.6z"/>`,
+
+  changes: `
+    <rect class="ls" stroke-width="1.9" x="4.4" y="3" width="15.2" height="18" rx="1.8"/>
+    <path class="ls" stroke-width="2.2" stroke-linecap="round" d="M8.4 8h7.2M8.4 12h7.2"/>
+    <path class="lt" stroke-width="2.2" stroke-linecap="round" d="M8.4 16h4"/>`,
+
+  about: `
+    <path class="s" fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 3.2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM10.8 10.6v6.8h2.4v-6.8z"/>`,
+
+  curve: `
+    <path class="ke" stroke-width="4.8" d="M5 19C6.5 8.5 17.5 15.5 19 5"/>
+    <path class="kl" stroke-width="2.6" d="M5 19C6.5 8.5 17.5 15.5 19 5"/>
+    <rect class="s" x="2.5" y="16.5" width="5" height="5" rx="1"/>
+    <rect class="s" x="16.5" y="2.5" width="5" height="5" rx="1"/>
+    <circle class="t" cx="6.6" cy="7.4" r="1.6"/>
+    <path class="lt" stroke-width="1.2" d="M6.6 7.4 5 19"/>`,
+
+  select: `
+    <rect class="ls" stroke-width="1.6" stroke-dasharray="2.6 1.9" x="2.8" y="2.8" width="13" height="11" rx=".8"/>
+    <rect class="k" x="8.8" y="9.8" width="12.4" height="11.4" rx="1.2"/>
+    <rect class="ls" stroke-width="1.8" x="8.8" y="9.8" width="12.4" height="11.4" rx="1.2"/>`,
+
+  ghost: `
+    <path class="t" transform="translate(-3.6 1.2)" d="M12 3.6c-3.5 0-5.8 2.6-5.8 6v10.2l1.9-1.5 1.95 1.5 1.95-1.5 1.95 1.5 1.95-1.5 1.9 1.5V9.6c0-3.4-2.3-6-5.8-6z"/>
+    <path class="k" fill-rule="evenodd" transform="translate(2.6 0)" d="M12 3.6c-3.5 0-5.8 2.6-5.8 6v10.2l1.9-1.5 1.95 1.5 1.95-1.5 1.95 1.5 1.95-1.5 1.9 1.5V9.6c0-3.4-2.3-6-5.8-6zM10.2 8.6a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm3.6 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/>
+    <path class="ls" stroke-width="1.6" stroke-linejoin="round" transform="translate(2.6 0)" d="M12 3.6c-3.5 0-5.8 2.6-5.8 6v10.2l1.9-1.5 1.95 1.5 1.95-1.5 1.95 1.5 1.95-1.5 1.9 1.5V9.6c0-3.4-2.3-6-5.8-6z"/>`,
+
+  symmetry: `
+    <path class="ls" stroke-width="1.5" stroke-dasharray="2.2 1.8" d="M12 1.8v20.4"/>
+    <path class="s" d="M10 4.5C5.4 4.5 2.6 8.4 3 12.1c.4 3.7 3.4 6.9 7 7.4z"/>
+    <path class="k" d="M14 4.5c4.6 0 7.4 3.9 7 7.6-.4 3.7-3.4 6.9-7 7.4z"/>`,
+
+  snap: `
+    <path class="lt" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M5.6 18.6c1.8-4.2 3.6-8.9 6.9-13.9 2 4.8 4.2 9.6 6.2 13.8-4.4.9-8.8.6-13.1.1"/>
+    <path class="ls" stroke-width="1.9" stroke-linejoin="round" d="M12 4.8 19.4 18.6H4.6z"/>
+    <rect class="s" x="10" y="2.8" width="4" height="4" rx=".8"/>
+    <rect class="s" x="17.4" y="16.6" width="4" height="4" rx=".8"/>
+    <rect class="s" x="2.6" y="16.6" width="4" height="4" rx=".8"/>`,
+
+  palette: `
+    <path class="t" d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2s-.8-1.6-.8-2.6c0-1.2 1-2 2.2-2H17a4 4 0 0 0 4-4c0-4.2-4-7.4-9-7.4z"/>
+    <circle class="s" cx="7.6" cy="11" r="1.6"/><circle class="s" cx="10" cy="7" r="1.6"/><circle class="s" cx="14.6" cy="7.2" r="1.6"/>`,
+  // a speech bubble with a word struck out
+  words: `
+    <path class="t" d="M4.4 3.6h15.2a1.6 1.6 0 0 1 1.6 1.6v10a1.6 1.6 0 0 1-1.6 1.6H10.2l-4.4 3.8v-3.8H4.4a1.6 1.6 0 0 1-1.6-1.6v-10a1.6 1.6 0 0 1 1.6-1.6z"/>
+    <rect class="s" x="6.4" y="8.4" width="11.2" height="3.4" rx="1"/>`,
+  ban: `
+    <circle class="ls" stroke-width="2.4" cx="12" cy="12" r="8.4"/>
+    <path class="ls" stroke-width="2.4" d="M6.2 6.2l11.6 11.6"/>`,
+  album: `
+    <rect class="t" x="2.6" y="3" width="14.4" height="11.4" rx="1.4"/>
+    <rect class="ls" stroke-width="1.9" x="7" y="8" width="14.4" height="12" rx="1.4"/>
+    <path class="s" d="M9.4 18.2 12.6 13.8l2.2 2.4 1.8-1.6 2.4 3.6z"/>
+    <circle class="s" cx="17.4" cy="11.6" r="1.3"/>`,
+
+  sign: `
+    <path class="lt" stroke-width="1.6" stroke-linecap="round" d="M3 20.6h18"/>
+    <path class="ke" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" d="M3.4 16.6c1.6-3.6 3.6-9.4 5.6-9.4 1.6 0-.6 8.4 1.4 8.4s2.6-5 4.6-5c1.4 0 .4 4 2 4 1 0 2-1 3.6-2.2"/>
+    <path class="kl" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" d="M3.4 16.6c1.6-3.6 3.6-9.4 5.6-9.4 1.6 0-.6 8.4 1.4 8.4s2.6-5 4.6-5c1.4 0 .4 4 2 4 1 0 2-1 3.6-2.2"/>`,
+
+  eye: `
+    <path class="ls" stroke-width="2" d="M2.4 12C5 7.6 8.3 5.6 12 5.6s7 2 9.6 6.4c-2.6 4.4-5.9 6.4-9.6 6.4S5 16.4 2.4 12z"/>
+    <circle class="s" cx="12" cy="12" r="3.3"/>`,
+
+  eyeOff: `
+    <path class="lt" stroke-width="2" d="M2.4 12C5 7.6 8.3 5.6 12 5.6s7 2 9.6 6.4c-2.6 4.4-5.9 6.4-9.6 6.4S5 16.4 2.4 12z"/>
+    <circle class="t" cx="12" cy="12" r="3.3"/>
+    <path class="ls" stroke-width="1.9" stroke-linecap="round" d="M4.2 19.8 19.8 4.2"/>`,
+
+  zoomIn: `
+    <circle class="ls" stroke-width="2" cx="10.4" cy="10.4" r="6.6"/>
+    <path class="s" d="M15.2 16.8l1.6-1.6 4.6 4.6a1.13 1.13 0 0 1-1.6 1.6z"/>
+    <path class="ls" stroke-width="2" d="M7.4 10.4h6M10.4 7.4v6"/>`,
+
+  zoomOut: `
+    <circle class="ls" stroke-width="2" cx="10.4" cy="10.4" r="6.6"/>
+    <path class="s" d="M15.2 16.8l1.6-1.6 4.6 4.6a1.13 1.13 0 0 1-1.6 1.6z"/>
+    <path class="ls" stroke-width="2" d="M7.4 10.4h6"/>`,
+
+  move: `
+    <path class="lt" stroke-width="1.8" d="M12 5.5v13M5.5 12h13"/>
+    <path class="s" d="M12 1.8 15.2 5.6H8.8zM12 22.2l-3.2-3.8h6.4zM1.8 12l3.8-3.2v6.4zM22.2 12l-3.8 3.2V8.8z"/>`,
+
+  play: `<path class="s" d="M7 4.6v14.8a1 1 0 0 0 1.5.86l12.3-7.4a1 1 0 0 0 0-1.72L8.5 3.74A1 1 0 0 0 7 4.6z"/>`,
+  link: `<path class="ls" stroke-width="2.2" stroke-linecap="round" d="M10.2 13.8a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1 1M13.8 10.2a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1-1"/>`,
+  qr: `<rect class="ls" stroke-width="2" x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect class="ls" stroke-width="2" x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect class="ls" stroke-width="2" x="3.5" y="14" width="6.5" height="6.5" rx="1"/>
+    <rect class="s" x="5.75" y="5.75" width="2" height="2"/><rect class="s" x="16.25" y="5.75" width="2" height="2"/><rect class="s" x="5.75" y="16.25" width="2" height="2"/>
+    <path class="s" d="M14 14h2.6v2.6H14zM17.9 17.9h2.6v2.6h-2.6zM14 17.9h2.6v2.6H14zM17.9 14h2.6v2.6h-2.6z"/>`,
+  ticket: `<path class="ls" stroke-width="2" stroke-linejoin="round" d="M3.5 7.5a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v2.6a2 2 0 0 0 0 3.8v2.6a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-2.6a2 2 0 0 0 0-3.8z"/><path class="lt" stroke-width="1.8" stroke-dasharray="1.6 1.8" d="M9 7.5v9"/>`,
+  crown: `<path class="s" d="M3 8.2 7.6 12 12 5.4l4.4 6.6L21 8.2l-1.9 9.3H4.9z"/><rect class="s" x="4.9" y="18.6" width="14.2" height="2" rx=".8"/>`,
+  back: `<path class="s" d="M3 12 9 6.6v10.8z"/><path class="ls" stroke-width="2.4" d="M8 12h12.5"/>`,
+  sound: `<path class="s" d="M3.5 9h3.8L12 5v14l-4.7-4H3.5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"/><path class="ls" stroke-width="2" stroke-linecap="round" d="M15.2 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8"/>`,
+  plus: `<path class="ls" stroke-width="2.6" stroke-linecap="round" d="M12 5v14M5 12h14"/>`,
+  shift: `<path class="s" d="M3.6 2.4v14.8l3.7-3.6 2.5 5.7 2.5-1.1-2.5-5.6h5.1z"/><path class="lt" stroke-width="1.5" d="M18.6 15v7.2M15 18.6h7.2"/><path class="s" d="M18.6 12.6l1.8 2.1h-3.6zM18.6 24.6l-1.8-2.1h3.6zM12.6 18.6l2.1-1.8v3.6zM24.6 18.6l-2.1 1.8v-3.6z"/>`,
+  pause: `<rect class="s" x="6" y="4.6" width="4.2" height="14.8" rx="1.2"/><rect class="s" x="13.8" y="4.6" width="4.2" height="14.8" rx="1.2"/>`,
+  replay: `<path class="ls" stroke-width="2.4" stroke-linecap="round" d="M5.4 13.2a6.8 6.8 0 1 0 2.2-6"/><path class="s" d="M4 3.6v6.6h6.6z"/>`,
+  prevAlbum: `<rect class="s" x="4.2" y="5" width="2.8" height="14" rx="1"/><path class="s" d="M19.6 5.9v12.2a1 1 0 0 1-1.55.83L9.2 12.83a1 1 0 0 1 0-1.66l8.85-6.1a1 1 0 0 1 1.55.83z"/>`,
+  nextAlbum: `<g transform="matrix(-1 0 0 1 24 0)"><rect class="s" x="4.2" y="5" width="2.8" height="14" rx="1"/><path class="s" d="M19.6 5.9v12.2a1 1 0 0 1-1.55.83L9.2 12.83a1 1 0 0 1 0-1.66l8.85-6.1a1 1 0 0 1 1.55.83z"/></g>`,
+  pageNext: `<rect class="t" x="2.8" y="2.6" width="12.6" height="16.8" rx="1.6"/><path class="s" d="M11.4 9.4v11a.9.9 0 0 0 1.38.76l8.3-5.5a.9.9 0 0 0 0-1.52l-8.3-5.5a.9.9 0 0 0-1.38.76z"/>`,
+  wait: `<path class="ls" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M6.6 3.4h10.8M6.6 20.6h10.8M8 3.4v2.8a4 4 0 0 0 1.8 3.3L12 11l2.2-1.5A4 4 0 0 0 16 6.2V3.4M8 20.6v-2.8a4 4 0 0 1 1.8-3.3L12 13l2.2 1.5a4 4 0 0 1 1.8 3.3v2.8"/><path class="s" d="M9.5 19.2h5v-1.1c0-.9-.5-1.7-1.2-2.2L12 15l-1.3.9c-.7.5-1.2 1.3-1.2 2.2z"/>`,
+  podium: `<rect class="s" x="9" y="5.6" width="6" height="15.4" rx=".8"/><rect class="t" x="2.6" y="10.8" width="6.4" height="10.2" rx=".8"/><rect class="t" x="15" y="13.4" width="6.4" height="7.6" rx=".8"/>`,
+  merge: `<path class="s" d="M12 2.8a1.2 1.2 0 0 1 1.2 1.2v6.6l2-2a1.2 1.2 0 1 1 1.7 1.7l-4 4a1.2 1.2 0 0 1-1.7 0l-4-4a1.2 1.2 0 1 1 1.7-1.7l2 2V4A1.2 1.2 0 0 1 12 2.8z"/><rect class="t" x="3.5" y="15.6" width="17" height="5.4" rx="1.4"/>`,
+  grip: `<circle class="t" cx="9" cy="6" r="1.8"/><circle class="t" cx="15" cy="6" r="1.8"/><circle class="t" cx="9" cy="12" r="1.8"/><circle class="t" cx="15" cy="12" r="1.8"/><circle class="t" cx="9" cy="18" r="1.8"/><circle class="t" cx="15" cy="18" r="1.8"/>`,
+  search: `<circle class="ls" stroke-width="2" cx="10.4" cy="10.4" r="6.6"/><path class="s" d="M15.2 16.8l1.6-1.6 4.6 4.6a1.13 1.13 0 0 1-1.6 1.6z"/>`,
+
+  more: `
+    <path class="s" d="M6.6 9.6h10.8L12 15.4z"/>`,
 };

@@ -1,6 +1,4 @@
-// Every word the extension shows comes from a language file in
-// src/locales/. To translate Ps On Gartic, copy en.js, rename it (it.js,
-// es.js...), translate the right-hand side and add it to manifest.json.
+// Strings live in src/locales/; a new language is a copy of en.js listed in manifest.json.
 
 (() => {
   const ps = window.PsOnGartic;
@@ -10,12 +8,18 @@
   ps.i18n = {
     add(code, name, strings) { languages[code] = { name, strings }; },
     list: () => Object.entries(languages).map(([code, l]) => ({ code, name: l.name })),
-    use(code) { if (languages[code]) { current = code; ps.emit('language', code); } },
+    use(code) {
+      if (code === 'auto') code = ps.i18n.gartic();
+      if (languages[code]) { current = code; ps.emit('language', code); }
+    },
+    gartic() {
+      const lang = (document.documentElement.lang || '').slice(0, 2).toLowerCase();
+      return languages[lang] ? lang : 'en';
+    },
     current: () => current,
   };
 
-  // t('settings.title') -> "Settings"; t('debug.pieces', { n: 3 }) fills in {n}.
-  // A missing translation falls back to English, then to the key itself.
+  // t('debug.pieces', { n: 3 }) fills in {n}
   ps.t = (key, values) => {
     const lang = languages[current] || languages.en;
     let text = (lang && lang.strings[key]) || (languages.en && languages.en.strings[key]) || key;

@@ -1,5 +1,4 @@
-// Lines over the paper to help with proportions. Only on your screen:
-// they are never drawn.
+// Guide lines over the paper, on screen only: never drawn.
 
 (() => {
   const ps = window.PsOnGartic;
@@ -13,7 +12,6 @@
     return lines;
   }
 
-  // Called often: follows the paper wherever Gartic puts it
   function place(rect) {
     if (!lines) return;
     const on = ps.settings.get('grid') && rect;

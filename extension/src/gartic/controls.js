@@ -1,13 +1,11 @@
-// Our buttons don't draw anything themselves: they press Gartic's own
-// buttons for you (hidden while our screen is on), so Gartic stays in
-// charge of the drawing and nothing about the game changes.
+// Our controls press Gartic's own (hidden) buttons, so Gartic stays in charge of the drawing.
 
 (() => {
   const ps = window.PsOnGartic;
   const g = ps.gartic;
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
 
-  // Change an input the way typing in it would, so Gartic notices
+  // native setter + events, so React picks up the change
   function setInput(input, value) {
     if (!input) return false;
     setValue.call(input, String(value));
@@ -16,8 +14,7 @@
     return true;
   }
 
-  // Gartic's size buttons stop at 36, but what's behind them takes any
-  // size. We find that through React's data on one of the buttons.
+  // the buttons stop at 36, but their onChangeThickness prop takes any size
   function setThickness(n) {
     const btn = g.sizeButtons()[0];
     const key = btn && Object.keys(btn).find((k) => k.startsWith('__reactFiber$'));
@@ -33,32 +30,54 @@
     return m ? '#' + m.slice(0, 3).map((v) => (+v).toString(16).padStart(2, '0')).join('').toUpperCase() : null;
   };
 
+  // pen/engine.js may still be sending lines: tool, colour and opacity changes wait for them
+  const afterLines = (fn) => (ps.pen ? ps.pen.run(fn) : fn());
+
+  // reported until Gartic's colour input catches up (slower while lines are sending)
+  let wanted = null;
+
   ps.controls = {
     tool(cls) {
       const b = g.toolButton(cls);
       if (!b) { ps.log.warn('controls', 'Gartic has no ' + cls + ' button here'); return; }
-      b.click();
+      if (ps.pen) ps.pen.setMode('draw');
+      afterLines(() => { if (b.isConnected) b.click(); });
       ps.log.info('controls', 'Tool: ' + cls);
     },
-    undo() { const b = g.toolButton('undo'); if (b) b.click(); },
-    redo() { const b = g.toolButton('redo'); if (b) b.click(); },
+    // a pen action (line + mirrors + effect) undoes as one
+    undo() {
+      if (ps.pen && ps.pen.canUndo()) { ps.pen.undo(); return; }
+      const b = g.toolButton('undo'); if (b) b.click();
+    },
+    redo() {
+      if (ps.pen && ps.pen.canUndo()) { ps.pen.redo(); return; }
+      const b = g.toolButton('redo'); if (b) b.click();
+    },
 
     colour() {
       const input = g.colourInput();
-      return input ? input.value.toUpperCase() : '#000000';
+      const real = input ? input.value.toUpperCase() : '#000000';
+      if (wanted && real !== wanted.colour && (performance.now() < wanted.until || (ps.pen && ps.pen.busy()))) return wanted.colour;
+      wanted = null;
+      return real;
     },
     palette: () => g.swatches().map((s) => hex(getComputedStyle(s).backgroundColor)).filter(Boolean),
     setColour(c) {
       const swatch = g.swatches().find((s) => hex(getComputedStyle(s).backgroundColor) === c.toUpperCase());
-      if (swatch) swatch.click();
-      else if (!setInput(g.colourInput(), c.toLowerCase())) { ps.log.warn('controls', 'Could not set the colour'); return; }
+      if (!swatch && !g.colourInput()) { ps.log.warn('controls', 'Could not set the colour'); return; }
+      wanted = { colour: c.toUpperCase(), until: performance.now() + 1500 };
+      afterLines(() => {
+        if (swatch) swatch.click();
+        else setInput(g.colourInput(), c.toLowerCase());
+        ps.emit('gartic-changed');
+      });
       const recent = [c.toUpperCase(), ...ps.settings.get('recentColours').filter((x) => x !== c.toUpperCase())].slice(0, 8);
       ps.settings.set('recentColours', recent);
       ps.emit('gartic-changed');
     },
 
     opacity() { const i = g.opacityInput(); return i ? +i.value : 10; },
-    setOpacity(v) { setInput(g.opacityInput(), v); ps.emit('gartic-changed'); },
+    setOpacity(v) { afterLines(() => { setInput(g.opacityInput(), v); ps.emit('gartic-changed'); }); },
 
     size() {
       const i = g.sizeButtons().findIndex((b) => b.classList.contains('sel'));
@@ -70,13 +89,16 @@
       if (i >= 0 && buttons[i]) { buttons[i].click(); ps.controls.customSize = null; }
       else if (setThickness(n)) ps.controls.customSize = n;
       else { ps.log.warn('controls', 'Gartic did not take size ' + n); return; }
+      if (ps.pen) ps.pen.pickedSize(n);
       ps.emit('gartic-changed');
     },
     customSize: null,
 
+    // after pending lines are sent
     done() {
       const b = g.doneButton();
-      if (b) { b.click(); ps.log.info('controls', 'Done'); } else ps.log.warn('controls', 'Could not find the Done button');
+      if (!b) { ps.log.warn('controls', 'Could not find the Done button'); return; }
+      afterLines(() => { if (b.isConnected) b.click(); ps.log.info('controls', 'Done'); });
     },
   };
 })();
