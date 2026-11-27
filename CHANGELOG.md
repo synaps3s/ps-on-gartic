@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.1 (2026-11-27)
+
+- Long nicknames with no spaces stay inside the album tiles and the game tiles, and the titles at the top keep to one line
+- An album drawing with a piece that has no colour no longer stops its replay with an error
+
 ## 0.20.0 (2026-11-27)
 
 - The moderator's check in the same style as the other pages: while the moderator checks the last turn, everyone sees who is waiting, the time left on the ring and on the paper, what happens to anything blocked, and the check as a step in How the game goes

@@ -434,8 +434,8 @@ window.PsOnGartic.styles = {
     .lb-opts .sep { width: 1px; height: 22px; background: var(--soft); margin: 0 6px; }
     .lb-opts .btn.line { min-height: calc(var(--s) * 32px); }
     .lb-title { flex: 1; min-width: 0; }
-    .lb-title b { display: block; font-size: calc(var(--s) * 19px); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
-    .lb-title span { font-size: calc(var(--s) * 13.5px); color: var(--muted); }
+    .lb-title b { display: block; font-size: calc(var(--s) * 19px); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lb-title span { display: block; font-size: calc(var(--s) * 13.5px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .lb-left { grid-area: left; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
     .lb-left .pick { width: 100%; justify-content: space-between; }
     .lb-players { flex: 1; min-height: 0; overflow: auto; }
@@ -504,7 +504,7 @@ window.PsOnGartic.styles = {
     .lb-tile:hover:not(:disabled) { filter: brightness(1.08); }
     .lb-tile:disabled { cursor: default; }
     .lb-tile img, .lb-tile .lb-pic { width: calc(var(--s) * 80px); height: calc(var(--s) * 80px); display: block; }
-    .lb-tile b { font-size: calc(var(--s) * 18px); font-weight: 700; color: var(--text); }
+    .lb-tile b { max-width: 100%; font-size: calc(var(--s) * 18px); font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
     .lb-tile > span, .lb-words > span { font-size: calc(var(--s) * 14.5px); color: var(--muted); line-height: 1.4; }
     .lb-tile > span:not([class]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
     .lb-words > span:not([class]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -607,9 +607,10 @@ window.PsOnGartic.styles = {
     .al-desk-head h1 { margin: 0 0 4px; font-size: calc(var(--s) * 17px); font-weight: 700; }
     .al-desk-head p { margin: 0; font-size: calc(var(--s) * 14px); opacity: .9; }
     .al-albums { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--s) * 210px), 1fr)); gap: 12px; align-content: start; }
-    .al-album { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 8px; background: var(--panel); color: var(--text); box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+    .al-album { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 8px; background: var(--panel); color: var(--text); box-shadow: 0 1px 0 rgba(0,0,0,.25); }
     .al-album .lb-avatar { width: calc(var(--s) * 52px); height: calc(var(--s) * 52px); }
-    .al-album b { font-size: calc(var(--s) * 17px); }
+    /* long nicknames with no spaces break inside the tile instead of running out of it */
+    .al-album b { font-size: calc(var(--s) * 17px); overflow-wrap: anywhere; }
     .al-album > span:not([class]) { font-size: calc(var(--s) * 14px); color: var(--muted); }
     .al-pages { display: flex; flex-wrap: wrap; gap: 4px; }
     .al-pages i { font-style: normal; min-width: 24px; height: 24px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--field); border: 1px solid var(--soft); font-size: calc(var(--s) * 12.5px); color: var(--muted); }

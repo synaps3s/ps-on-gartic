@@ -2,6 +2,14 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.20.1',
+    date: '2026-11-27',
+    changes: [
+      'Long nicknames with no spaces stay inside the album tiles and the game tiles, and the titles at the top keep to one line',
+      'An album drawing with a piece that has no colour no longer stops its replay with an error',
+    ],
+  },
+  {
     version: '0.20.0',
     date: '2026-11-27',
     changes: [

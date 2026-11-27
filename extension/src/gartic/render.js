@@ -41,13 +41,14 @@
       if (tool === CLEAR) {
         if (clear) ctx.clearRect(0, 64 * scale, width * scale, 848 * scale);
         else { ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.rect(0, 64 * scale, width * scale, 848 * scale); ctx.fill(); }
-      } else if (tool === FILL) {
+      } else if (tool === FILL && Array.isArray(d[0])) {
         ctx.fillStyle = d[0][0];
         ctx.globalAlpha = d[0][1] / 10;
         ctx.beginPath();
         for (let i = 1; i < d.length; i += 5) ctx.rect(d[i] * scale, d[i + 1] * scale, d[i + 2] * scale, d[i + 3] * scale);
         ctx.fill();
-      } else {
+      } else if (tool !== FILL && (tool === ERASER ? typeof d[0] === 'number' : Array.isArray(d[0]))) {
+        // a piece with no style (seen in albums: just [tool, id]) draws nothing and stops nothing
         for (let i = 1; i < d.length; i++) d[i] *= scale;
         if (d.length > 3) {
           if (tool === ERASER) {
