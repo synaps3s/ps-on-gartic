@@ -7,7 +7,7 @@
 
   window.PsOnGartic = {
     name: 'Ps On Gartic',
-    version: '0.20.3',
+    version: '0.20.4',
     author: 'synaps3s',
 
     on(event, fn) {

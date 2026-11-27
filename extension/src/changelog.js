@@ -2,6 +2,13 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.20.4',
+    date: '2026-11-27',
+    changes: [
+      'Back in a game after reloading the page, This game also keeps the album pages that were shown before you came back',
+    ],
+  },
+  {
     version: '0.20.3',
     date: '2026-11-27',
     changes: [

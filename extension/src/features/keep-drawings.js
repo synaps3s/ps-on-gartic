@@ -93,6 +93,19 @@
     for (const k of kept) { save(k); await new Promise((r) => setTimeout(r, 350)); }
   }
 
+  // pages already in the album when the page loads (back after a reload) never come as events:
+  // they're read from the album's state while on it. Same drawing, same sign: no double.
+  function fromBook() {
+    const st = ps.book && ps.book.here() ? ps.book.state() : null;
+    if (!st) return;
+    for (const x of st.pages) {
+      if (x.type !== ps.book.TYPE.drawing || x.active === false || x.block || !ps.render.isDrawing(x.data)) continue;
+      const by = x.user && (x.user.nick || x.user.name) || '';
+      add({ key: 'book-' + st.bookNum + '-' + x.id, kind: 'album', turn: null, title: '', by }, x.data);
+    }
+  }
+  setInterval(fromBook, 2000);
+
   function now() {
     const turn = ps.socket.turn();
     return turn ? kept.find((k) => k.key === 'theirs-' + turn.turnNum) || null : null;
