@@ -8,7 +8,7 @@
 
   window.PsOnGartic = {
     name: 'Ps On Gartic',
-    version: '0.1.1',
+    version: '0.1.2',
     author: 'synaps3s',
 
     // A tiny message board: one part says something happened, others react.

@@ -63,8 +63,9 @@ const shot = (g, name) => g.page.screenshot({ path: path.join(OUT, name + '.png'
   await doodle(g); await prompt(g); await g.page.waitForTimeout(500);
   await g.page.click('header.bar button[aria-label="Settings"]'); await g.page.waitForTimeout(300);
   await shot(g, 'window-settings');
-  await g.page.keyboard.press('Escape');
-  await g.page.click('header.bar button[aria-label="Debug"]'); await g.page.waitForTimeout(300);
+  await g.page.click('.nav-item:has-text("Translation")'); await g.page.waitForTimeout(200);
+  await shot(g, 'window-translation');
+  await g.page.click('.nav-item:has-text("Debug")'); await g.page.waitForTimeout(300);
   await shot(g, 'window-debug');
   await g.close();
 

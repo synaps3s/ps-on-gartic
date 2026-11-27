@@ -1,6 +1,15 @@
 // Sending at Gartic's pace, the album check, and the Debug window
 
-const { open } = require('../lib');
+const fs = require('fs');
+const path = require('path');
+const { open, ROOT } = require('../lib');
+
+const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension', 'manifest.json'), 'utf8')).version;
+const openSettings = async (g, section) => {
+  await g.page.click('header.bar button[aria-label="Settings"]');
+  if (section) await g.page.click('.nav-item:has-text("' + section + '")');
+  await g.page.waitForTimeout(150);
+};
 
 module.exports = {
   'pieces go out under the server\'s limit, in order, Done last': async (t) => {
@@ -45,11 +54,10 @@ module.exports = {
     t.ok(await g.ps(() => PsOnGartic.log.entries().some((e) => e.level === 'warn' && e.message.includes('1 of 4'))), 'written in the log');
   },
 
-  'debug window: log, numbers, report': async (t) => {
+  'debug, inside the settings: log, numbers, report': async (t) => {
     const g = t.page(await open());
     await g.ps(() => PsOnGartic.log.error('test', 'Something broke on purpose', new Error('boom')));
-    await g.page.click('header.bar button[aria-label="Debug"]');
-    await g.page.waitForTimeout(200);
+    await openSettings(g, 'Debug');
     t.ok((await g.page.locator('.window .log').innerText()).includes('Something broke on purpose'), 'log shows it');
     await g.page.click('.window .choice:has-text("Errors only")');
     t.eq(await g.page.locator('.window .log > div').count(), 1, 'only the error');
@@ -57,7 +65,7 @@ module.exports = {
     t.ok((await g.page.locator('.window table').first().innerText()).length > 0, 'numbers');
     await g.page.click('.window .choice:has-text("Report")');
     const report = await g.page.locator('.window textarea').inputValue();
-    t.ok(report.startsWith('Ps On Gartic 0.1.1 report'), 'report header');
+    t.ok(report.startsWith('Ps On Gartic ' + VERSION + ' report'), 'report header');
     t.ok(report.includes('[settings]') && report.includes('boom'), 'report has settings and the error');
     await g.page.click('.window button:has-text("Copy report")');
     await g.page.waitForTimeout(200);
@@ -69,20 +77,42 @@ module.exports = {
     t.eq(await g.page.locator('.window').count(), 0, 'Esc closes it');
   },
 
-  'settings and changelog windows': async (t) => {
+  'settings: a wide window with sections': async (t) => {
     const g = t.page(await open());
-    await g.page.click('header.bar button[aria-label="Settings"]');
+    await openSettings(g);
+    const box = await g.page.locator('.window').boundingBox();
+    t.ok(box.width > box.height, 'wider than tall (' + Math.round(box.width) + ' x ' + Math.round(box.height) + ')');
+    const sections = await g.page.locator('.nav-item').allInnerTexts();
+    t.eq(sections, ['Look', 'Layout', 'Gartic', 'Translation', 'Language', 'Debug', 'What\'s new', 'About'], 'sections');
     await g.page.click('.window .theme-card:has-text("Light")');
     t.eq(await g.ps(() => PsOnGartic.settings.get('theme')), 'light', 'theme picked');
     await g.page.click('.window .choice:has-text("XL")');
     t.eq(await g.ps(() => PsOnGartic.settings.get('size')), 'XL', 'size picked');
+    await g.page.click('.nav-item:has-text("Layout")');
+    await g.page.click('.window .theme-card:has-text("Colours left")');
+    t.eq(await g.ps(() => PsOnGartic.settings.get('layout')), 'left', 'layout picked');
+    await g.page.click('.nav-item:has-text("Gartic")');
     await g.page.click('.window .row:has-text("Hide the Gartic logo") .switch');
     t.eq(await g.ps(() => PsOnGartic.settings.get('hideLogo')), false, 'switch');
-    await g.page.click('.window button:has-text("Put everything back")');
-    t.eq(await g.ps(() => [PsOnGartic.settings.get('theme'), PsOnGartic.settings.get('size')]), ['dark', 'M'], 'reset');
-    await g.page.click('.window-head button[aria-label="Close"]');
-    await g.page.click('header.bar button[aria-label="Changelog"]');
+    await g.page.click('.nav-item:has-text("About")');
+    t.ok((await g.page.locator('.window').innerText()).includes('Made by synaps3s'), 'credits');
+    await g.page.click('.window button:has-text("Reset")');
+    t.eq(await g.ps(() => [PsOnGartic.settings.get('theme'), PsOnGartic.settings.get('size'), PsOnGartic.settings.get('layout')]), ['dark', 'M', 'right'], 'reset');
+    await g.page.click('.nav-item:has-text("What")');
     const text = await g.page.locator('.window').innerText();
-    t.ok(text.includes('Version 0.1.1') && text.includes('made by synaps3s'), 'changelog and credits');
+    t.ok(text.includes(VERSION) && text.includes('you have this one'), 'changelog');
+  },
+
+  'translation: try it in the settings': async (t) => {
+    const g = t.page(await open({
+      before: { content: 'Object.defineProperty(window, "Translator", { configurable: true, value: { availability: async () => "available", create: async () => ({ translate: async (s) => "IT: " + s }) } });' },
+      storage: { 'ps-on-gartic:settings': JSON.stringify({ translateTo: 'it' }) },
+    }));
+    await openSettings(g, 'Translation');
+    await g.page.fill('.window input.text', 'the dog is on the moon');
+    await g.page.click('.window button:has-text("Translate")');
+    for (let i = 0; i < 40 && !(await g.page.locator('.try-result').innerText()).includes('IT:'); i++) await g.page.waitForTimeout(100);
+    t.ok((await g.page.locator('.try-result').innerText()).includes('IT: the dog is on the moon'), 'translated');
+    t.eq(await g.ps(() => PsOnGartic.translate.current().status), 'none', 'the prompt in the top bar left alone');
   },
 };

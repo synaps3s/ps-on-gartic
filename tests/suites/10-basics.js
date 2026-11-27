@@ -13,7 +13,8 @@ module.exports = {
       on: document.documentElement.classList.contains('ps-on'),
       errors: PsOnGartic.log.errors(),
     }));
-    t.eq(got, { version: '0.1.1', screen: 'draw', on: true, errors: 0 }, 'started');
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension', 'manifest.json'), 'utf8'));
+    t.eq(got, { version: manifest.version, screen: 'draw', on: true, errors: 0 }, 'started');
   },
 
   'every word on screen comes from the language file': async (t) => {

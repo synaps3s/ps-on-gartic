@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2 (2026-11-27)
+
+- A new Settings window, wide, with sections: Look, Layout, Gartic, Translation, Language, Debug, What's new and About
+- Debug and the changelog now live inside Settings; the top bar keeps just light/dark, Settings and Done
+- Try the translator right in the settings: write something in any language and see it in yours
+- New icons everywhere, from the Lucide icon set
+- More main colours, plus any colour you like
+- The size box no longer has arrows covering the number
+
 ## 0.1.1 (2026-11-27)
 
 - Only the white paper shows now, much bigger, on a clean background: Gartic's notebook, its header and its background are covered

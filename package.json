@@ -7,6 +7,7 @@
     "screenshots": "node tests/screenshots.js"
   },
   "devDependencies": {
+    "lucide-static": "^0.460.0",
     "playwright-core": "1.61.0"
   }
 }

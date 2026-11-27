@@ -1,7 +1,19 @@
 // What changed in each version. The newest goes on top.
-// The Changelog window shows this list, and CHANGELOG.md says the same.
+// Settings › What's new shows this list, and CHANGELOG.md says the same.
 
 window.PsOnGartic.changelog = [
+  {
+    version: '0.1.2',
+    date: '2026-11-27',
+    changes: [
+      'A new Settings window, wide, with sections: Look, Layout, Gartic, Translation, Language, Debug, What\'s new and About',
+      'Debug and the changelog now live inside Settings; the top bar keeps just light/dark, Settings and Done',
+      'Try the translator right in the settings: write something in any language and see it in yours',
+      'New icons everywhere, from the Lucide icon set',
+      'More main colours, plus any colour you like',
+      'The size box no longer has arrows covering the number',
+    ],
+  },
   {
     version: '0.1.1',
     date: '2026-11-27',

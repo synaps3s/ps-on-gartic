@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_name__",
   "description": "__MSG_description__",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "default_locale": "en",
   "icons": {
     "16": "icons/icon16.png",
@@ -55,8 +55,14 @@
         "src/interface/reference.js",
         "src/interface/grid.js",
         "src/interface/settings-window.js",
-        "src/interface/debug-window.js",
-        "src/interface/changelog-window.js",
+        "src/interface/settings/look.js",
+        "src/interface/settings/layout.js",
+        "src/interface/settings/gartic.js",
+        "src/interface/settings/translation.js",
+        "src/interface/settings/language.js",
+        "src/interface/settings/debug.js",
+        "src/interface/settings/changes.js",
+        "src/interface/settings/about.js",
         "src/interface/layout.js",
 
         "src/start.js"

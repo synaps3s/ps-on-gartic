@@ -1,11 +1,11 @@
 // The bar along the top: what to draw (translated), turn and time,
-// the Settings / Debug / Changelog buttons, and Done.
+// light or dark, Settings, and Done.
 
 (() => {
   const ps = window.PsOnGartic;
   const { el, icon } = ps.ui;
 
-  let bar = null, promptBox = null, clock = null;
+  let bar = null, promptBox = null, clock = null, themeButton = null;
 
   function promptContent() {
     const p = ps.translate.current();
@@ -43,9 +43,8 @@
       el('div', { class: 'divider' }),
       promptBox,
       clock,
-      el('button', { class: 'btn', title: ps.t('settings.title'), 'aria-label': ps.t('settings.title'), onclick: () => ps.settingsWindow.open() }, icon('settings')),
-      el('button', { class: 'btn', title: ps.t('debug.title'), 'aria-label': ps.t('debug.title'), onclick: () => ps.debugWindow.open() }, icon('debug')),
-      el('button', { class: 'btn', title: ps.t('changelog.title'), 'aria-label': ps.t('changelog.title'), onclick: () => ps.changelogWindow.open() }, icon('changes')),
+      themeButton = el('button', { class: 'btn line', onclick: () => ps.settings.set('theme', ps.settings.get('theme') === 'light' ? 'dark' : 'light') }),
+      el('button', { class: 'btn line', title: ps.t('settings.title'), 'aria-label': ps.t('settings.title'), onclick: () => ps.settingsWindow.open() }, icon('settings')),
       el('button', { class: 'btn main', onclick: () => ps.controls.done() }, icon('check'), ps.t('bar.done')));
     update();
     return bar;
@@ -54,12 +53,16 @@
   function update() {
     if (!bar) return;
     promptBox.replaceChildren(...promptContent());
+    const light = ps.settings.get('theme') === 'light';
+    themeButton.replaceChildren(icon(light ? 'moon' : 'sun'));
+    themeButton.title = light ? ps.t('bar.dark') : ps.t('bar.light');
+    themeButton.setAttribute('aria-label', themeButton.title);
     const step = ps.gartic.stepText(), time = ps.gartic.timeText();
     clock.replaceChildren(step ? el('span', { class: 'muted' }, step) : '', time ? el('b', null, time) : '');
   }
 
   ps.on('prompt', update);
-  ps.on('settings', (k) => { if (['showOriginal', 'translateTo', '*'].includes(k)) update(); });
+  ps.on('settings', (k) => { if (['showOriginal', 'translateTo', 'theme', '*'].includes(k)) update(); });
 
   ps.topBar = { build, update, height: () => (bar ? bar.offsetHeight : 0) };
 })();

@@ -1,4 +1,4 @@
-// Debug: for the curious, and for when something goes wrong.
+// Settings › Debug: for the curious, and for when something goes wrong.
 //
 //   Log      everything Ps On Gartic did, newest at the bottom
 //   Numbers  pieces sent, bytes, waits, album checks, your settings
@@ -8,10 +8,10 @@
   const ps = window.PsOnGartic;
   const { el, icon } = ps.ui;
 
-  let win = null;
   let tab = 'log';
   let level = 'all';
   let follow = null;
+  let refresh = null;
 
   const pad = (n, w = 2) => String(n).padStart(w, '0');
   const clock = (t) => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '.' + pad(d.getMilliseconds(), 3); };
@@ -50,7 +50,7 @@
       el('div', { class: e.level }, el('em', null, clock(e.time) + '  ' + e.area + '  '), e.message, e.data ? el('em', null, '\n' + e.data) : null)));
     return [
       el('div', { class: 'choices' },
-        ['all', 'warn', 'error'].map((l) => el('button', { class: 'choice' + (level === l ? ' on' : ''), onclick: () => { level = l; win.refresh(); } }, ps.t('debug.level.' + l))),
+        ['all', 'warn', 'error'].map((l) => el('button', { class: 'choice' + (level === l ? ' on' : ''), onclick: () => { level = l; refresh(); } }, ps.t('debug.level.' + l))),
         el('span', { class: 'muted', style: { alignSelf: 'center', marginLeft: 'auto' } }, ps.t('debug.shown', { n: shown.length }))),
       shown.length ? list : el('div', { class: 'note' }, ps.t('debug.empty')),
     ];
@@ -80,24 +80,26 @@
           a.click();
           setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         } }, icon('save'), ps.t('debug.report.save')),
-        el('button', { class: 'btn line', onclick: () => { ps.log.clear(); ps.stats.reset(); win.refresh(); } }, icon('trash'), ps.t('debug.report.clear'))),
+        el('button', { class: 'btn line', onclick: () => { ps.log.clear(); ps.stats.reset(); refresh(); } }, icon('trash'), ps.t('debug.report.clear'))),
       el('textarea', { readonly: true, 'aria-label': ps.t('debug.report.title') }, text),
     ];
   }
 
-  function body() {
-    const tabs = el('div', { class: 'choices' }, ['log', 'numbers', 'report'].map((t) =>
-      el('button', { class: 'choice' + (tab === t ? ' on' : ''), 'aria-pressed': String(tab === t), onclick: () => { tab = t; win.refresh(); } }, ps.t('debug.tab.' + t))));
-    const content = tab === 'log' ? logTab() : tab === 'numbers' ? numbersTab() : reportTab();
-    return [tabs, ...content];
-  }
+  ps.debug = { report };
 
-  ps.debugWindow = {
-    report,
-    open() {
-      win = ps.windows.show({ title: ps.t('debug.title'), iconName: 'debug', body, onClose: () => { win = null; clearInterval(follow); } });
+  ps.settingsWindow.add({
+    id: 'debug', icon: 'debug', title: 'debug.title',
+    build: (f, again) => {
+      refresh = again;
       clearInterval(follow);
-      follow = setInterval(() => { if (win && tab !== 'report') win.refresh(); }, 1500);
+      follow = setInterval(() => {
+        if (!ps.settingsWindow.isOpen() || ps.settingsWindow.section() !== 'debug') { clearInterval(follow); return; }
+        if (tab !== 'report') refresh();
+      }, 1500);
+      const tabs = el('div', { class: 'choices' }, ['log', 'numbers', 'report'].map((t) =>
+        el('button', { class: 'choice' + (tab === t ? ' on' : ''), 'aria-pressed': String(tab === t), onclick: () => { tab = t; refresh(); } }, ps.t('debug.tab.' + t))));
+      const content = tab === 'log' ? logTab() : tab === 'numbers' ? numbersTab() : reportTab();
+      return [f.head(ps.t('debug.title'), ps.t('debug.note')), tabs, ...content];
     },
-  };
+  });
 })();

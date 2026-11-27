@@ -29,6 +29,19 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 |---|---|
 | ![The settings window](docs/images/window-settings.png) | ![Classic mode, Gartic as it comes](docs/images/screen-classic.png) |
 
+## Settings
+
+The gear in the top bar opens the settings, one section at a time:
+
+- **Look:** dark, light or Gartic purple, the main colour, and how big buttons and text are.
+- **Layout:** which side the tools go, the colour panel's width, which panels start open, and whether a drawing turn starts in Ps On Gartic or in Classic.
+- **Gartic:** the logo behind the paper, the tab icon, and how many of your pieces were sent and made it to the album.
+- **Translation:** on or off, into which language, with or without the original. There's a box to try it, too.
+- **Language:** the language of Ps On Gartic itself.
+- **Debug**, **What's new** and **About**, below.
+
+![Translation settings](docs/images/window-translation.png)
+
 ## Install it
 
 It isn't on the Chrome Web Store yet, so for now it goes in by hand:
@@ -73,7 +86,7 @@ There's no way to put a picture into your drawing, and there won't be. The refer
 
 ## Debug
 
-The bug icon in the top bar opens the Debug window, for the curious and for when something goes wrong:
+Settings › Debug is for the curious, and for when something goes wrong:
 
 - **Log:** everything Ps On Gartic did, with the time, and the problems and errors in colour.
 - **Numbers:** pieces and bytes sent, the longest wait, the album check, how big the paper is, your browser.
@@ -92,7 +105,8 @@ Everything is plain JavaScript that Chrome runs as it is: nothing is compiled or
 | `locales/` | The words in each language (only English for now) |
 | `gartic/` | Everything that knows about Gartic: where its buttons are, its connection to the server, the paper size |
 | `features/` | Translation, the hidden logo, the tab icon |
-| `interface/` | What you see: the bars, the panels, the windows, the reference, the grid |
+| `interface/` | What you see: the bars, the panels, the reference, the grid |
+| `interface/settings/` | One file for each section of the settings |
 | `changelog.js` | What changed in each version |
 
 If Gartic changes its site and something stops working, `gartic/page.js` is the first place to look.
@@ -121,12 +135,12 @@ npm test
 - A nicer lobby
 - More languages
 
-The changes in each version are in [CHANGELOG.md](CHANGELOG.md), and in the Changelog window inside the extension.
+The changes in each version are in [CHANGELOG.md](CHANGELOG.md), and in Settings › What's new inside the extension.
 
 ## Credits
 
 Made by **synaps3s**. Logo and icons made for Ps On Gartic.
 
-Fonts: [Inter](https://github.com/rsms/inter) and [Space Grotesk](https://github.com/floriankarsten/space-grotesk), under the SIL Open Font License (the licences are in `extension/fonts/`).
+Fonts: [Inter](https://github.com/rsms/inter) and [Space Grotesk](https://github.com/floriankarsten/space-grotesk), under the SIL Open Font License (the licences are in `extension/fonts/`). Icons: [Lucide](https://lucide.dev), ISC licence (copied into the extension by `tools/make-icons.js`).
 
 Ps On Gartic isn't made by or connected to Gartic Phone or Adobe Photoshop. Gartic Phone belongs to its owners.

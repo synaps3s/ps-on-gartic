@@ -50,67 +50,74 @@
     return guess(text);
   }
 
-  function update(changes) {
-    Object.assign(prompt, changes);
-    ps.emit('prompt', { ...prompt });
-  }
-
-  async function run(text) {
+  // One piece of text -> { status, from, translated }. status is 'done',
+  // 'same' (already your language), 'needs-download', 'unknown',
+  // 'unavailable' or 'failed'.
+  async function text(original) {
     const to = ps.settings.get('translateTo');
-    update({ original: text, translated: '', from: '', status: 'working' });
-    if (!text || !ps.settings.get('translate')) { update({ status: 'off' }); return; }
-    if (!('Translator' in self)) { update({ status: 'unavailable' }); ps.log.warn('translate', 'This Chrome has no built-in translator'); return; }
-    const from = await detect(text);
-    if (!from) { update({ status: 'unknown' }); ps.log.info('translate', 'Could not tell the language of "' + text + '"'); return; }
-    if (from === to) { update({ from, status: 'same' }); return; }
+    if (!('Translator' in self)) return { status: 'unavailable' };
+    const from = await detect(original);
+    if (!from) return { status: 'unknown' };
+    if (from === to) return { status: 'same', from };
     const pair = { sourceLanguage: from, targetLanguage: to };
     const key = from + '>' + to;
     try {
       if (!translators[key]) {
         const can = await Translator.availability(pair);
         ps.log.info('translate', key + ': ' + can);
-        if (can === 'unavailable') { update({ from, status: 'unavailable' }); return; }
-        if (can !== 'available') { pending = { text, pair, key }; update({ from, status: 'needs-download' }); return; }
+        if (can === 'unavailable') return { status: 'unavailable', from };
+        if (can !== 'available') return { status: 'needs-download', from, pair, key, text: original };
         translators[key] = await Translator.create(pair);
       }
-      const translated = await translators[key].translate(text);
-      ps.stats.add('prompts translated');
-      update({ from, translated, status: 'done' });
+      const translated = await translators[key].translate(original);
+      ps.stats.add('texts translated');
+      return { status: 'done', from, translated };
     } catch (e) {
       ps.log.error('translate', 'Translation failed', e);
-      update({ from, status: 'failed' });
+      return { status: 'failed', from };
     }
   }
 
-  ps.translate = {
-    current: () => ({ ...prompt }),
-    run,
-    guess,
-    // Called from a click, so Chrome lets the language pack download
-    async download() {
-      if (!pending) return;
-      const { text, pair, key } = pending;
-      pending = null;
-      update({ status: 'downloading' });
-      try {
-        translators[key] = await Translator.create({
-          ...pair,
-          monitor(m) { m.addEventListener('downloadprogress', (e) => ps.log.info('translate', 'Downloading ' + key + ': ' + Math.round(e.loaded * 100) + '%')); },
-        });
-        ps.log.info('translate', 'Language pack ' + key + ' ready');
-        await run(text);
-      } catch (e) {
-        ps.log.error('translate', 'Could not download ' + key, e);
-        update({ status: 'failed' });
-      }
-    },
-  };
+  function update(changes) {
+    Object.assign(prompt, changes);
+    ps.emit('prompt', { ...prompt });
+  }
+
+  async function run(original) {
+    update({ original, translated: '', from: '', status: 'working' });
+    if (!original || !ps.settings.get('translate')) { update({ status: 'off' }); return; }
+    const r = await text(original);
+    if (r.status === 'needs-download') pending = r;
+    if (r.status === 'unknown') ps.log.info('translate', 'Could not tell the language of "' + original + '"');
+    update({ from: r.from || '', translated: r.translated || '', status: r.status });
+  }
+
+  // Called from a click, so Chrome lets the language pack download.
+  // which: what text() said needed it (the prompt's, if left out)
+  async function download(which) {
+    const need = which || pending;
+    if (!need || !need.pair) return;
+    if (!which) { pending = null; update({ status: 'downloading' }); }
+    try {
+      translators[need.key] = await Translator.create({
+        ...need.pair,
+        monitor(m) { m.addEventListener('downloadprogress', (e) => ps.log.info('translate', 'Downloading ' + need.key + ': ' + Math.round(e.loaded * 100) + '%')); },
+      });
+      ps.log.info('translate', 'Language pack ' + need.key + ' ready');
+      if (!which) await run(need.text);
+    } catch (e) {
+      ps.log.error('translate', 'Could not download ' + need.key, e);
+      if (!which) update({ status: 'failed' });
+    }
+  }
+
+  ps.translate = { current: () => ({ ...prompt }), run, text, download, guess };
 
   // What the previous player wrote comes with the start of the turn
   ps.on('turn', (turn) => {
     const p = turn && turn.previous;
-    const text = typeof p === 'string' ? p : p && typeof p.data === 'string' ? p.data : p && typeof p.text === 'string' ? p.text : '';
-    run(text.trim());
+    const t = typeof p === 'string' ? p : p && typeof p.data === 'string' ? p.data : p && typeof p.text === 'string' ? p.text : '';
+    run(t.trim());
   });
   ps.on('settings', (k) => {
     if (k === 'translate' || k === 'translateTo') run(prompt.original);

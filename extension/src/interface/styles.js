@@ -121,6 +121,8 @@ window.PsOnGartic.styles = {
       width: 100%; height: calc(var(--s) * 32px); padding: 0 6px; text-align: right; font: inherit; font-variant-numeric: tabular-nums;
       color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px;
     }
+    .number { -moz-appearance: textfield; }
+    .number::-webkit-inner-spin-button, .number::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
     input[type=range] { width: 100%; accent-color: var(--accent); }
     input[type=color] { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 
@@ -166,14 +168,59 @@ window.PsOnGartic.styles = {
     .window-head h1 { margin: 0; font: 600 calc(var(--s) * 18px) "Ps Grotesk", "Ps Inter", sans-serif; }
     .window-head .btn:last-child { margin-left: auto; }
     .window-body { padding: 18px 20px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
+    .window.wide { width: min(1080px, calc(100vw - 48px)); height: min(760px, calc(100vh - 48px)); }
+    .window-body.flush { padding: 0; flex: 1; min-height: 0; overflow: hidden; }
+
+    /* settings */
+    .settings { display: grid; grid-template-columns: calc(var(--s) * 232px) 1fr; height: 100%; min-height: 0; }
+    .settings-nav { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-right: 1px solid var(--line); background: var(--bg); overflow-y: auto; }
+    .nav-item {
+      display: flex; align-items: center; gap: 12px; min-height: calc(var(--s) * 42px); padding: 0 12px; flex: none;
+      border: 0; border-radius: 6px; background: transparent; color: var(--muted); text-align: left; font-size: calc(var(--s) * 14px); font-weight: 500;
+    }
+    .nav-item:hover { background: var(--raised); color: var(--text); }
+    .nav-item.on { background: var(--soft); color: var(--pick); }
+    .nav-foot { margin-top: auto; padding: 12px; font-size: 12px; color: var(--muted); }
+    .settings-body { overflow-y: auto; padding: 28px 32px 36px; display: flex; flex-direction: column; gap: 22px; }
+    .section-head h2.section-title { margin: 0; font: 600 calc(var(--s) * 24px) "Ps Grotesk", "Ps Inter", sans-serif; color: var(--text); text-transform: none; letter-spacing: 0; }
+    .section-head p { margin: 6px 0 0; color: var(--muted); font-size: calc(var(--s) * 14px); max-width: 640px; }
+    .group-box { display: flex; flex-direction: column; gap: 8px; }
+    .group-title { font-size: calc(var(--s) * 12px); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .group { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 0 16px; }
+    .group > .cards, .group > .accents, .group > .choices, .group > .inline { padding: 14px 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; }
+    .theme-card {
+      display: flex; flex-direction: column; gap: 10px; width: calc(var(--s) * 190px); padding: 10px; text-align: left;
+      border: 0; border-radius: 8px; background: var(--raised); font-size: calc(var(--s) * 14px);
+    }
+    .theme-card.on { background: var(--soft); box-shadow: inset 0 0 0 2px var(--accent); color: var(--pick); }
+    .theme-look { height: 84px; border-radius: 6px; display: grid; grid-template-columns: 16% 1fr 26%; grid-template-rows: 16% 1fr; gap: 4px; padding: 6px; }
+    .theme-look i { border-radius: 2px; }
+    .mini { height: 84px; border-radius: 6px; background: var(--well); display: flex; gap: 4px; padding: 6px; }
+    .mini i { border-radius: 2px; }
+    .mini-tools { width: 14%; background: var(--accent); opacity: .85; }
+    .mini-paper { flex: 1; background: #fff; }
+    .mini-side { width: 28%; background: var(--line); }
+    .accents { display: flex; flex-wrap: wrap; gap: 10px; }
+    .size-sample { padding: 2px 0 14px; }
+    .inline { display: flex; align-items: center; gap: 10px; }
+    .inline input[type=range] { width: calc(var(--s) * 200px); }
+    .text { flex: 1; min-width: 0; height: calc(var(--s) * 42px); padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--text); font: inherit; }
+    .try-result { padding: 2px 0 14px; }
+    .try-result:empty { display: none; }
+    .try-result small { display: block; color: var(--muted); font-size: 12px; }
+    .explain { margin: 14px 0 4px; color: var(--muted); font-size: calc(var(--s) * 14px); line-height: 1.5; }
+    .value { font-variant-numeric: tabular-nums; }
+    .version { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; background: var(--bg); }
+    .version-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+    .version-head b { font: 600 calc(var(--s) * 17px) "Ps Grotesk", "Ps Inter", sans-serif; }
+    .version-head span { color: var(--muted); font-size: 13px; }
+    .version-head em { font-style: normal; font-size: 12px; color: var(--pick); background: var(--soft); padding: 2px 8px; border-radius: 4px; }
     .field { display: flex; flex-direction: column; gap: 10px; }
     .field > b { font-size: calc(var(--s) * 12px); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
     .choices { display: flex; flex-wrap: wrap; gap: 8px; }
     .choice { min-height: calc(var(--s) * 40px); padding: 0 14px; border-radius: 6px; border: 0; background: var(--raised); font-size: calc(var(--s) * 14px); }
     .choice.on { background: var(--soft); box-shadow: inset 0 0 0 2px var(--accent); color: var(--pick); }
-    .theme-card { display: flex; flex-direction: column; gap: 8px; padding: 10px; width: 160px; align-items: stretch; text-align: left; }
-    .theme-look { height: 56px; border-radius: 4px; display: flex; gap: 4px; padding: 6px; }
-    .theme-look i { border-radius: 2px; }
     .accent { width: calc(var(--s) * 36px); height: calc(var(--s) * 36px); border-radius: 50%; border: 0; padding: 0; }
     .accent.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--text); }
     .row { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: calc(var(--s) * 14px); }
@@ -196,9 +243,7 @@ window.PsOnGartic.styles = {
     td { padding: 7px 0; border-bottom: 1px solid var(--line); }
     td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
     textarea { width: 100%; min-height: 260px; font: 12px / 1.45 ui-monospace, Menlo, monospace; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
-    .version { display: flex; flex-direction: column; gap: 6px; font-size: calc(var(--s) * 14px); }
-    .version b { font: 600 calc(var(--s) * 15px) "Ps Grotesk", "Ps Inter", sans-serif; }
-    .version ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+    .version ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; font-size: calc(var(--s) * 14px); }
     .about { display: flex; align-items: center; gap: 16px; }
     .about img { width: 88px; height: 88px; }
     .about b { font: 600 calc(var(--s) * 20px) "Ps Grotesk", "Ps Inter", sans-serif; }

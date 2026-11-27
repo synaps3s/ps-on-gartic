@@ -25,19 +25,15 @@
   }
 
   function icon(name) {
-    const spec = ps.icons[name] || ps.icons.close;
+    const parts = ps.icons[name] || ps.icons.close;
     const svg = document.createElementNS(SVG, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('class', 'icon');
-    svg.setAttribute('aria-hidden', 'true');
-    const path = document.createElementNS(SVG, 'path');
-    path.setAttribute('d', spec.d);
-    path.setAttribute('fill', spec.fill ? 'currentColor' : 'none');
-    path.setAttribute('stroke', 'currentColor');
-    path.setAttribute('stroke-width', '1.8');
-    path.setAttribute('stroke-linecap', 'round');
-    path.setAttribute('stroke-linejoin', 'round');
-    svg.append(path);
+    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', class: 'icon', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor',
+      'stroke-width': '1.75', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) svg.setAttribute(k, v);
+    for (const [tag, attrs] of parts) {
+      const part = document.createElementNS(SVG, tag);
+      for (const [k, v] of Object.entries(attrs)) part.setAttribute(k, v);
+      svg.append(part);
+    }
     return svg;
   }
 

@@ -1,0 +1,38 @@
+// Settings › Layout: which side things go, panel width, what starts open.
+
+(() => {
+  const ps = window.PsOnGartic;
+  const { el } = ps.ui;
+  const s = ps.settings;
+
+  // A tiny drawing of the screen: tools, paper, colour panel
+  function layoutCard(value, label) {
+    const on = s.get('layout') === value;
+    const tools = el('i', { class: 'mini-tools' }), paper = el('i', { class: 'mini-paper' }), side = el('i', { class: 'mini-side' });
+    return el('button', { class: 'theme-card' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: () => s.set('layout', value) },
+      el('div', { class: 'mini' }, ...(value === 'right' ? [tools, paper, side] : [side, paper, tools])),
+      el('span', null, label));
+  }
+
+  ps.settingsWindow.add({
+    id: 'layout', icon: 'layout', title: 'settings.layout',
+    build: (f) => {
+      const width = el('span', { class: 'value' }, s.get('panelsWidth') + ' px');
+      return [
+        f.head(ps.t('settings.layout'), ps.t('settings.layout.note')),
+        f.group(ps.t('settings.layout.sides'), el('div', { class: 'cards' },
+          layoutCard('right', ps.t('settings.layout.right')), layoutCard('left', ps.t('settings.layout.left')))),
+        f.group(ps.t('settings.layout.panels'),
+          f.row(ps.t('settings.toolsOpen'), ps.t('settings.toolsOpen.note'), f.toggle('toolsOpen', ps.t('settings.toolsOpen'))),
+          f.row(ps.t('settings.panelsOpen'), ps.t('settings.panelsOpen.note'), f.toggle('panelsOpen', ps.t('settings.panelsOpen'))),
+          f.row(ps.t('settings.panelsWidth'), ps.t('settings.panelsWidth.note'), el('div', { class: 'inline' },
+            el('input', { type: 'range', min: '240', max: '520', value: String(s.get('panelsWidth')), 'aria-label': ps.t('settings.panelsWidth'),
+              oninput: (e) => { width.textContent = e.target.value + ' px'; }, onchange: (e) => s.set('panelsWidth', +e.target.value) }),
+            width))),
+        f.group(ps.t('settings.layout.start'),
+          f.row(ps.t('settings.mode'), ps.t('settings.mode.note'),
+            el('div', { class: 'choices' }, f.choice('mode', 'ps', ps.t('corner.ps')), f.choice('mode', 'classic', ps.t('corner.classic'))))),
+      ];
+    },
+  });
+})();
