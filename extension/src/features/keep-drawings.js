@@ -8,7 +8,8 @@
   const prompts = new Map(); // turn -> prompt text
 
   // dedupe: own drawing comes back in the album
-  const signOf = (pieces) => pieces.length + ':' + pieces[0][1] + ':' + pieces[pieces.length - 1][1];
+  // with the start of the last piece, so two drawings with as many pieces aren't taken for one
+  const signOf = (pieces) => pieces.length + ':' + pieces[0][1] + ':' + pieces[pieces.length - 1][1] + ':' + JSON.stringify(pieces[pieces.length - 1]).slice(0, 80);
 
   function add(item, pieces) {
     item.sign = signOf(pieces);
@@ -47,11 +48,16 @@
     }
   });
 
+  // a page's id starts again from 0 in every album and the event doesn't say which album:
+  // a page not after the last one means another album
+  let book = 0, lastId = -1;
   ps.on('album-page', (page) => {
     keepMine(null);
-    if (!page || !ps.render.isDrawing(page.data)) return;
+    if (!page) return;
+    if (page.id != null) { if (page.id <= lastId) book++; lastId = page.id; }
+    if (!ps.render.isDrawing(page.data)) return;
     const by = page.user && (page.user.nick || page.user.name) || '';
-    add({ key: 'album-' + (page.id != null ? page.id : kept.length), kind: 'album', turn: null, title: '', by }, page.data);
+    add({ key: 'album-' + book + '-' + (page.id != null ? page.id : kept.length), kind: 'album', turn: null, title: '', by }, page.data);
   });
 
   // ----- saving -----

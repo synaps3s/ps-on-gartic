@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.3 (2026-11-27)
+
+- This game keeps the drawings of every album, not only the first one: Gartic numbers the pages again from the start in each album, and they were taken for ones already kept
+
 ## 0.20.2 (2026-11-27)
 
 - The screens that are messages, not drawings, follow the theme: the countdown, "The first page is on its way", a page still on its way, the streamer's wait and the moderator's check. The white paper stays for drawings and sentences

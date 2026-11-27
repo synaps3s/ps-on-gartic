@@ -2,6 +2,13 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.20.3',
+    date: '2026-11-27',
+    changes: [
+      'This game keeps the drawings of every album, not only the first one: Gartic numbers the pages again from the start in each album, and they were taken for ones already kept',
+    ],
+  },
+  {
     version: '0.20.2',
     date: '2026-11-27',
     changes: [
