@@ -113,10 +113,13 @@
   // ----- top -----
 
   function drawHead() {
-    const scores = st.page === 'rank';
+    const scores = st.page === 'rank', check = st.page === 'mod';
     if (scores) {
       p.title.textContent = ps.t('turns.scores.title', { n: st.round });
       p.sub.textContent = ps.t('turns.scores.sub');
+    } else if (check) {
+      p.title.textContent = ps.t('turns.mod.title');
+      p.sub.textContent = ps.t('turns.sub.mod', { n: st.turn + 1, of: st.total });
     } else {
       p.title.textContent = ps.t(st.page === 'write' ? 'turns.describe.title' : st.story ? 'turns.story.title' : 'turns.sentence.title');
       p.sub.textContent = ps.t(st.page === 'write' ? 'turns.sub.describe' : st.story ? 'turns.sub.story' : 'turns.sub.sentence', { n: st.turn + 1, of: st.total });
@@ -124,10 +127,10 @@
     const t = scores ? null : ps.gartic.time();
     p.clock.classList.toggle('hidden', !t);
     if (t) p.clock.replaceChildren(ringSvg(t.left / t.total), el('strong', { class: 'time' }, mmss(t.left)));
-    p.readyRing.classList.toggle('hidden', scores);
-    if (!scores) p.readyRing.replaceChildren(ringSvg(st.readyCount / Math.max(1, st.playingCount)), el('strong', null, ps.t('turns.readyCount', { n: st.readyCount, of: st.playingCount })), el('span', { class: 'muted' }, ps.t('turns.readyWord')));
-    p.ready.classList.toggle('hidden', scores || st.mirror);
-    if (!scores) {
+    p.readyRing.classList.toggle('hidden', scores || check);
+    if (!scores && !check) p.readyRing.replaceChildren(ringSvg(st.readyCount / Math.max(1, st.playingCount)), el('strong', null, ps.t('turns.readyCount', { n: st.readyCount, of: st.playingCount })), el('span', { class: 'muted' }, ps.t('turns.readyWord')));
+    p.ready.classList.toggle('hidden', scores || check || st.mirror);
+    if (!scores && !check) {
       p.ready.className = 'btn main tu-ready' + (st.ready ? ' edit' : '') + (st.mirror ? ' hidden' : '');
       p.ready.disabled = !st.ready && !T().canReady();
       p.ready.title = st.ready ? ps.t('turns.edit.note') : p.ready.disabled ? ps.t('turns.ready.empty') : '';
@@ -163,6 +166,9 @@
           el('button', { class: 'btn line', onclick: () => drawingPicture(async (c) => flash((await ps.keep.copyCanvas(c)) ? ps.t('keep.copied') : '')) }, icon('copy'), ps.t('keep.copy')),
           el('div', { class: 'sep' }),
           el('span', { class: 'opt-label' }, ps.t('turns.answer')), p.count1, p.flash);
+      } else if (st.page === 'mod') {
+        p.count1 = null;
+        p.opts.replaceChildren(el('span', { class: 'opt-label' }, ps.t('turns.mod.label')), el('span', { class: 'muted' }, ps.t('turns.mod.nothing')));
       } else {
         p.opts.replaceChildren(el('span', { class: 'opt-label' }, ps.t('turns.show')),
           el('div', { class: 'seg' }, [['round', 'turns.thisRound'], ['total', 'turns.allRounds']].map(([v, k]) => el('button', { class: view === v ? 'on' : null, onclick: () => { view = v; keys = {}; update(); } }, ps.t(k)))),
@@ -208,14 +214,15 @@
     if (key === keys.players) return;
     keys.players = key;
     const scores = st.page === 'rank';
-    p.count.textContent = scores ? ps.t('turns.points') : ps.t('turns.readyCount', { n: st.readyCount, of: st.playingCount }) + ' ' + ps.t('turns.readyWord');
+    const check = st.page === 'mod';
+    p.count.textContent = scores ? ps.t('turns.points') : check ? ps.t('turns.mod.count', { n: st.playingCount }) : ps.t('turns.readyCount', { n: st.readyCount, of: st.playingCount }) + ' ' + ps.t('turns.readyWord');
     const list = scores ? st.users.slice().sort((a, b) => b.points - a.points) : st.users;
     p.players.replaceChildren(...list.map((u) => {
       const status = scores ? (u.change > 0 ? ps.t('turns.round.plus', { n: u.change }) : ps.t('turns.round.none'))
-        : u.away ? ps.t('turns.status.away') : u.ready ? ps.t('turns.status.ready') : ps.t(st.page === 'write' ? 'turns.status.describing' : 'turns.status.writing');
+        : u.away ? ps.t('turns.status.away') : check ? ps.t('turns.status.waitCheck') : u.ready ? ps.t('turns.status.ready') : ps.t(st.page === 'write' ? 'turns.status.describing' : 'turns.status.writing');
       return el('div', { class: 'lb-player' + (u.away && !scores ? ' late' : '') },
         avatarOf(u),
-        el('span', { class: 'al-who' }, el('b', null, ps.words.nick(u.nick)), el('small', { class: !scores && u.ready && !u.away ? 'tu-yes' : null }, !scores && u.ready && !u.away ? icon('check') : null, status)),
+        el('span', { class: 'al-who' }, el('b', null, ps.words.nick(u.nick)), el('small', { class: !scores && !check && u.ready && !u.away ? 'tu-yes' : null }, !scores && !check && u.ready && !u.away ? icon('check') : null, status)),
         u.id === st.me ? el('span', { class: 'lb-tag' }, ps.t('lobby.you')) : null,
         u.host ? el('span', { class: 'lb-crown', title: ps.t('lobby.host') }, icon('crown')) : null,
         scores ? el('span', { class: 'tu-pts', title: ps.t('turns.allRounds') }, String(u.points)) : null);
@@ -258,6 +265,7 @@
 
   function drawDesk() {
     if (st.page === 'rank') { stopShown(); drawBoard(); return; }
+    if (st.page === 'mod') { drawCheck(); return; }
     const key = JSON.stringify([st.page, st.story, st.secret, !!st.suggestion, st.turn, s.get('language')]);
     if (key !== keys.desk) {
       keys.desk = key;
@@ -290,6 +298,26 @@
       const n = st.write.length;
       p.answerCount.textContent = st.ready ? ps.t('turns.status.ready') : n + ' / ' + MAX;
     }
+  }
+
+  // the moderator's check: nothing to do, the time it takes
+  function drawCheck() {
+    const key = JSON.stringify(['mod', st.turn, s.get('language')]);
+    if (key !== keys.desk) {
+      keys.desk = key;
+      stopShown();
+      p.checkBar = el('i');
+      p.checkLeft = el('small');
+      p.paper = el('div', { class: 'al-paper tu-check' }, icon('moderate'),
+        el('h1', null, ps.t('turns.mod.title')), el('p', null, ps.t('turns.mod.note')),
+        el('span', { class: 'tu-check-bar' }, p.checkBar), p.checkLeft);
+      p.desk.replaceChildren(caption('turns.cap.mod', 'turns.cap.mod.note'), el('div', { class: 'al-stage tu-stage' }, p.paper));
+      fitPaper();
+    }
+    const t = ps.gartic.time();
+    const n = t ? Math.ceil(t.left / 1000) : 0;
+    p.checkBar.style.transform = 'scaleX(' + (t ? t.left / t.total : 0) + ')';
+    p.checkLeft.textContent = n > 0 ? ps.t('turns.mod.left', { n }) : ps.t('turns.mod.done');
   }
 
   // the paper as large as the stage allows, in the game's shape
@@ -381,10 +409,15 @@
       el('section', { class: 'al-set' }, el('h2', null, ps.t('turns.thisTurn'), el('span', { class: 'aside' }, turnText())),
         game ? row(ps.t('turns.game'), game) : null,
         row(ps.t('turns.secrecy'), ps.t(st.secret ? 'turns.on' : 'turns.off'), st.secret ? ps.t('turns.secrecy.note') : null),
-        row(ps.t('turns.length'), ps.t('turns.foot.length'))),
+        st.page === 'mod' ? row(ps.t('turns.mod.label'), ps.t('turns.on')) : row(ps.t('turns.length'), ps.t('turns.foot.length'))),
       steps ? el('section', { class: 'al-set' }, el('h2', null, ps.t('turns.flow'), el('span', { class: 'aside' }, ps.t('turns.flow.count', { n: st.total }))),
-        el('ol', { class: 'tu-steps' }, steps.map((k, i) => el('li', { class: i < st.turn ? 'done' : i === st.turn ? 'now' : null },
-          el('span', { class: 'n' }, String(i + 1)), icon(k.startsWith('draw') ? 'pen' : 'album'), ps.t('turns.step.' + k))))) : null,
+        el('ol', { class: 'tu-steps' }, steps.map((k, i) => {
+          // on the check, the turn just played is done and the check comes after it
+          const checking = st.page === 'mod';
+          const li = el('li', { class: i < st.turn || (checking && i === st.turn) ? 'done' : i === st.turn ? 'now' : null },
+            el('span', { class: 'n' }, String(i + 1)), icon(k.startsWith('draw') ? 'pen' : 'album'), ps.t('turns.step.' + k));
+          return checking && i === st.turn ? [li, el('li', { class: 'now' }, el('span', { class: 'n' }), icon('moderate'), ps.t('turns.step.check'))] : li;
+        }).flat())) : null,
       mode ? el('section', { class: 'al-set' }, el('h2', null, ps.t('turns.mode'), el('span', { class: 'aside' }, mode.name)),
         el('div', { class: 'tu-mode' },
           step ? el('b', null, ps.t('mode.step', { n: step.n, text: step.text })) : null,
@@ -409,12 +442,13 @@
   }
 
   // Gartic sends the text as it's typed, so this can only warn, not stop it
-  const warning = () => (st.page !== 'rank' && s.get('wordsWarn') && st.write ? ps.words.find(st.write) : null);
+  const warning = () => (st.page !== 'rank' && st.page !== 'mod' && s.get('wordsWarn') && st.write ? ps.words.find(st.write) : null);
 
   function statusText() {
     const w = warning();
     if (w) return ps.t('turns.warnWord', { word: w });
     if (st.page === 'rank') return ps.t(st.host ? 'turns.status.scoresHost' : 'turns.status.scoresGuest');
+    if (st.page === 'mod') return ps.t('turns.status.mod');
     if (st.mirror) return '';
     if (st.ready) {
       const left = st.playingCount - st.readyCount;

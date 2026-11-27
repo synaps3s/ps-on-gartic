@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0 (2026-11-27)
+
+- The moderator's check in the same style as the other pages: while the moderator checks the last turn, everyone sees who is waiting, the time left on the ring and on the paper, what happens to anything blocked, and the check as a step in How the game goes
+
 ## 0.19.2 (2026-11-27)
 
 - Exquisite corpse: the joined drawings keep their shape instead of coming out squashed, and scroll when they're taller than the screen

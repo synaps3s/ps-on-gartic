@@ -5,13 +5,15 @@
 //   write  .write   field: emits 6 {t, v}; Ready is off until something is written; the drawing is previous.data
 //   rank   .result  users' points (all rounds) and change (this round); host: 20 finish, 34 next round
 //   Ready (both) toggles: emits 15 true/false, the button then reads "Edit"
+//   mod    .mod    moderation on: everyone waits while the moderator checks the last turn (pages/mod),
+//                  nothing to do; data.modList = how many things to check, the clock as on the others
 
 (() => {
   const ps = window.PsOnGartic;
   const $ = (s) => document.querySelector(s);
-  const ROOT = { start: '.first', write: '.write', rank: '.result' };
+  const ROOT = { start: '.first', write: '.write', rank: '.result', mod: '.mod' };
   // each page by a part of its own: the address can lag behind the screen
-  const MARK = { start: '.first form.phrase', write: '.write form.bottom', rank: '.result .ranking' };
+  const MARK = { start: '.first form.phrase', write: '.write form.bottom', rank: '.result .ranking', mod: '.mod .middle' };
   const EV = { finish: 20, nextRound: 34 };
   // configs.first 12 = only writing (Story: "start a story"); visible 2 = secrecy on
   const ONLY_WRITING = 12, SECRET = 2;
@@ -49,6 +51,7 @@
       story: +c.first === ONLY_WRITING,
       secret: +c.visible === SECRET,
       speed: +c.speed,
+      toCheck: +d.modList || 0,
       width: WIDTH[c.shape] || 1516,
       write: typeof d.write === 'string' ? d.write : '',
       suggestion: which === 'start' && typeof d.sentence === 'string' ? d.sentence : '',

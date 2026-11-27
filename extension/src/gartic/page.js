@@ -40,7 +40,7 @@
     // { left, total } in ms, or null when there's no countdown (or no clock).
     time() {
       // the same clock on the drawing, sentence and describe pages
-      const clock = $('.draw .time') || $('.first .time, .write .time');
+      const clock = $('.draw .time') || $('.first .time, .write .time, .mod .time');
       const e = clock && ps.lobby && ps.lobby.propsOf(clock, (x) => 'timeStarted' in x && 'elapsedTime' in x, 6);
       if (!e || !e.timeStarted || !(e.value > 0)) return null;
       // speeds 11, 9, 10, 5, 8, 3, 1 and screens 5, 11 as in Gartic's code

@@ -2,6 +2,13 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.20.0',
+    date: '2026-11-27',
+    changes: [
+      'The moderator\'s check in the same style as the other pages: while the moderator checks the last turn, everyone sees who is waiting, the time left on the ring and on the paper, what happens to anything blocked, and the check as a step in How the game goes',
+    ],
+  },
+  {
     version: '0.19.2',
     date: '2026-11-27',
     changes: [

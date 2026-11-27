@@ -686,6 +686,13 @@ window.PsOnGartic.styles = {
     .tu-steps li .n { width: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
     .tu-steps li svg.icon { width: 16px; height: 16px; }
     .tu-steps li.done { color: var(--faint); }
+    .tu-check { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--s) * 10px); padding: 0 10%; text-align: center; }
+    .tu-check svg.icon { width: calc(var(--s) * 92px); height: calc(var(--s) * 92px); color: #1b1b1b; margin-bottom: 6px; }
+    .tu-check h1 { margin: 0; font-size: calc(var(--s) * 28px); }
+    .tu-check p { margin: 0; max-width: 34em; color: #4a4a4a; font-size: calc(var(--s) * 15.5px); line-height: 1.5; }
+    .tu-check-bar { width: min(calc(var(--s) * 260px), 60%); height: 6px; margin-top: calc(var(--s) * 14px); border-radius: 3px; background: #e5e5e5; overflow: hidden; }
+    .tu-check-bar i { display: block; height: 100%; background: #1b1b1b; border-radius: 3px; transform-origin: left; transition: transform 1s linear; }
+    .tu-check small { color: #5e5e5e; font-size: calc(var(--s) * 13.5px); }
     .tu-steps li.now { background: var(--on); color: var(--text); font-weight: 600; }
     .tu-mode { margin: 0 0 10px; padding: 10px 12px; border-radius: 6px; background: var(--field); border: 1px solid var(--soft); }
     .tu-mode b { display: block; font-size: calc(var(--s) * 14.5px); line-height: 1.4; }
