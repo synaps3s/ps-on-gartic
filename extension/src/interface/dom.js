@@ -129,5 +129,21 @@
   }, true);
   document.addEventListener('keydown', (e) => { if (openList && e.key === 'Escape') { e.stopPropagation(); closeList(); } }, true);
 
-  ps.ui = { el, icon, mount, ink, picker, showList, closeList, frame: () => frame, host: () => host };
+  // Gartic's sound button, with its icon showing whether the sound is on (null: can't tell)
+  function soundButton(press, isOn) {
+    const b = el('button', { class: 'btn square', onclick: () => { press(); setTimeout(b.sync, 80); } });
+    let last;
+    b.sync = () => {
+      const on = isOn() !== false;
+      if (on === last) return;
+      last = on;
+      b.replaceChildren(icon(on ? 'sound' : 'soundOff'));
+      b.title = ps.t(on ? 'lobby.soundOff' : 'lobby.soundOn');
+      b.setAttribute('aria-label', b.title);
+    };
+    b.sync();
+    return b;
+  }
+
+  ps.ui = { el, icon, mount, soundButton, ink, picker, showList, closeList, frame: () => frame, host: () => host };
 })();

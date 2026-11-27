@@ -96,6 +96,7 @@
     nextRound: () => emit(EV.nextRound),
     leave() { const r = root(); const b = r && r.querySelector('.button-exit'); if (b) b.click(); },
     sound() { const r = root(); const b = r && r.querySelector('.sound'); if (b) b.click(); },
+    soundOn() { const r = root(); return ps.lobby.stateOf(r && r.querySelector('.sound')); },
     hasSound: () => { const r = root(); return !!(r && r.querySelector('.sound')); },
   };
 })();

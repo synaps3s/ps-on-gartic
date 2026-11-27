@@ -46,7 +46,7 @@
         el('div', { class: 'divider' }),
         el('div', { class: 'lb-title' }, p.title, p.sub),
         p.ring,
-        el('button', { class: 'btn square', title: ps.t('bar.light'), 'aria-label': ps.t('bar.light'), onclick: () => ps.themes.flip() }, icon('theme')),
+        ps.themes.button(),
         el('button', { class: 'btn square', title: ps.t('settings.title'), 'aria-label': ps.t('settings.title'), onclick: () => ps.settingsWindow.open() }, icon('settings')),
         p.confirm),
       p.opts,

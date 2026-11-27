@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.19.2 (2026-11-27)
+
+- Exquisite corpse: the joined drawings keep their shape instead of coming out squashed, and scroll when they're taller than the screen
+- The light/dark button only switches between dark and light: with the Gartic theme or one of yours it's off and says so, so your theme stays
+- The countdown ring no longer moves left and right as the seconds change
+- The sound button shows whether Gartic's sound is on or off, in the lobby, the album and the other pages
+- Thin scrollbars with no track, in the theme's colours
+
 ## 0.19.1 (2026-11-27)
 
 - The ring around the picked colour is no longer cut at the edges of the swatches

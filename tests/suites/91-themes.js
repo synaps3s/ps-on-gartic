@@ -92,4 +92,22 @@ module.exports = {
     await g.ps(() => PsOnGartic.themes.flip());
     t.eq(await g.ps(() => PsOnGartic.settings.get('theme')), 'light', 'the light/dark button goes to light');
   },
+
+  'the light/dark button: only between dark and light, a Gartic theme or one of yours stays and the button says why': async (t) => {
+    const g = t.page(await open());
+    const btn = { click: () => g.ps(() => [...document.querySelectorAll('*')].map((e) => e.shadowRoot).find(Boolean).querySelector('.theme-flip').click()),
+      getAttribute: (a) => g.ps((x) => [...document.querySelectorAll('*')].map((e) => e.shadowRoot).find(Boolean).querySelector('.theme-flip').getAttribute(x), a) };
+    await btn.click();
+    t.eq(await g.ps(() => PsOnGartic.settings.get('theme')), 'light', 'dark to light');
+    await g.ps(() => PsOnGartic.settings.set('theme', 'gartic'));
+    await g.page.waitForTimeout(200);
+    t.eq(await btn.getAttribute('aria-disabled'), 'true', 'off with the Gartic theme');
+    t.ok((await btn.getAttribute('title')).includes('Only for the dark and light themes'), 'and says why');
+    await btn.click();
+    t.eq(await g.ps(() => PsOnGartic.settings.get('theme')), 'gartic', 'the Gartic theme stays');
+    const mine = await g.ps(() => PsOnGartic.themes.create('dark').id);
+    await g.page.waitForTimeout(200);
+    await btn.click();
+    t.eq(await g.ps(() => PsOnGartic.settings.get('theme')), mine, 'one of yours stays too');
+  },
 };

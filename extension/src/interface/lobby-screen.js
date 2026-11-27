@@ -40,7 +40,7 @@
       el('div', { class: 'brand' }, el('img', { class: 'logo', src: ps.logo, alt: '' }), ps.name),
       el('div', { class: 'divider' }),
       el('div', { class: 'lb-title' }, p.title, p.sub),
-      el('button', { class: 'btn square', title: ps.t('bar.light'), 'aria-label': ps.t('bar.light'), onclick: () => ps.themes.flip() }, icon('theme')),
+      ps.themes.button(),
       el('button', { class: 'btn square', title: ps.t('settings.title'), 'aria-label': ps.t('settings.title'), onclick: () => ps.settingsWindow.open() }, icon('settings')),
       p.start);
 
@@ -93,7 +93,7 @@
     const under = el('div', { class: 'paperbar lb-under' },
       el('button', { class: 'btn', onclick: () => L().back() }, icon('back'), ps.t('lobby.leave')),
       p.status,
-      el('button', { class: 'btn square', title: ps.t('lobby.sound'), 'aria-label': ps.t('lobby.sound'), onclick: () => L().sound() }, icon('sound')));
+      p.sound = ps.ui.soundButton(() => L().sound(), () => L().soundOn()));
 
     root = el('div', { class: 'lobby-screen hidden' }, top, opts, players, desk, rules, under);
     return root;
@@ -462,6 +462,7 @@
   // ----- update -----
 
   function update(force) {
+    if (p.sound) p.sound.sync();
     if (!root || root.classList.contains('hidden')) return;
     drawPlayers();
     drawCapacity();

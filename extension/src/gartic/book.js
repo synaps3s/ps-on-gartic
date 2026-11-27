@@ -115,5 +115,6 @@
     download,
     leave() { const b = $('.book .button-exit'); if (b) b.click(); },
     sound() { const b = $('.book .sound'); if (b) b.click(); },
+    soundOn() { return ps.lobby.stateOf($('.book .sound')); },
   };
 })();

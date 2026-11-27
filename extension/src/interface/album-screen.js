@@ -102,7 +102,7 @@
       el('div', { class: 'divider' }),
       el('div', { class: 'lb-title' }, p.title, p.sub),
       p.ring,
-      el('button', { class: 'btn square', title: ps.t('bar.light'), 'aria-label': ps.t('bar.light'), onclick: () => ps.themes.flip() }, icon('theme')),
+      ps.themes.button(),
       el('button', { class: 'btn square', title: ps.t('settings.title'), 'aria-label': ps.t('settings.title'), onclick: () => ps.settingsWindow.open() }, icon('settings')),
       p.start, p.waitChip);
 
@@ -143,7 +143,7 @@
     const under = el('div', { class: 'paperbar lb-under al-under' },
       el('div', { class: 'al-under-left' }, el('button', { class: 'btn', onclick: () => B().leave() }, icon('back'), ps.t('lobby.leave')), p.status),
       el('div', { class: 'al-nav' }, p.prev, p.show, p.next),
-      el('div', { class: 'al-under-right' }, el('button', { class: 'btn square', title: ps.t('lobby.sound'), 'aria-label': ps.t('lobby.sound'), onclick: () => B().sound() }, icon('sound'))));
+      el('div', { class: 'al-under-right' }, p.sound = ps.ui.soundButton(() => B().sound(), () => B().soundOn())));
 
     root = el('div', { class: 'album-screen hidden' }, top, opts, left, p.desk, right, under);
     return root;
@@ -743,6 +743,7 @@
   // ----- update -----
 
   function update() {
+    if (p.sound) p.sound.sync();
     if (!root || root.classList.contains('hidden')) return;
     st = B().state();
     if (!st) return;

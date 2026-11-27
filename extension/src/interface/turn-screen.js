@@ -63,7 +63,7 @@
       el('div', { class: 'divider' }),
       el('div', { class: 'lb-title' }, p.title, p.sub),
       p.clock, p.readyRing,
-      el('button', { class: 'btn square', title: ps.t('bar.light'), 'aria-label': ps.t('bar.light'), onclick: () => ps.themes.flip() }, icon('theme')),
+      ps.themes.button(),
       el('button', { class: 'btn square', title: ps.t('settings.title'), 'aria-label': ps.t('settings.title'), onclick: () => ps.settingsWindow.open() }, icon('settings')),
       p.ready, p.waitChip);
 
@@ -83,7 +83,7 @@
     p.leave = el('button', { class: 'btn', onclick: () => T().leave() }, icon('back'), ps.t('lobby.leave'));
     p.finish = el('button', { class: 'btn line', onclick: () => T().finish() }, icon('back'), ps.t('turns.finish'));
     p.next = el('button', { class: 'btn line', onclick: () => T().nextRound() }, icon('play'), ps.t('turns.nextRound'));
-    p.sound = el('button', { class: 'btn square', title: ps.t('lobby.sound'), 'aria-label': ps.t('lobby.sound'), onclick: () => T().sound() }, icon('sound'));
+    p.sound = ps.ui.soundButton(() => T().sound(), () => T().soundOn());
     const under = el('div', { class: 'paperbar lb-under al-under' },
       el('div', { class: 'al-under-left' }, p.leave, p.status),
       el('div', { class: 'al-nav' }, p.finish, p.next),
@@ -123,7 +123,7 @@
     }
     const t = scores ? null : ps.gartic.time();
     p.clock.classList.toggle('hidden', !t);
-    if (t) p.clock.replaceChildren(ringSvg(t.left / t.total), el('strong', null, mmss(t.left)));
+    if (t) p.clock.replaceChildren(ringSvg(t.left / t.total), el('strong', { class: 'time' }, mmss(t.left)));
     p.readyRing.classList.toggle('hidden', scores);
     if (!scores) p.readyRing.replaceChildren(ringSvg(st.readyCount / Math.max(1, st.playingCount)), el('strong', null, ps.t('turns.readyCount', { n: st.readyCount, of: st.playingCount })), el('span', { class: 'muted' }, ps.t('turns.readyWord')));
     p.ready.classList.toggle('hidden', scores || st.mirror);
@@ -428,6 +428,7 @@
   // ----- update -----
 
   function update() {
+    if (p.sound) p.sound.sync();
     st = T().state();
     if (!st || !root) return;
     drawHead();

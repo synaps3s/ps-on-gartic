@@ -225,6 +225,7 @@ window.PsOnGartic.icons = {
   ticket: `<path class="ls" stroke-width="2" stroke-linejoin="round" d="M3.5 7.5a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v2.6a2 2 0 0 0 0 3.8v2.6a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-2.6a2 2 0 0 0 0-3.8z"/><path class="lt" stroke-width="1.8" stroke-dasharray="1.6 1.8" d="M9 7.5v9"/>`,
   crown: `<path class="s" d="M3 8.2 7.6 12 12 5.4l4.4 6.6L21 8.2l-1.9 9.3H4.9z"/><rect class="s" x="4.9" y="18.6" width="14.2" height="2" rx=".8"/>`,
   back: `<path class="s" d="M3 12 9 6.6v10.8z"/><path class="ls" stroke-width="2.4" d="M8 12h12.5"/>`,
+  soundOff: `<path class="s" d="M3.5 9h3.8L12 5v14l-4.7-4H3.5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"/><path class="ls" stroke-width="2" stroke-linecap="round" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>`,
   sound: `<path class="s" d="M3.5 9h3.8L12 5v14l-4.7-4H3.5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"/><path class="ls" stroke-width="2" stroke-linecap="round" d="M15.2 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8"/>`,
   plus: `<path class="ls" stroke-width="2.6" stroke-linecap="round" d="M12 5v14M5 12h14"/>`,
   shift: `<path class="s" d="M3.6 2.4v14.8l3.7-3.6 2.5 5.7 2.5-1.1-2.5-5.6h5.1z"/><path class="lt" stroke-width="1.5" d="M18.6 15v7.2M15 18.6h7.2"/><path class="s" d="M18.6 12.6l1.8 2.1h-3.6zM18.6 24.6l-1.8-2.1h3.6zM12.6 18.6l2.1-1.8v3.6zM24.6 18.6l-2.1 1.8v-3.6z"/>`,

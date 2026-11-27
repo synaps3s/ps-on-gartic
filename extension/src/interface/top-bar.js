@@ -70,7 +70,7 @@
       clock,
       howTo = el('button', { class: 'btn line small howto hidden', onclick: showHowTo }, icon('album'), el('span')),
       el('div', { class: 'divider' }),
-      themeButton = el('button', { class: 'btn square', onclick: () => ps.themes.flip() }, icon('theme')),
+      themeButton = ps.themes.button(),
       el('button', { class: 'btn square', title: ps.t('settings.title'), 'aria-label': ps.t('settings.title'), onclick: () => ps.settingsWindow.open() }, icon('settings')),
       el('button', { class: 'btn main', onclick: () => ps.controls.done() }, icon('check'), ps.t('bar.done')));
     update();
@@ -87,9 +87,6 @@
       howTo.lastChild.textContent = step ? ps.t('mode.step', { n: step.n, text: step.text }) : ps.t('mode.howTo', { name: m.name });
       howTo.title = step ? m.name + ': ' + step.text : '';
     }
-    const light = ps.themes.isLight();
-    themeButton.title = light ? ps.t('bar.dark') : ps.t('bar.light');
-    themeButton.setAttribute('aria-label', themeButton.title);
 
     const step = ps.gartic.stepText(), t = ps.gartic.time();
     if (t) ring.lastChild.setAttribute('stroke-dasharray', ((t.left / t.total) * RING).toFixed(1) + ' ' + RING.toFixed(1));

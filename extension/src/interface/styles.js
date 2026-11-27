@@ -71,6 +71,8 @@ window.PsOnGartic.styles = {
     }
     .ps > * { pointer-events: auto; }
     .hidden { display: none !important; }
+    /* thin scrollbars with no track, in the theme's text colour */
+    * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 30%, transparent) transparent; }
     button { font: inherit; color: inherit; cursor: pointer; }
     .value, .number, output, .clock b, .hex { font-variant-numeric: tabular-nums; }
 
@@ -173,7 +175,8 @@ window.PsOnGartic.styles = {
     .clock { display: flex; align-items: center; gap: 10px; }
     .clock span { font-size: calc(var(--s) * 14px); color: var(--muted); margin-right: 6px; }
     .clock svg { width: calc(var(--s) * 30px); height: calc(var(--s) * 30px); display: block; flex: none; }
-    .clock b { font-size: calc(var(--s) * 21px); font-weight: 600; min-width: calc(var(--s) * 48px); }
+    /* a fixed box for the time: the font's digits aren't all as wide, and the ring moved with them */
+    .clock b { font-size: calc(var(--s) * 21px); font-weight: 600; width: 3.1em; flex: none; text-align: left; }
     .bar .btn:not(.main):not(.small) { color: var(--muted); }
     .bar .btn:not(.main):not(.small):hover { color: var(--text); }
     .muted { color: var(--muted); }
@@ -386,6 +389,8 @@ window.PsOnGartic.styles = {
     .paperbar .btn.main { color: var(--on-strong); opacity: 1; }
     .paperbar .sep { width: 1px; height: 22px; background: var(--soft); margin: 0 6px; flex: none; }
     .paperbar .btn:disabled { opacity: .35; pointer-events: none; }
+    .btn.theme-flip.off { opacity: .4; cursor: default; }
+    .btn.theme-flip.off:hover { background: transparent; }
     .zoom-level { min-width: calc(var(--s) * 52px); }
     .sending { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: calc(var(--s) * 14px); color: var(--muted); padding-left: 12px; }
     .sending { min-width: 0; }
@@ -578,6 +583,7 @@ window.PsOnGartic.styles = {
     .al-ring { display: flex; align-items: center; gap: 9px; flex: none; margin-right: 6px; }
     .al-ring svg { width: calc(var(--s) * 30px); height: calc(var(--s) * 30px); }
     .al-ring strong { font-size: calc(var(--s) * 15px); font-weight: 600; }
+    .al-ring strong.time { width: 3.1em; text-align: left; font-variant-numeric: tabular-nums; }
     .al-chip { display: inline-flex; align-items: center; gap: 8px; min-height: calc(var(--s) * 38px); padding: 0 14px 0 10px; border-radius: 6px; border: 1px solid var(--soft); color: var(--muted); font-size: calc(var(--s) * 14px); flex: none; }
     .lb-player.now { background: var(--on); }
     .lb-player.late .lb-avatar { opacity: .6; }
@@ -630,7 +636,8 @@ window.PsOnGartic.styles = {
     .al-intro small { font-size: calc(var(--s) * 18px); color: #bdbdbd; }
     .al-intro b { font-size: calc(var(--s) * 34px); font-weight: 700; line-height: 1.22; }
     .al-intro span { font-size: calc(var(--s) * 15px); color: #9a9a9a; }
-    .al-joined { width: 100%; height: 100%; overflow: auto; display: flex; justify-content: center; }
+    /* flex-start: stretched to the stage's height, the tall picture came out squashed */
+    .al-joined { width: 100%; height: 100%; overflow: auto; display: flex; justify-content: center; align-items: flex-start; }
     .al-joined img { display: block; height: auto; box-shadow: 0 0 0 1px rgba(0,0,0,.28); }
     .al-strip { height: calc(var(--s) * 112px); flex: none; display: flex; gap: 8px; }
     .al-tile { flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: calc(var(--s) * 22px) minmax(0, 1fr); gap: 4px; padding: 6px; border: 0; border-radius: 6px; background: var(--panel); color: var(--text); text-align: left; }

@@ -84,6 +84,15 @@
 
   const kickOf = (u) => propsOf(u, (x) => typeof x.onKick === 'function', 6);
 
+  // the first useState of the component that renders el, e.g. on/off of Gartic's sound button
+  function stateOf(el) {
+    const key = el && Object.keys(el).find((k) => k.startsWith('__reactFiber$'));
+    const f = key && current(el[key]);
+    const comp = f && f.return && current(f.return);
+    const hook = comp && comp.memoizedState;
+    return hook && typeof hook.memoizedState === 'boolean' ? hook.memoizedState : null;
+  }
+
   function propsOf(el, test, depth = 12) {
     const key = el && Object.keys(el).find((k) => k.startsWith('__reactFiber$'));
     for (let f = key && current(el[key]), i = 0; f && i < depth; f = f.return && current(f.return), i++) {
@@ -237,6 +246,8 @@
     start() { const all = L.actions(); const b = all[all.length - 1]; if (b && all.length > 1) b.click(); },
     back() { const b = $('.lobby .button-back'); if (b) b.click(); },
     sound() { const b = $('.lobby .sound'); if (b) b.click(); },
+    soundOn() { return stateOf($('.lobby .sound')); },
+    stateOf,
     popup: () => !!$('.popup-wrapper'),
 
     // origin/lang/code, as Gartic builds it

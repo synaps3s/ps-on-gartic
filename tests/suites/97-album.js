@@ -181,4 +181,17 @@ module.exports = {
     t.ok(text.includes('Animation speed') && text.includes('Frames for this drawing'), 'the animation controls');
     t.ok(!text.includes('Joined drawings'), 'no joined drawings here');
   },
+
+  'joined drawings (Exquisite corpse): the tall picture keeps its shape and scrolls, it isn\'t squashed': async (t) => {
+    const g = t.page(await open());
+    const r = await g.ps(() => {
+      const c = document.createElement('canvas');
+      c.width = 200; c.height = 600;
+      const box = PsOnGartic.ui.el('div', { style: { position: 'fixed', left: '0', top: '0', width: '400px', height: '300px' } },
+        PsOnGartic.ui.el('div', { class: 'al-joined' }, PsOnGartic.ui.el('img', { src: c.toDataURL(), style: { width: '200px' } })));
+      PsOnGartic.ui.frame().append(box);
+      return new Promise((done) => setTimeout(() => { const img = box.querySelector('img'); done([img.getBoundingClientRect().width, img.getBoundingClientRect().height]); box.remove(); }, 200));
+    });
+    t.eq(r, [200, 600], 'as tall as it is');
+  },
 };

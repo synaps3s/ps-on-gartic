@@ -182,5 +182,22 @@
     s.set('theme', r.light ? 'dark' : 'light');
   }
 
-  ps.themes = { own, byId, builtIn, colours, resolve, picture, setFile, save, create, remove, dropPicture, code, fromCode, flip, isLight: () => resolve(s.get('theme')).light };
+  // the light/dark button of every screen: only between dark and light, so a Gartic theme or one of
+  // yours isn't swapped away by it (aria-disabled: a disabled button shows no tooltip)
+  const plain = () => { const id = s.get('theme'); return id === 'dark' || id === 'light' || (id !== 'gartic' && !byId(id)); };
+  function sync(b) {
+    const on = plain();
+    b.setAttribute('aria-disabled', String(!on));
+    b.classList.toggle('off', !on);
+    b.title = on ? ps.t(resolve(s.get('theme')).light ? 'bar.dark' : 'bar.light') : ps.t('bar.themeOnly');
+    b.setAttribute('aria-label', b.title);
+  }
+  function button() {
+    const b = ps.ui.el('button', { class: 'btn square theme-flip', onclick: () => { if (plain()) flip(); } }, ps.ui.icon('theme'));
+    sync(b);
+    return b;
+  }
+  ps.on('settings', () => { const f = ps.ui.frame && ps.ui.frame(); if (f) f.querySelectorAll('.theme-flip').forEach(sync); });
+
+  ps.themes = { button, own, byId, builtIn, colours, resolve, picture, setFile, save, create, remove, dropPicture, code, fromCode, flip, isLight: () => resolve(s.get('theme')).light };
 })();
