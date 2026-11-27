@@ -57,7 +57,7 @@ module.exports = {
     t.ok((await g.page.locator('.window table').first().innerText()).length > 0, 'numbers');
     await g.page.click('.window .choice:has-text("Report")');
     const report = await g.page.locator('.window textarea').inputValue();
-    t.ok(report.startsWith('Ps On Gartic 0.1.0 report'), 'report header');
+    t.ok(report.startsWith('Ps On Gartic 0.1.1 report'), 'report header');
     t.ok(report.includes('[settings]') && report.includes('boom'), 'report has settings and the error');
     await g.page.click('.window button:has-text("Copy report")');
     await g.page.waitForTimeout(200);
@@ -79,10 +79,10 @@ module.exports = {
     await g.page.click('.window .row:has-text("Hide the Gartic logo") .switch');
     t.eq(await g.ps(() => PsOnGartic.settings.get('hideLogo')), false, 'switch');
     await g.page.click('.window button:has-text("Put everything back")');
-    t.eq(await g.ps(() => [PsOnGartic.settings.get('theme'), PsOnGartic.settings.get('size')]), ['dark', 'L'], 'reset');
+    t.eq(await g.ps(() => [PsOnGartic.settings.get('theme'), PsOnGartic.settings.get('size')]), ['dark', 'M'], 'reset');
     await g.page.click('.window-head button[aria-label="Close"]');
     await g.page.click('header.bar button[aria-label="Changelog"]');
     const text = await g.page.locator('.window').innerText();
-    t.ok(text.includes('Version 0.1.0') && text.includes('made by synaps3s'), 'changelog and credits');
+    t.ok(text.includes('Version 0.1.1') && text.includes('made by synaps3s'), 'changelog and credits');
   },
 };

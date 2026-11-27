@@ -10,10 +10,10 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 
 ## What it does
 
-- **A bigger paper.** Gartic keeps the paper small. Here it fills all the space between the panels, and if you fold the panels away it gets bigger still.
+- **A bigger paper.** Gartic keeps the paper small, inside its notebook. Here only the white paper shows, on a clean background, filling all the space between the panels, and if you fold the panels away it gets bigger still.
 - **Tools in groups.** Pen and eraser, the shapes, the fill. Colour, size and opacity sit in a panel on the other side.
 - **Panels you can move and fold.** Tools on the left and colours on the right, or the other way round if you're left-handed. Each panel folds into a thin tab, and you can drag the colour panel to make it wider.
-- **Any colour, any size.** Gartic's palette, plus any colour you like, a colour picked from the screen, and your last eight colours. Sizes go from 1 to 100, not just Gartic's five.
+- **Any colour, any size.** Gartic's palette, plus any colour you like, a colour picked from the screen, and your last eight colours. Sizes go from 1 to 100, not just Gartic's five: drag the slider or type the number.
 - **Translated prompts.** If someone writes in a language you don't know, you get it in yours, with the original just above. More on this below.
 - **A reference window.** A picture to look at while you draw, in a small window you can move, resize and close. Only you see it.
 - **A grid** over the paper, in three sizes. Only you see it.
@@ -87,6 +87,7 @@ Everything is plain JavaScript that Chrome runs as it is: nothing is compiled or
 
 | Folder | What's in it |
 |---|---|
+| `bridge.js` | The only file on Chrome's side: tells the rest where the fonts are |
 | `core/` | The basics: settings, the log, the words of the interface |
 | `locales/` | The words in each language (only English for now) |
 | `gartic/` | Everything that knows about Gartic: where its buttons are, its connection to the server, the paper size |
@@ -125,5 +126,7 @@ The changes in each version are in [CHANGELOG.md](CHANGELOG.md), and in the Chan
 ## Credits
 
 Made by **synaps3s**. Logo and icons made for Ps On Gartic.
+
+Fonts: [Inter](https://github.com/rsms/inter) and [Space Grotesk](https://github.com/floriankarsten/space-grotesk), under the SIL Open Font License (the licences are in `extension/fonts/`).
 
 Ps On Gartic isn't made by or connected to Gartic Phone or Adobe Photoshop. Gartic Phone belongs to its owners.

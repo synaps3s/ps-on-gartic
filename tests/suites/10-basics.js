@@ -13,7 +13,7 @@ module.exports = {
       on: document.documentElement.classList.contains('ps-on'),
       errors: PsOnGartic.log.errors(),
     }));
-    t.eq(got, { version: '0.1.0', screen: 'draw', on: true, errors: 0 }, 'started');
+    t.eq(got, { version: '0.1.1', screen: 'draw', on: true, errors: 0 }, 'started');
   },
 
   'every word on screen comes from the language file': async (t) => {

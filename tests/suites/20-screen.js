@@ -2,7 +2,7 @@
 
 const { open } = require('../lib');
 
-const paper = (g) => g.ps(() => { const r = document.querySelector('.draw .book').getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; });
+const paper = (g) => g.ps(() => { const r = document.querySelector('.draw .core').getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; });
 const box = (g, sel) => g.page.locator(sel).first().boundingBox();
 
 module.exports = {
@@ -16,7 +16,18 @@ module.exports = {
     t.ok(p.t >= bar.y + bar.height, 'paper under the top bar');
     const middle = (tools.x + tools.width + side.x) / 2;
     t.ok(Math.abs((p.l + p.r) / 2 - middle) < 4, 'paper centred (' + Math.round((p.l + p.r) / 2) + ' vs ' + Math.round(middle) + ')');
-    t.ok(p.w > 860, 'paper bigger than Gartic makes it (' + Math.round(p.w) + ')');
+    t.ok(p.w > 1000, 'paper much bigger than Gartic makes it (' + Math.round(p.w) + ')');
+  },
+
+  'only the white paper shows: Gartic\'s notebook around it is covered': async (t) => {
+    const g = t.page(await open());
+    const p = await paper(g);
+    const at = (x, y) => g.ps(([x, y]) => { const e = document.elementFromPoint(x, y); return e.tagName === 'PS-ON-GARTIC' ? 'ours' : 'gartic'; }, [x, y]);
+    t.eq(await at((p.l + p.r) / 2, p.t - 6), 'ours', 'above the paper (Gartic\'s header)');
+    t.eq(await at((p.l + p.r) / 2, p.b + 6), 'ours', 'below the paper');
+    t.eq(await at(p.l - 6, (p.t + p.b) / 2), 'ours', 'left of the paper');
+    t.eq(await at(p.r + 6, (p.t + p.b) / 2), 'ours', 'right of the paper');
+    t.eq(await at((p.l + p.r) / 2, (p.t + p.b) / 2), 'gartic', 'the paper itself is Gartic\'s, to draw on');
   },
 
   'folding the panels makes the paper bigger, and they come back': async (t) => {

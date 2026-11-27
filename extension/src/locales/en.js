@@ -27,6 +27,9 @@ window.PsOnGartic.i18n.add('en', 'English', {
   'tool.ellb': 'Ellipse',
   'tool.ell': 'Filled ellipse',
   'tool.fil': 'Fill',
+  'tool.rect': 'Rectangle',
+  'tool.ellipse': 'Ellipse',
+  'tool.filled': 'Filled shapes',
 
   'panel.title': 'Colour and size',
   'panel.hide': 'Hide this panel',
@@ -36,7 +39,9 @@ window.PsOnGartic.i18n.add('en', 'English', {
   'colour.custom': 'Any colour',
   'colour.dropper': 'Pick a colour from the screen',
   'colour.recent': 'Recent',
+  'size.brush': 'Brush',
   'size.title': 'Size',
+  'size.type': 'Type a size',
   'size.value': 'Size {n}',
   'opacity.title': 'Opacity',
 

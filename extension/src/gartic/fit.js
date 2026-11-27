@@ -7,6 +7,8 @@
 // place, so instead we tell Gartic a different window height for a moment
 // while it handles a resize, and it picks the scale we want itself. Then
 // we slide its screen over so the paper sits in the middle of the free space.
+// Only the white paper is fitted: Gartic's notebook around it (the purple
+// frame, the header) goes under our panels.
 
 (() => {
   const ps = window.PsOnGartic;
@@ -50,18 +52,18 @@
       ps.fit.update();
     },
     update() {
-      const book = g.book(), box = g.screenBox();
-      if (!usable || !freeArea || !book || !box || realWidth.get.call(window) <= 640) { ps.fit.off(); return; }
+      const paper = g.core(), box = g.screenBox();
+      if (!usable || !freeArea || !paper || !box || !paper.offsetWidth || realWidth.get.call(window) <= 640) { ps.fit.off(); return; }
       on = true;
       const a = freeArea;
-      const scale = Math.min(a.w / book.offsetWidth, a.h / book.offsetHeight) * 0.97;
+      const scale = Math.min(a.w / paper.offsetWidth, a.h / paper.offsetHeight);
       if (Math.abs(scale - lastScale) > 0.001) {
         lastScale = scale;
         tellGartic(scale);
         ps.stats.set('paper scale', scale.toFixed(2));
       }
       requestAnimationFrame(() => {
-        const r = book.getBoundingClientRect();
+        const r = paper.getBoundingClientRect();
         const now = (box.style.translate || '0px 0px').split(' ').map(parseFloat);
         const dx = a.x + a.w / 2 - (r.left + r.width / 2);
         const dy = a.y + a.h / 2 - (r.top + r.height / 2);
@@ -73,9 +75,9 @@
     // for, ask again.
     check() {
       if (!on || !lastScale) return;
-      const book = g.book();
-      if (!book || !book.offsetWidth) return;
-      const real = book.getBoundingClientRect().width / book.offsetWidth;
+      const paper = g.core();
+      if (!paper || !paper.offsetWidth) return;
+      const real = paper.getBoundingClientRect().width / paper.offsetWidth;
       if (Math.abs(real - lastScale) / lastScale > 0.01) {
         ps.log.info('fit', 'Gartic changed the paper size, putting ours back');
         lastScale = 0;

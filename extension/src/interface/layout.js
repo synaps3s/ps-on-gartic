@@ -15,9 +15,11 @@
   const parts = {};
   let drag = null;
   let last = '';
+  let free = null; // the space between our bars and panels, where the paper goes
 
   function build() {
     ps.ui.mount();
+    parts.masks = [0, 1, 2, 3].map(() => el('div', { class: 'mask', 'aria-hidden': 'true' }));
     parts.grid = ps.grid.build();
     parts.bar = ps.topBar.build();
     parts.tools = ps.toolsPanel.build();
@@ -40,7 +42,7 @@
     parts.paperBar = ps.paperBar.build();
     parts.reference = ps.reference.build();
     parts.corner = el('button', { class: 'corner', onclick: () => s.set('mode', s.get('mode') === 'ps' ? 'classic' : 'ps') });
-    ps.ui.frame().append(parts.grid, parts.bar, parts.tools, parts.toolsTab, parts.side, parts.sideTab, parts.handle, parts.paperBar, parts.reference, parts.corner);
+    ps.ui.frame().append(...parts.masks, parts.grid, parts.bar, parts.tools, parts.toolsTab, parts.side, parts.sideTab, parts.handle, parts.paperBar, parts.reference, parts.corner);
     arrange();
     setInterval(ps.safe('layout', tick), 300);
   }
@@ -53,7 +55,8 @@
     document.documentElement.classList.toggle('ps-on', psMode);
     for (const k of ['bar', 'tools', 'toolsTab', 'side', 'sideTab', 'handle', 'paperBar', 'reference']) show(parts[k], psMode);
     show(parts.corner, onDraw);
-    if (!psMode) { show(parts.grid, false); ps.fit.set(null); placeCorner(); return; }
+    for (const m of parts.masks) show(m, psMode);
+    if (!psMode) { free = null; show(parts.grid, false); ps.fit.set(null); placeCorner(); return; }
 
     const W = document.documentElement.clientWidth, H = document.documentElement.clientHeight;
     const toolsSide = s.get('layout') === 'left' ? 'right' : 'left';
@@ -79,7 +82,24 @@
 
     const top = parts.bar.offsetHeight;
     const bottom = parts.paperBar.offsetHeight;
-    ps.fit.set({ x: left + 12, y: top + 12, w: W - left - right - 24, h: H - top - bottom - 24 });
+    free = { x: left, y: top, w: W - left - right, h: H - top - bottom };
+    const gap = 20;
+    ps.fit.set({ x: free.x + gap, y: free.y + gap, w: free.w - gap * 2, h: free.h - gap * 2 });
+    placeMasks();
+  }
+
+  // Everything around the paper (Gartic's notebook, its background) is
+  // covered with our own background, so only the white paper shows
+  function placeMasks() {
+    const r = ps.fit.paperRect();
+    if (!free || !r) return;
+    const box = (m, x, y, w, h) => Object.assign(m.style, { left: x + 'px', top: y + 'px', width: Math.max(0, w) + 'px', height: Math.max(0, h) + 'px' });
+    const [top, bottom, left, right] = parts.masks;
+    const x2 = free.x + free.w, y2 = free.y + free.h;
+    box(top, free.x, free.y, free.w, r.top - free.y);
+    box(bottom, free.x, r.bottom, free.w, y2 - r.bottom);
+    box(left, free.x, r.top, r.left - free.x, r.height);
+    box(right, r.right, r.top, x2 - r.right, r.height);
   }
 
   function placeCorner() {
@@ -106,6 +126,7 @@
     }
     if (!ps.gartic.book()) return;
     ps.fit.check();
+    placeMasks();
     placeCorner();
     ps.grid.place(s.get('mode') === 'ps' ? ps.fit.paperRect() : null);
     ps.topBar.update();

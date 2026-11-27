@@ -51,7 +51,9 @@
     frame = el('div', { class: 'ps' });
     root.append(frame);
     document.documentElement.append(host);
-    const page = el('style', { id: 'ps-on-gartic-page' }, ps.styles.page);
+    const base = document.documentElement.dataset.psOnGarticBase || '';
+    const page = el('style', { id: 'ps-on-gartic-page' }, ps.styles.page + (base ? ps.styles.fonts(base) : ''));
+    if (!base) ps.log.warn('interface', 'Could not find the extension\'s fonts, using the system ones');
     (document.head || document.documentElement).append(page);
     theme();
     return root;

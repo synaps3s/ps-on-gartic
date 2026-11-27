@@ -9,11 +9,12 @@
     mode: 'ps',                 // 'ps': our screen, 'classic': Gartic as it comes
     theme: 'dark',              // 'dark', 'light', 'gartic'
     accent: '#7c5cff',
-    size: 'L',                  // buttons and text: 'S', 'M', 'L', 'XL'
+    size: 'M',                  // buttons and text: 'S', 'M', 'L', 'XL'
     layout: 'right',            // panels on the 'right' (tools left), or 'left' for left-handed
     toolsOpen: true,
     panelsOpen: true,
-    panelsWidth: 300,
+    panelsWidth: 320,
+    filledShapes: false,
     hideLogo: true,
     tabIcon: true,
     translate: true,

@@ -11,7 +11,10 @@ const OUT = path.join(__dirname, 'output');
 
 function writePage() {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension', 'manifest.json'), 'utf8'));
-  const tags = manifest.content_scripts[0].js.map((f) => '<script src="../../extension/' + f + '"></script>').join('\n');
+  const main = manifest.content_scripts.find((c) => c.world === 'MAIN');
+  // what src/bridge.js does in Chrome: say where the extension's files are
+  const bridge = '<script>document.documentElement.dataset.psOnGarticBase = "../../extension/";</script>';
+  const tags = bridge + main.js.map((f) => '<script src="../../extension/' + f + '"></script>').join('\n');
   const html = fs.readFileSync(path.join(MOCK, 'gartic.html'), 'utf8').replace('<!-- extension -->', tags);
   fs.writeFileSync(path.join(MOCK, 'page.html'), html);
 }

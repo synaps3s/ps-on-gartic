@@ -26,5 +26,6 @@ window.PsOnGartic.icons = {
   save: { d: 'M12 4v11 M7 10l5 5 5-5 M5 20h14' },
   trash: { d: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13' },
   dropper: { d: 'M15 4l5 5-2 2-5-5z M13 6l-8 8v4h4l8-8' },
+  filled: { d: 'M4 4h16v16H4z M4 20L20 4 M4 14l10-10 M10 20l10-10' },
   classic: { d: 'M4 4h16v16H4z M4 9h16 M9 9v11' },
 };

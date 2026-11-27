@@ -3,6 +3,17 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.1.1',
+    date: '2026-11-27',
+    changes: [
+      'Only the white paper shows now, much bigger, on a clean background: Gartic\'s notebook, its header and its background are covered',
+      'Type the size you want, from 1 to 100, next to the size slider',
+      'Sliders no longer jump or stop while you drag them',
+      'Rectangle and ellipse are one button each, with a Filled switch, and the eyedropper sits next to the fill',
+      'A tidier look: Inter and Space Grotesk fonts (they come with the extension), a neater palette, the same sizes and spacing as the design',
+    ],
+  },
+  {
     version: '0.1.0',
     date: '2026-11-27',
     changes: [
