@@ -1,0 +1,22 @@
+// What changed in each version. The newest goes on top.
+// The Changelog window shows this list, and CHANGELOG.md says the same.
+
+window.PsOnGartic.changelog = [
+  {
+    version: '0.1.0',
+    date: '2026-11-27',
+    changes: [
+      'A new drawing screen on top of Gartic: tools on one side, colour and size on the other, the paper as big as the window allows',
+      'Both side panels fold away, and the colour panel can be made wider or narrower',
+      'Classic button on the paper: back to plain Gartic for quick rounds, and back again',
+      'Prompts translated into your language, right inside Chrome, with the original under it',
+      'Reference window: a picture only you can see, to move, resize and close',
+      'Grid over the paper, in three sizes, only on your screen',
+      'Themes (dark, light, Gartic), a main colour of your choice and four sizes for buttons and text',
+      'The Gartic logo behind the paper can be hidden',
+      'Our own icon on Gartic\'s browser tab',
+      'Pieces go out at the pace Gartic\'s server takes them, so nothing goes missing from the album',
+      'Debug window: everything the extension did, numbers about what was sent, and a report to copy or save',
+    ],
+  },
+];

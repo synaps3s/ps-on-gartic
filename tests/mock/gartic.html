@@ -1,0 +1,97 @@
+<!doctype html><html><head><meta charset=utf-8><title>Fake Gartic</title>
+<script>
+// No server: whatever the extension finally sends is recorded here, with the time
+window.__sent = [];
+WebSocket.prototype.send = function (d) { window.__sent.push([performance.now(), d]); };
+</script>
+<!-- extension -->
+<script src="fake-gartic.js"></script><style>.tools>div{display:flex;flex-wrap:wrap;gap:7px 0;justify-content:space-between}
+.tool.jsx-t1{position:relative;width:46px;height:50px;border:2px #CD4E75 solid;border-radius:7px;background:transparent;display:flex;align-items:center;justify-content:center}
+.tool.jsx-t1.sel{border-color:#fff}.tool.pen::after{content:"P";color:#fff}.tool.ers::after{content:"E";color:#fff}.tool.dropper::after{content:"D";color:#fff}.tool.undo::after{content:"U";color:#fff}.tool.redo::after{content:"R";color:#fff}
+.thickness{width:28px;height:28px;border-radius:50%;margin:8px}.thickness.sel{background:#fff}</style><script>
+function V(){var t=window.innerWidth<1920?180:320,e=(window.innerWidth-t)/1150;if(766*e>window.innerHeight)e=window.innerHeight/766;
+var s=document.querySelector('.screen'); if(s) s.style.transform='scale('+e+')';}
+window.addEventListener('resize',V,false);document.addEventListener('DOMContentLoaded',V);</script></head><body><style>
+*{margin:0;line-height:1;font-family:sans-serif}
+html,body,#__next{width:100%;height:100%}
+body{background:linear-gradient(200deg,#5c09be,#cf305d);margin:0;overflow:hidden}
+#__next{display:flex;flex-direction:row}
+.side{position:relative;padding:10px;min-height:600px;display:flex;align-items:center;justify-content:center}
+.side>div{width:160px;height:600px;background:#0003}
+#content{flex:1;position:relative;display:flex}
+.screen{border:4px rgba(29,29,27,.15) solid;border-radius:12px;position:absolute;top:50%;left:50%;margin-left:-545px;margin-top:-353px;width:1082px;height:698px;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.screen>div{width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.draw{position:relative;flex:1;align-self:stretch;display:flex;flex-direction:row;align-items:center}
+.step{min-width:86px;position:absolute;top:20px;left:20px;color:#fff;font-size:41px;height:60px}
+.time{position:absolute;top:20px;right:20px;width:66px;height:66px;border-radius:50%;background:#0004}
+.colors{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.colors .content{display:flex;flex-wrap:wrap;gap:7px 5px;align-content:flex-start;padding:10px 8px;width:106px;height:340px;border-radius:9px;background:rgba(94,24,51,.6);border:2px rgba(255,110,153,.3) solid}
+.center{padding:35px 0 25px;display:flex;flex-direction:column;align-self:stretch;justify-content:space-between}
+.book{position:relative;display:flex;flex-direction:column;width:770px;height:556px;border-radius:14px;border:2px #170557 solid;background:#301A6B}
+.book:before{content:"";width:518px;height:59px;left:50%;transform:translatex(-50%);top:-20px;position:absolute;background:#ccc8;z-index:4}
+.header{background:#5322A0;height:103px;border-radius:12px 12px 0 0;display:flex;flex-direction:column;align-items:center;position:relative;z-index:2}
+.logo{margin:0 0 6px;padding:2px 0;width:178px;height:39px;background:#fff3}
+.header button{position:absolute;top:10px;width:30px;height:30px}
+.download{left:15px}.sound{right:15px}
+h4{font-size:16px;color:#5BFFB6;margin:0 0 2px;text-align:center}
+h3{font-size:24px;color:#fff;line-height:27px;text-align:center}
+.core{position:relative;display:flex;flex:1;margin:0 6px 25px;background:#fff;border-radius:0 0 12px 12px;box-shadow:0 2px 0 0 #C4C4C4,0 4px 0 0 #FFF,0 6px 0 0 #C4C4C4,0 8px 0 0 #FFF,0 18px 0 0 #160C30;overflow:hidden}
+.drawing{display:flex;flex:1;position:relative}
+.drawingContainer{position:relative}
+.drawingContainer canvas{position:absolute;width:758px;height:424px;background:transparent}
+.bottom{display:flex;height:60px;flex-direction:row;align-items:center;justify-content:space-between}
+.options{width:550px;height:50px;padding:5px;border-radius:10px;background:rgba(94,24,51,.6)}
+.donebtn{width:190px;height:45px;background:#e7d0ff;border-radius:8px}
+.tools{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.tools>div{padding:8px;width:106px;height:298px;border-radius:9px;background:rgba(94,24,51,.6);border:2px rgba(255,110,153,.3) solid}
+.colors .color{width:28px;height:29px;border:2px solid rgb(67,17,31);border-radius:5px;cursor:pointer;box-sizing:border-box}.colors .color.sel{box-shadow:0 0 0 2px #fff}.colors input{width:102px;height:40px}.options>div{display:flex;align-items:center}.bxopacity input{width:140px;margin-left:12px}
+</style>
+<div id="__next"><div class="side"><div></div></div><div id="content"><div class="screen" style="transform:scale(1)"><div><div class="draw">
+<div class="step"><p>1/4</p><div class="check"><i></i><p>0/4</p></div></div><div class="time"></div>
+<div class="colors"><div class="content"><div class="color" data-c="#000000" style="background:#000000"></div><div class="color" data-c="#666666" style="background:#666666"></div><div class="color" data-c="#0050cd" style="background:#0050cd"></div><div class="color" data-c="#ffffff" style="background:#ffffff"></div><div class="color" data-c="#aaaaaa" style="background:#aaaaaa"></div><div class="color" data-c="#26c9ff" style="background:#26c9ff"></div><div class="color" data-c="#017420" style="background:#017420"></div><div class="color" data-c="#990000" style="background:#990000"></div><div class="color" data-c="#964112" style="background:#964112"></div><div class="color" data-c="#11b03c" style="background:#11b03c"></div><div class="color" data-c="#ff0013" style="background:#ff0013"></div><div class="color" data-c="#ff7829" style="background:#ff7829"></div><div class="color" data-c="#b0701c" style="background:#b0701c"></div><div class="color" data-c="#99004e" style="background:#99004e"></div><div class="color" data-c="#cb5a57" style="background:#cb5a57"></div><div class="color" data-c="#ffc126" style="background:#ffc126"></div><div class="color" data-c="#ff008f" style="background:#ff008f"></div><div class="color" data-c="#feafa8" style="background:#feafa8"></div><input type="color" value="#cc0044"></div></div>
+<div class="center"><div class="book"><div class="header"><button class="download"></button><button class="sound"></button><div class="logo"></div><h4>HEY, IT'S TIME TO DRAW!</h4><h3>UN GATTO CHE GUIDA UNA MOTO</h3></div>
+<div class="core"><div class="drawing"><div class="drawingContainer"><canvas></canvas></div></div></div></div>
+<div class="bottom"><div class="options"><div><button class="thickness"></button><button class="thickness sel"></button><button class="thickness"></button><button class="thickness"></button><button class="thickness"></button><span class="bxopacity"><input type="range" min="1" max="10" step="1" value="10"></span></div></div><div class="donebtn"></div></div></div>
+<div class="tools"><div class="jsx-t1">
+<button class="jsx-t1 tool pen pick sel" data-t="pen"></button><button class="jsx-t1 tool ers pick" data-t="ers"></button>
+<button class="jsx-t1 tool rec pick" data-t="rec"></button><button class="jsx-t1 tool ell pick" data-t="ell"></button>
+<button class="jsx-t1 tool dropper pick" data-t="dropper"></button>
+<button class="jsx-t1 tool undo"></button><button class="jsx-t1 tool redo"></button></div></div>
+</div></div></div></div></div>
+</body></html><script>
+// Demo only: draw the strokes the fake Gartic received, at Gartic's real
+// line width (sizes are in 1516x848 paper pixels, shown at half size)
+(function () {
+  const strokes = [];
+  let seen = 0;
+  function frame() {
+    const c = document.querySelector('.drawingContainer canvas');
+    if (c && window.__g) {
+      const r = c.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+      const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+      if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+      const x = c.getContext('2d');
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.clearRect(0, 0, W, H);
+      x.setTransform(dpr, 0, 0, dpr, -r.left * dpr, -r.top * dpr);
+      x.lineCap = 'round'; x.lineJoin = 'round';
+      for (const d of __g.cur ? [...__g.data, __g.cur] : __g.data) {
+        // like Gartic: one path per piece, one opacity for the whole piece,
+        // corners smoothed with curves through the midpoints
+        x.globalAlpha = d[0] === 'ers' ? 1 : (d.op || 10) / 10;
+        x.strokeStyle = x.fillStyle = d[0] === 'ers' ? '#fff' : (d.color || '#000');
+        x.lineWidth = d[1] * r.height / 848 * (d[0] === 'ers' ? 2 : 1);
+        if (d[0] === 'rec') { const e = d[d.length - 1]; x.fillRect(Math.min(d[2][0], e[0]), Math.min(d[2][1], e[1]), Math.abs(e[0] - d[2][0]), Math.abs(e[1] - d[2][1])); continue; }
+        if (d.length === 3) { x.beginPath(); x.arc(d[2][0], d[2][1], x.lineWidth / 2, 0, 2 * Math.PI); x.fill(); continue; }
+        x.beginPath(); x.moveTo(d[2][0], d[2][1]);
+        let t = d[2];
+        for (let i = 3; i < d.length; i++) { const n = t; t = d[i]; x.quadraticCurveTo(n[0], n[1], (n[0] + t[0]) / 2, (n[1] + t[1]) / 2); }
+        x.lineTo(t[0], t[1]);
+        x.stroke();
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>

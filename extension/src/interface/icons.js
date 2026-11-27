@@ -1,0 +1,30 @@
+// The icons, drawn as lines on a 24 x 24 grid.
+// "fill" ones are solid shapes instead of outlines.
+
+window.PsOnGartic.icons = {
+  pen: { d: 'M4 20c2 0 4-1 4-3a2 2 0 0 0-4 0c0 1-1 2-2 2 M8 15 19 4a1.5 1.5 0 0 1 2 2L10 17' },
+  ers: { d: 'M8 20h12 M4 15l9-9 6 6-7 7H8z M9 10l6 6' },
+  lin: { d: 'M5 19L19 5' },
+  reb: { d: 'M4 6h16v12H4z' },
+  rec: { d: 'M4 6h16v12H4z', fill: true },
+  ellb: { d: 'M12 5c4.5 0 8 3.1 8 7s-3.5 7-8 7-8-3.1-8-7 3.5-7 8-7z' },
+  ell: { d: 'M12 5c4.5 0 8 3.1 8 7s-3.5 7-8 7-8-3.1-8-7 3.5-7 8-7z', fill: true },
+  fil: { d: 'M5 11l7-7 7 7-7 7z M5 11h14 M20 15s2 2.2 2 3.5a2 2 0 0 1-4 0c0-1.3 2-3.5 2-3.5z' },
+  undo: { d: 'M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3' },
+  redo: { d: 'M15 14l5-5-5-5 M20 9H10a6 6 0 0 0 0 12h3' },
+  check: { d: 'M5 12l5 5 9-10' },
+  close: { d: 'M6 6l12 12 M18 6L6 18' },
+  left: { d: 'M15 6l-6 6 6 6' },
+  right: { d: 'M9 6l6 6-6 6' },
+  translate: { d: 'M4 5h8 M8 3v2 M6 5c0 4 3 7 6 8 M11 5c-1 4-4 7-7 8 M13 20l4-9 4 9 M14.5 17h5' },
+  grid: { d: 'M4 4h16v16H4z M4 9.3h16 M4 14.6h16 M9.3 4v16 M14.6 4v16' },
+  picture: { d: 'M4 5h16v14H4z M4 15l5-5 4 4 3-3 4 4 M15.5 8.5h.01' },
+  settings: { d: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M4.9 4.9l2.1 2.1 M17 17l2.1 2.1 M4.9 19.1L7 17 M17 7l2.1-2.1' },
+  debug: { d: 'M9 9h6v8a3 3 0 0 1-6 0z M9 6a3 3 0 0 1 6 0v3H9z M4 13h5 M15 13h5 M5 8l4 2 M19 8l-4 2 M5 19l4-2 M19 19l-4-2' },
+  changes: { d: 'M5 6h14 M5 12h14 M5 18h9' },
+  copy: { d: 'M8 8h12v12H8z M4 16V4h12' },
+  save: { d: 'M12 4v11 M7 10l5 5 5-5 M5 20h14' },
+  trash: { d: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13' },
+  dropper: { d: 'M15 4l5 5-2 2-5-5z M13 6l-8 8v4h4l8-8' },
+  classic: { d: 'M4 4h16v16H4z M4 9h16 M9 9v11' },
+};

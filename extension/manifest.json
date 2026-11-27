@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "description": "__MSG_description__",
+  "version": "0.1.0",
+  "default_locale": "en",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://garticphone.com/*", "https://*.garticphone.com/*"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "js": [
+        "src/core/app.js",
+        "src/core/log.js",
+        "src/core/i18n.js",
+        "src/locales/en.js",
+        "src/core/settings.js",
+        "src/changelog.js",
+
+        "src/gartic/page.js",
+        "src/gartic/socket.js",
+        "src/gartic/controls.js",
+        "src/gartic/fit.js",
+
+        "src/features/translate.js",
+        "src/features/hide-logo.js",
+        "src/features/tab-icon.js",
+
+        "src/interface/icons.js",
+        "src/interface/logo.js",
+        "src/interface/styles.js",
+        "src/interface/dom.js",
+        "src/interface/windows.js",
+        "src/interface/top-bar.js",
+        "src/interface/tools-panel.js",
+        "src/interface/side-panel.js",
+        "src/interface/paper-bar.js",
+        "src/interface/reference.js",
+        "src/interface/grid.js",
+        "src/interface/settings-window.js",
+        "src/interface/debug-window.js",
+        "src/interface/changelog-window.js",
+        "src/interface/layout.js",
+
+        "src/start.js"
+      ]
+    }
+  ]
+}
