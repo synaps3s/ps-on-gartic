@@ -76,15 +76,15 @@ The gear in the top bar opens the settings, one section at a time:
 
 It isn't on the Chrome Web Store yet, so for now it goes in by hand:
 
-1. Download this folder (on GitHub: **Code → Download ZIP**, then unzip it).
+1. Download the zip of the [latest release](https://github.com/synaps3s/ps-on-gartic/releases/latest) (`ps-on-gartic-<version>.zip`, under **Assets**) and unzip it.
 2. In Chrome, open `chrome://extensions`.
 3. Turn on **Developer mode**, top right.
-4. Click **Load unpacked** and pick the **`extension`** folder inside it.
+4. Click **Load unpacked** and pick the unzipped **`ps-on-gartic-<version>`** folder.
 5. Open Gartic Phone, or reload it if it was already open.
 
 If you also use my other extension, Gartic Big Canvas, turn it off: both try to resize the paper and they get in each other's way.
 
-To update: replace the folder with the new one, then press the round arrow on Ps On Gartic in `chrome://extensions` and reload Gartic.
+To update: download the zip of the new release and copy what's inside its folder into the folder you loaded the first time (Chrome keeps loading from that one), then press the round arrow on Ps On Gartic in `chrome://extensions` and reload Gartic. Every version is listed under [Releases](https://github.com/synaps3s/ps-on-gartic/releases).
 
 ## How I built it, and why
 
