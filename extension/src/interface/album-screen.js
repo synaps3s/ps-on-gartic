@@ -507,10 +507,10 @@
     shown = { key, size };
     if (!c && st.gated) {
       const { w, h } = paperBox(st.width);
-      p.stage.replaceChildren(el('div', { class: 'al-paper text', style: { width: w + 'px', height: h + 'px' } }, el('div', { class: 'said quiet' }, ps.t('album.stream.waiting')), el('div', { class: 'orig' }, ps.t('album.stream.waiting.note'))));
+      p.stage.replaceChildren(el('div', { class: 'al-paper text msg', style: { width: w + 'px', height: h + 'px' } }, el('div', { class: 'said quiet' }, ps.t('album.stream.waiting')), el('div', { class: 'orig' }, ps.t('album.stream.waiting.note'))));
       return;
     }
-    if (!c) { p.stage.replaceChildren(el('div', { class: 'al-paper text' }, el('div', { class: 'said quiet' }, ps.t('album.firstComing')))); return; }
+    if (!c) { p.stage.replaceChildren(el('div', { class: 'al-paper text msg' }, el('div', { class: 'said quiet' }, ps.t('album.firstComing')))); return; }
     if (c.extra === 'animation') { showAnimation(); return; }
     if (c.extra === 'result') { showJoined(); return; }
     const { w, h } = paperBox(st.width);
@@ -529,7 +529,7 @@
       return;
     }
     if (item.type === B().TYPE.text) { paper.classList.add('text'); drawText(paper, item); return; }
-    if (!item.data) { paper.classList.add('text'); paper.append(el('div', { class: 'said quiet' }, ps.t('album.loading'))); return; }
+    if (!item.data) { paper.classList.add('text', 'msg'); paper.append(el('div', { class: 'said quiet' }, ps.t('album.loading'))); return; }
     const dpr = window.devicePixelRatio || 1;
     const canvas = el('canvas', { class: 'al-art' });
     canvas.width = Math.round(w * dpr);

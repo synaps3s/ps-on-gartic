@@ -92,7 +92,7 @@ window.PsOnGartic.styles = {
     .mask { position: absolute; background: var(--desk); }
     /* a theme's picture: one picture across the desk pieces (fixed), the paper itself never covered */
     /* the Gartic theme: its desk, its chunky buttons with the dark outline, mint titles, its Nunito (loaded by Gartic's page) */
-    .theme-gartic .mask, .theme-gartic .lb-desk { background: var(--gartic-desk) fixed; }
+    .theme-gartic .mask, .theme-gartic .lb-desk, .theme-gartic .cd-desk { background: var(--gartic-desk) fixed; }
     .theme-gartic .btn.main { background: linear-gradient(180deg, #fbf6ff 0%, #e7d0ff 94%); color: #201255; border: 2px solid #201255; border-radius: 10px; box-shadow: 0 2px 0 rgba(0,0,0,.35); font-family: "Black", "Ps Atkinson", sans-serif; letter-spacing: .02em; text-transform: uppercase; }
     .theme-gartic .btn.main:hover { background: linear-gradient(180deg, #ffffff 0%, #efe0ff 94%); }
     .theme-gartic .btn.line, .theme-gartic .pick { border-radius: 8px; }
@@ -121,12 +121,14 @@ window.PsOnGartic.styles = {
     .countdown { position: absolute; inset: 0; display: grid; grid-template-rows: calc(var(--s) * 58px) minmax(0, 1fr); background: var(--bar); }
     .countdown > .bar { position: static; }
     .cd-desk { background: var(--desk); display: flex; align-items: center; justify-content: center; padding: 40px; }
-    .cd-paper { width: min(100%, calc((100vh - 140px) * 1516 / 848)); aspect-ratio: 1516 / 848; background: #fff; color: #1b1b1b; box-shadow: 0 0 0 1px rgba(0,0,0,.28), 0 14px 30px -14px rgba(0,0,0,.6); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+    /* a message, not a drawing: in the theme's colours (the paper stays white only for drawings and sentences) */
+    .cd-paper { width: min(100%, calc((100vh - 140px) * 1516 / 848)); aspect-ratio: 1516 / 848; background: var(--panel); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 14px 30px -14px rgba(0,0,0,.6); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
     .cd-num { font-size: clamp(90px, 20vh, 220px); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
     .cd-num.go { font-size: clamp(48px, 9vh, 110px); }
-    .cd-note { font-size: calc(var(--s) * 18px); color: #666; }
-    .cd-bar { width: min(320px, 40%); height: 6px; border-radius: 3px; background: #e4e4e4; overflow: hidden; }
-    .cd-bar i { display: block; height: 100%; width: 0; background: #1b1b1b; }
+    .cd-note { font-size: calc(var(--s) * 18px); color: var(--muted); }
+    .cd-bar { width: min(320px, 40%); height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; }
+    .cd-bar i { display: block; height: 100%; width: 0; background: var(--text); }
+    .theme-gartic .cd-num { font-family: "Black", "Ps Atkinson", sans-serif; color: #5cffb6; text-shadow: 0 4px 0 #201255; }
     .health { position: absolute; right: 16px; bottom: calc(var(--s) * 60px); z-index: 30; width: min(420px, calc(100vw - 32px)); padding: 12px 14px; border-radius: 8px; background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: 0 0 0 2px #d9a400, 0 18px 40px -12px rgba(0,0,0,.7); }
     .health-head { display: flex; align-items: center; gap: 8px; }
     .health-head b { flex: 1; font-size: calc(var(--s) * 15px); }
@@ -632,6 +634,11 @@ window.PsOnGartic.styles = {
     .al-paper .said.quiet { font-size: calc(var(--s) * 20px); font-weight: 400; color: #666; }
     .al-paper .orig { font-size: calc(var(--s) * 17px); color: #666; }
     .al-paper .orig b { font-weight: 600; color: #8a8a8a; margin-right: 7px; }
+    .al-paper.msg { background: var(--panel); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 14px 30px -14px rgba(0,0,0,.6); }
+    .al-paper.msg .said.quiet, .al-paper.msg .orig, .al-paper.msg p, .al-paper.msg small { color: var(--muted); }
+    .al-paper.msg svg.icon { color: var(--text); }
+    .al-paper.msg .tu-check-bar { background: var(--soft); }
+    .al-paper.msg .tu-check-bar i { background: var(--text); }
     .al-art { display: block; width: 100%; height: 100%; }
     .al-intro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 0 9%; text-align: center; background: #111; color: #fff; }
     .al-intro small { font-size: calc(var(--s) * 18px); color: #bdbdbd; }

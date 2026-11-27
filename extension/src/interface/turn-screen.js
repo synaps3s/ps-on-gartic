@@ -308,7 +308,7 @@
       stopShown();
       p.checkBar = el('i');
       p.checkLeft = el('small');
-      p.paper = el('div', { class: 'al-paper tu-check' }, icon('moderate'),
+      p.paper = el('div', { class: 'al-paper tu-check msg' }, icon('moderate'),
         el('h1', null, ps.t('turns.mod.title')), el('p', null, ps.t('turns.mod.note')),
         el('span', { class: 'tu-check-bar' }, p.checkBar), p.checkLeft);
       p.desk.replaceChildren(caption('turns.cap.mod', 'turns.cap.mod.note'), el('div', { class: 'al-stage tu-stage' }, p.paper));

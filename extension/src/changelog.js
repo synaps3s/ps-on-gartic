@@ -2,6 +2,13 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.20.2',
+    date: '2026-11-27',
+    changes: [
+      'The screens that are messages, not drawings, follow the theme: the countdown, "The first page is on its way", a page still on its way, the streamer\'s wait and the moderator\'s check. The white paper stays for drawings and sentences',
+    ],
+  },
+  {
     version: '0.20.1',
     date: '2026-11-27',
     changes: [

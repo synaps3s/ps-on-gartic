@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.2 (2026-11-27)
+
+- The screens that are messages, not drawings, follow the theme: the countdown, "The first page is on its way", a page still on its way, the streamer's wait and the moderator's check. The white paper stays for drawings and sentences
+
 ## 0.20.1 (2026-11-27)
 
 - Long nicknames with no spaces stay inside the album tiles and the game tiles, and the titles at the top keep to one line
