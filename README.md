@@ -6,6 +6,8 @@ A Chrome extension I made for [Gartic Phone](https://garticphone.com). It puts a
 
 It doesn't change the game. Nobody else needs it to see your drawings, and it can't do anything a player couldn't do by hand.
 
+[What it does](#what-it-does) · [Settings](#settings) · [How to install](#how-to-install) · [How I built it](#how-i-built-it-and-why) · [Debug](#debug) · [What's inside](#whats-inside) · [What's next](#whats-next) · [Credits](#credits)
+
 ![The drawing screen with Ps On Gartic](docs/images/screen-dark.png)
 
 ## What it does
