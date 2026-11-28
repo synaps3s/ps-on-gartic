@@ -1,9 +1,11 @@
-// Themes: Ps On Gartic's (dark, light) and your own, made of five colours and a picture.
+// Themes: Ps On Gartic's (dark, light) and your own, made of five colours and a picture, plus
+// the looks, animations and layout of interface/theme-fx.js.
 // The picture goes behind Ps On Gartic's screens only, never on the paper: it isn't part of
-// the drawing and isn't sent. A picture from your computer stays in this browser (localStorage,
-// made smaller); one from a link travels with the theme's code.
+// the drawing and isn't sent. A picture or video from your computer stays in this browser
+// (IndexedDB; older ones in localStorage); one from a link travels with the theme's code.
 //   { id, name, base: 'dark' | 'light', c: { bar, panel, desk, text, strong },
-//     bg: { link?, where: 'desk' | 'all', fit: 'fill' | 'fit' | 'tile', dim, blur, see } | null }
+//     bg: { link? | file?, kind: 'image' | 'video', animated, where: 'desk' | 'all', fit: 'fill' | 'fit' | 'tile', dim, blur, see } | null,
+//     style, fx, layout }
 
 (() => {
   const ps = window.PsOnGartic;
@@ -58,18 +60,22 @@
       return { id: name, light: name === 'light', vars: ps.styles.themes[name], bg: null, special: name === 'gartic' ? 'gartic' : null };
     }
     const t = byId(id);
-    return { id: t.id, light: t.base === 'light', vars: colours(t), bg: t.bg && (t.bg.link || localStorage.getItem(PICTURE + t.id)) ? t.bg : null, theme: t };
+    return { id: t.id, light: t.base === 'light', vars: colours(t), bg: t.bg && (t.bg.link || t.bg.file || localStorage.getItem(PICTURE + t.id)) ? t.bg : null, theme: t };
   }
 
   // the picture, already darker and blurred: drawn once, kept while the theme stays the same
   const cache = new Map();
   function source(theme) {
-    if (!theme.bg) return null;
-    return theme.bg.link || localStorage.getItem(PICTURE + theme.id);
+    if (!theme.bg) return Promise.resolve(null);
+    if (theme.bg.link || theme.bg.file) return ps.themeFx.urlOf(theme.bg);
+    return Promise.resolve(localStorage.getItem(PICTURE + theme.id));
   }
+  // a video has no still picture here: the desk shows its colour where the video can't play
   function picture(theme) {
-    const src = source(theme);
-    if (!src) return Promise.resolve(null);
+    if (!theme.bg || theme.bg.kind === 'video') return Promise.resolve(null);
+    return source(theme).then((src) => (src ? still(theme, src) : null));
+  }
+  function still(theme, src) {
     const key = [theme.id, src.length, src.slice(-40), theme.bg.dim || 0, theme.bg.blur || 0].join('|');
     if (cache.has(key)) return cache.get(key);
     const job = new Promise((done) => {
@@ -97,32 +103,25 @@
     return job;
   }
 
-  // a picture from your computer, made smaller so it fits in this browser
-  function setFile(id, file) {
-    return new Promise((done) => {
-      const url = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = () => {
-        const k = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
-        const c = document.createElement('canvas');
-        c.width = Math.round(img.naturalWidth * k);
-        c.height = Math.round(img.naturalHeight * k);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(url);
-        try {
-          localStorage.setItem(PICTURE + id, c.toDataURL('image/jpeg', 0.85));
-        } catch (_) {
-          ps.log.warn('themes', 'The picture is too big to keep in this browser');
-          done(false);
-          return;
-        }
-        const t = byId(id);
-        if (t) save({ ...t, bg: { where: 'desk', fit: 'fill', dim: 20, blur: 0, see: 85, ...(t.bg || {}), link: null } });
-        done(true);
-      };
-      img.onerror = () => { URL.revokeObjectURL(url); done(false); };
-      img.src = url;
-    });
+  const animatedType = (type) => /^image\/(gif|webp|apng)$/.test(type);
+  const BG = { where: 'desk', fit: 'fill', dim: 20, blur: 0, see: 85 };
+
+  // a picture or video from your computer, kept in this browser; false if it's too big
+  async function setFile(id, file) {
+    const ref = await ps.themeFx.keep(file).catch(() => null);
+    if (!ref || ref.tooBig) { if (ref) ps.log.warn('themes', 'The file is too big to keep in this browser'); return false; }
+    localStorage.removeItem(PICTURE + id);
+    const t = byId(id);
+    if (t) save({ ...t, bg: { ...BG, ...(t.bg || {}), link: null, file: ref.file, kind: ref.kind, animated: animatedType(file.type) } });
+    ps.themeFx.tidy();
+    return true;
+  }
+  function setLink(id, url) {
+    const t = byId(id);
+    if (!t || !/^https?:\/\//.test(url)) return;
+    localStorage.removeItem(PICTURE + id);
+    save({ ...t, bg: { ...BG, ...(t.bg || {}), file: null, link: url, kind: ps.themeFx.linkKind(url), animated: /\.(gif|webp|apng)(\?|#|$)/i.test(url) } });
+    ps.themeFx.tidy();
   }
 
   function save(theme) {
@@ -138,10 +137,12 @@
     const t = {
       // from the Gartic theme: its colours, on the dark base
       id: 't' + Date.now().toString(36), name: ps.t('theme.newName'), base: f ? f.base : from === 'light' ? 'light' : 'dark',
-      c: f ? { ...f.c } : baseColours(from), bg: f && f.bg ? { ...f.bg } : null, ...(extra || {}),
+      c: f ? { ...f.c } : baseColours(from), bg: f && f.bg ? { ...f.bg } : null,
+      style: f && f.style ? { ...f.style } : null, fx: f && f.fx ? JSON.parse(JSON.stringify(f.fx)) : null, layout: f && f.layout ? { ...f.layout } : null,
+      ...(extra || {}),
     };
     const pic = f && localStorage.getItem(PICTURE + f.id);
-    if (pic && !t.bg.link) { try { localStorage.setItem(PICTURE + t.id, pic); } catch (_) { t.bg = null; } }
+    if (pic && t.bg && !t.bg.link && !t.bg.file) { try { localStorage.setItem(PICTURE + t.id, pic); } catch (_) { t.bg = null; } }
     save(t);
     s.set('theme', t.id);
     return t;
@@ -151,19 +152,66 @@
     s.set('customThemes', own().filter((t) => t.id !== id));
     localStorage.removeItem(PICTURE + id);
     if (s.get('theme') === id) s.set('theme', 'dark');
+    ps.themeFx.tidy();
   }
 
   function dropPicture(id) {
     localStorage.removeItem(PICTURE + id);
     const t = byId(id);
     if (t) save({ ...t, bg: null });
+    ps.themeFx.tidy();
   }
 
-  // the code to share: colours, and the picture only if it comes from a link
+  // what of a theme stays on this computer: files can't go in its code
+  function localFiles(theme) {
+    const out = [];
+    if (theme.bg && !theme.bg.link) out.push('desk');
+    for (const [slot, ref] of Object.entries(theme.fx || {})) if (ref && ref.file) out.push(slot);
+    return out;
+  }
+
+  // the code to share: colours, looks, layout, and pictures only if they come from a link
   function code(theme) {
-    const bg = theme.bg && theme.bg.link ? theme.bg : null;
-    const data = { name: theme.name, base: theme.base, c: theme.c, bg };
+    const bg = theme.bg && theme.bg.link ? { ...theme.bg, file: undefined } : null;
+    const fx = {};
+    for (const [slot, ref] of Object.entries(theme.fx || {})) if (ref && ref.link) fx[slot] = ref;
+    const data = { name: theme.name, base: theme.base, c: theme.c, bg, style: theme.style || null, fx, layout: theme.layout || null };
     return CODE + btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+  }
+
+  // what a code may bring: known values only
+  function cleanStyle(st) {
+    if (!st || typeof st !== 'object') return null;
+    const out = {};
+    const one = (k, list) => { if (list.includes(st[k])) out[k] = st[k]; };
+    one('corners', ['square', 'round', 'soft', 'pill']);
+    one('pick', ['fill', 'outline', 'glow']);
+    one('glow', ['off', 'main', 'all']);
+    one('font', ps.themeFx.FONTS);
+    if (valid(st.glowColour)) out.glowColour = st.glowColour;
+    for (const k of ['pulse', 'lines', 'shadow']) if (typeof st[k] === 'boolean') out[k] = st[k];
+    return out;
+  }
+  function cleanFx(fx) {
+    const out = {};
+    for (const slot of ps.themeFx.SLOTS) {
+      const r = fx && fx[slot];
+      if (!r || typeof r.link !== 'string' || !/^https?:\/\//.test(r.link)) continue;
+      out[slot] = { link: r.link, kind: ps.themeFx.linkKind(r.link), op: Math.max(10, Math.min(100, +r.op || 100)), fit: ['cover', 'contain', 'tile'].includes(r.fit) ? r.fit : 'cover' };
+    }
+    return out;
+  }
+  function cleanLayout(l) {
+    if (!l || typeof l !== 'object') return null;
+    const out = {};
+    if (['left', 'right'].includes(l.layout)) out.layout = l.layout;
+    if (typeof l.compact === 'boolean') out.compact = l.compact;
+    if ([1, 2].includes(l.toolsColumns)) out.toolsColumns = l.toolsColumns;
+    if (l.toolsOrder === null || (Array.isArray(l.toolsOrder) && l.toolsOrder.every((x) => typeof x === 'string'))) out.toolsOrder = l.toolsOrder;
+    if (Array.isArray(l.toolsHidden) && l.toolsHidden.every((x) => typeof x === 'string')) out.toolsHidden = l.toolsHidden;
+    if (typeof l.panelsWidth === 'number') out.panelsWidth = Math.max(240, Math.min(520, l.panelsWidth));
+    for (const k of ['toolsOpen', 'panelsOpen']) if (typeof l[k] === 'boolean') out[k] = l[k];
+    return Object.keys(out).length ? out : null;
   }
   function fromCode(text) {
     const t = String(text || '').trim();
@@ -171,8 +219,11 @@
     try {
       const d = JSON.parse(decodeURIComponent(escape(atob(t.slice(CODE.length)))));
       if (!d || !d.c || !['bar', 'panel', 'desk', 'text', 'strong'].every((k) => valid(d.c[k]))) return null;
-      const bg = d.bg && typeof d.bg.link === 'string' && /^https?:\/\//.test(d.bg.link) ? { where: 'desk', fit: 'fill', dim: 20, blur: 0, see: 85, ...d.bg } : null;
-      return create(d.base === 'light' ? 'light' : 'dark', { name: String(d.name || ps.t('theme.newName')).slice(0, 40), base: d.base === 'light' ? 'light' : 'dark', c: d.c, bg });
+      const link = d.bg && typeof d.bg.link === 'string' && /^https?:\/\//.test(d.bg.link) ? d.bg.link : null;
+      const bg = link ? { ...BG, where: d.bg.where === 'all' ? 'all' : 'desk', fit: ['fill', 'fit', 'tile'].includes(d.bg.fit) ? d.bg.fit : 'fill',
+        dim: +d.bg.dim || 0, blur: +d.bg.blur || 0, see: +d.bg.see || 85, link, kind: ps.themeFx.linkKind(link), animated: /\.(gif|webp|apng)(\?|#|$)/i.test(link) } : null;
+      return create(d.base === 'light' ? 'light' : 'dark', { name: String(d.name || ps.t('theme.newName')).slice(0, 40), base: d.base === 'light' ? 'light' : 'dark', c: d.c, bg,
+        style: cleanStyle(d.style), fx: cleanFx(d.fx), layout: cleanLayout(d.layout) });
     } catch (_) { return null; }
   }
 
@@ -199,5 +250,5 @@
   }
   ps.on('settings', () => { const f = ps.ui.frame && ps.ui.frame(); if (f) f.querySelectorAll('.theme-flip').forEach(sync); });
 
-  ps.themes = { button, own, byId, builtIn, colours, resolve, picture, setFile, save, create, remove, dropPicture, code, fromCode, flip, isLight: () => resolve(s.get('theme')).light };
+  ps.themes = { button, own, byId, builtIn, colours, resolve, picture, setFile, setLink, save, create, remove, dropPicture, code, fromCode, localFiles, flip, isLight: () => resolve(s.get('theme')).light };
 })();

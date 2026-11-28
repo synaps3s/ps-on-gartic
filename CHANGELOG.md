@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.22.0 (2026-11-28)
+
+- Compact layout (Settings › Layout › Mode): as in Gartic, every tool close together in a grid on one side and the colours on the other, with a bigger paper. The top and bottom bars stay; the full panel with brushes and layers opens from the foot of the colours
+- Done can ask first (Settings › Gartic): for the host, Done starts the clock for everyone and is easy to press by mistake. Asks only when you're the host, always, or never
+- Your themes go much further (Settings › Look): corners, how the picked tool stands out, a glowing edge on Done and the picked tool or on every button (any colour, steady or pulsing), lines between bars, shadows and the font
+- Pictures, GIFs or videos behind every bar of a theme, and a picture or GIF on Done and on the picked tool, each with its strength and fit. The desk behind the paper can be a GIF or a video too. Only you see them, never on the paper, and they stand still while you draw
+- A theme can keep a layout: picking it also puts back the sides, the tools and the Compact layout as they were
+- Files you pick from your computer stay in your browser. A theme's code carries the links, and Copy the code says which files stay behind
+- The preview of a theme shows every bar, the looks and the animations as you change them
+
 ## 0.21.0 (2026-11-28)
 
 - Settings › Tools and keys: put the tools in the order you like by dragging them, hide the ones you don't use, add or remove dividers, and choose what sits at the bottom of the panel

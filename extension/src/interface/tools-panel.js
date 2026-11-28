@@ -7,6 +7,15 @@
   const ps = window.PsOnGartic;
   const { el, icon } = ps.ui;
 
+  // which side each panel is on: normally the tools face the side panel; Compact puts the tools on
+  // the chosen side and the colours (interface/colour-column.js) on the other, as Gartic does
+  ps.sides = () => {
+    const left = ps.settings.get('layout') === 'left';
+    const compact = !!ps.settings.get('compact');
+    const tools = compact ? (left ? 'left' : 'right') : (left ? 'right' : 'left');
+    return { tools, side: tools === 'left' ? 'right' : 'left', compact };
+  };
+
   // our button -> Gartic's tool (outline, filled)
   const SHAPES = { rect: ['reb', 'rec'], ellipse: ['ellb', 'ell'] };
   // our button -> the pen's mode
@@ -146,13 +155,15 @@
     if (lastIs('HR')) parts.pop();
     buttons.fold = el('button', { class: 'fold', 'aria-label': ps.t('tools.hide'), title: ps.t('tools.hide'), onclick: () => ps.settings.set('toolsOpen', false) });
     panel.replaceChildren(...parts, chip, buttons.fold);
-    panel.classList.toggle('two', ps.settings.get('toolsColumns') === 2);
+    const compact = !!ps.settings.get('compact');
+    panel.classList.toggle('two', compact || ps.settings.get('toolsColumns') === 2);
+    panel.classList.toggle('compact', compact);
     update();
   }
 
   function update() {
     if (!panel) return;
-    const side = ps.settings.get('layout') === 'left' ? 'right' : 'left';
+    const side = ps.sides().tools;
     panel.classList.toggle('at-left', side === 'left');
     panel.classList.toggle('at-right', side === 'right');
     buttons.fold.replaceChildren(icon(side === 'left' ? 'fold' : 'unfold'));
@@ -175,7 +186,7 @@
   ps.on('gartic-changed', update);
   ps.on('pen', update);
   ps.on('settings', (k) => {
-    if (['toolsOrder', 'toolsHidden', 'toolsColumns', 'toolKeysShown', 'keys', '*'].includes(k)) fill();
+    if (['toolsOrder', 'toolsHidden', 'toolsColumns', 'toolKeysShown', 'keys', 'compact', '*'].includes(k)) fill();
     else if (['filledShapes', 'perfectShapes', 'layout'].includes(k)) update();
   });
 

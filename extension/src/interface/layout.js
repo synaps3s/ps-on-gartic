@@ -38,13 +38,14 @@
     parts.tools = ps.toolsPanel.build();
     parts.toolsTab = el('button', { class: 'tab', 'aria-label': ps.t('tools.show'), title: ps.t('tools.show'), onclick: () => s.set('toolsOpen', true) });
     parts.side = ps.sidePanel.build();
+    parts.colours = ps.colourColumn.build();
     parts.sideTab = el('button', { class: 'tab', 'aria-label': ps.t('panel.show'), title: ps.t('panel.show'), onclick: () => s.set('panelsOpen', true) });
     parts.handle = el('button', {
       class: 'handle', 'aria-label': ps.t('panel.resize'), title: ps.t('panel.resize'),
       onpointerdown: (e) => { e.currentTarget.setPointerCapture(e.pointerId); drag = { x: e.clientX, w: s.get('panelsWidth') }; e.currentTarget.classList.add('dragging'); },
       onpointermove: (e) => {
         if (!drag) return;
-        const toRight = s.get('layout') !== 'left';
+        const toRight = ps.sides().side === 'right';
         const w = Math.max(240, Math.min(520, drag.w + (toRight ? drag.x - e.clientX : e.clientX - drag.x)));
         parts.side.style.width = w + 'px';
         drag.now = w;
@@ -59,7 +60,7 @@
     parts.lobby = ps.lobbyScreen.build();
     parts.album = ps.albumScreen.build();
     parts.turns = ps.turnScreen.build();
-    ps.ui.frame().append(...parts.masks, parts.cover, parts.edge, parts.grid, parts.bar, parts.opts, parts.tools, parts.toolsTab, parts.side, parts.sideTab, parts.handle, parts.paperBar, parts.reference, parts.corner, parts.keeper, parts.lobby, parts.album, parts.turns);
+    ps.ui.frame().append(...parts.masks, parts.cover, parts.edge, parts.grid, parts.bar, parts.opts, parts.tools, parts.toolsTab, parts.side, parts.colours, parts.sideTab, parts.handle, parts.paperBar, parts.reference, parts.corner, parts.keeper, parts.lobby, parts.album, parts.turns);
     arrange();
   }
 
@@ -72,15 +73,14 @@
     const psMode = onDraw && s.get('mode') === 'ps';
     if (psMode && !document.documentElement.classList.contains('ps-on')) entering = performance.now();
     document.documentElement.classList.toggle('ps-on', psMode);
-    for (const k of ['bar', 'opts', 'tools', 'toolsTab', 'side', 'sideTab', 'handle', 'paperBar', 'reference', 'edge']) show(parts[k], psMode);
+    for (const k of ['bar', 'opts', 'tools', 'toolsTab', 'side', 'colours', 'sideTab', 'handle', 'paperBar', 'reference', 'edge']) show(parts[k], psMode);
     show(parts.corner, onDraw && !psMode);
     for (const m of parts.masks) show(m, psMode);
     if (!psMode) { free = null; entering = 0; show(parts.cover, false); show(parts.grid, false); ps.fit.set(null); placeCorner(); return; }
 
     const W = document.documentElement.clientWidth, H = document.documentElement.clientHeight;
-    const toolsSide = s.get('layout') === 'left' ? 'right' : 'left';
-    const sideSide = toolsSide === 'left' ? 'right' : 'left';
-    if (!live) { ps.toolsPanel.update(); ps.sidePanel.update(); ps.optionsBar.update(); }
+    const { tools: toolsSide, side: sideSide, compact } = ps.sides();
+    if (!live) { ps.toolsPanel.update(); ps.sidePanel.update(); ps.colourColumn.update(); ps.optionsBar.update(); }
     parts.toolsTab.className = 'tab at-' + toolsSide;
     parts.toolsTab.replaceChildren(icon(toolsSide === 'left' ? 'unfold' : 'fold'));
     parts.sideTab.className = 'tab at-' + sideSide;
@@ -89,11 +89,13 @@
     show(parts.toolsTab, !s.get('toolsOpen'));
     show(parts.side, s.get('panelsOpen'));
     show(parts.handle, s.get('panelsOpen'));
-    show(parts.sideTab, !s.get('panelsOpen'));
+    // Compact: the colour column stands in for the closed side panel
+    show(parts.colours, compact && !s.get('panelsOpen'));
+    show(parts.sideTab, !compact && !s.get('panelsOpen'));
     show(parts.reference, !!s.get('reference').open);
 
     const toolsW = s.get('toolsOpen') ? parts.tools.offsetWidth : TAB;
-    const sideW = s.get('panelsOpen') ? parts.side.offsetWidth : TAB;
+    const sideW = s.get('panelsOpen') ? parts.side.offsetWidth : compact ? parts.colours.offsetWidth : TAB;
     const left = toolsSide === 'left' ? toolsW : sideW;
     const right = toolsSide === 'left' ? sideW : toolsW;
     parts.handle.style.left = sideSide === 'right' ? (W - sideW - 4) + 'px' : (sideW - 4) + 'px';
@@ -137,6 +139,12 @@
     box(bottom, free.x, r.bottom - 1, free.w, y2 - r.bottom + 1);
     box(left, free.x, r.top, r.left - free.x + 1, r.height);
     box(right, r.right - 1, r.top, x2 - r.right + 1, r.height);
+    // the paper's hole in an animated desk (theme-fx.js)
+    const f = ps.ui.frame();
+    f.style.setProperty('--paper-l', r.left + 'px');
+    f.style.setProperty('--paper-t', r.top + 'px');
+    f.style.setProperty('--paper-r', r.right + 'px');
+    f.style.setProperty('--paper-b', r.bottom + 'px');
   }
 
   function placeCorner() {
@@ -178,7 +186,7 @@
   }
 
   ps.on('settings', (k) => {
-    if (['mode', 'layout', 'toolsOpen', 'toolsColumns', 'toolsOrder', 'toolsHidden', 'panelsOpen', 'panelsWidth', 'size', 'reference', '*'].includes(k)) {
+    if (['mode', 'layout', 'compact', 'toolsOpen', 'toolsColumns', 'toolsOrder', 'toolsHidden', 'panelsOpen', 'panelsWidth', 'size', 'reference', '*'].includes(k)) {
       if (k === 'mode') ps.log.info('layout', 'Mode: ' + s.get('mode'));
       requestAnimationFrame(() => arrange());
     }

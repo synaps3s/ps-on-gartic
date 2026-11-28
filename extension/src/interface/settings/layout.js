@@ -3,12 +3,28 @@
   const { el } = ps.ui;
   const s = ps.settings;
 
-  function layoutCard(value, label) {
+  function layoutCard(value) {
     const on = s.get('layout') === value;
-    const tools = el('i', { class: 'mini-tools' }), paper = el('i', { class: 'mini-paper' }), side = el('i', { class: 'mini-side' });
+    const compact = !!s.get('compact');
+    const tools = el('i', { class: 'mini-tools' + (compact ? ' tight' : '') }), paper = el('i', { class: 'mini-paper' }), side = el('i', { class: compact ? 'mini-colours' : 'mini-side' });
+    // Compact: "right" puts the tools on the right
+    const flip = compact ? value !== 'right' : value === 'right';
     return el('button', { class: 'theme-card' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: () => s.set('layout', value) },
-      el('div', { class: 'mini' }, ...(value === 'right' ? [tools, paper, side] : [side, paper, tools])),
-      el('span', null, label));
+      el('div', { class: 'mini' }, ...(flip ? [tools, paper, side] : [side, paper, tools])),
+      el('span', null, ps.t('settings.layout.' + (flip ? 'right' : 'left'))));
+  }
+
+  // Normal, or Compact: tools on one side in a tight grid, colours on the other, as in Gartic
+  function modeCard(compact, label, noteText) {
+    const on = !!s.get('compact') === compact;
+    const right = s.get('layout') !== 'left';
+    const tools = el('i', { class: 'mini-tools' + (compact ? ' tight' : '') }), paper = el('i', { class: 'mini-paper' });
+    const side = el('i', { class: compact ? 'mini-colours' : 'mini-side' });
+    const order = compact ? (right ? [side, paper, tools] : [tools, paper, side]) : (right ? [tools, paper, side] : [side, paper, tools]);
+    return el('button', { class: 'theme-card' + (on ? ' on' : ''), 'aria-pressed': String(on),
+      onclick: () => { if (on) return; s.set('compact', compact); s.set('panelsOpen', !compact); } },
+      el('div', { class: 'mini' }, ...order),
+      el('span', null, label, el('small', null, noteText)));
   }
 
   ps.settingsWindow.add({
@@ -17,8 +33,11 @@
       const width = el('span', { class: 'value' }, s.get('panelsWidth') + ' px');
       return [
         f.head(ps.t('settings.layout'), ps.t('settings.layout.note')),
+        f.group(ps.t('settings.layout.mode'), el('div', { class: 'cards' },
+          modeCard(false, ps.t('settings.layout.normal'), ps.t('settings.layout.normal.note')),
+          modeCard(true, ps.t('settings.layout.compact'), ps.t('settings.layout.compact.note')))),
         f.group(ps.t('settings.layout.sides'), el('div', { class: 'cards' },
-          layoutCard('right', ps.t('settings.layout.right')), layoutCard('left', ps.t('settings.layout.left')))),
+          layoutCard('right'), layoutCard('left'))),
         f.group(ps.t('settings.layout.panels'),
           f.row(ps.t('settings.toolsOpen'), ps.t('settings.toolsOpen.note'), f.toggle('toolsOpen', ps.t('settings.toolsOpen'))),
           f.row(ps.t('settings.panelsOpen'), ps.t('settings.panelsOpen.note'), f.toggle('panelsOpen', ps.t('settings.panelsOpen'))),

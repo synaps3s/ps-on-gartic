@@ -18,6 +18,7 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 - **A screen like a real paint program.** Tools in a column on one side, the colour panel on the other, and an options bar on top with size and opacity, like in Photoshop. Neutral greys all round, so the only colour on screen is the one you paint with, and the paper sits on mid grey so colours look the way they will on the white page.
 - **Its own icons.** The tool you're using takes your colour on its tip: the brush, the bucket, the inside of the shapes.
 - **Panels you can move and fold.** Tools on the left and colours on the right, or the other way round if you're left-handed. Each panel folds into a thin tab, and you can drag the colour panel to make it wider.
+- **A Compact layout, for speed.** As in Gartic: every tool close together in a grid on one side, the colours on the other, a bigger paper. The full panel with brushes and layers is one click away.
 - **A real pen.** Press harder with a tablet pen for a thicker line, smoothing that irons out the wobbles, lines that start and end thin like a brush. Hold the pen still at the end of a circle, box, triangle or line and it becomes a clean one.
 - **Effects:** glass, neon, outline, shadow, rainbow and 8-bit, all made of Gartic's own lines.
 - **Special tools:** Curve (drag a line, drag again to bend it), Copy and paste (drag a box, click where the copy goes), Ghosts (see-through copies of a character behind it), and Symmetry, from left and right to a kaleidoscope.
@@ -46,7 +47,8 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 - **Streamer mode:** the album waits for you. Each page, the first one too, shows up first in a small window only you see, and goes on screen when you press "Show it", or you skip it.
 - **A word filter** for streams, on or off: a list of banned words for each language (yours first), plus words of your own. They're covered in prompts, names and the album, and with the moderator's page they can be blocked for everyone.
 - **A Gartic theme:** a special one, in Gartic's own colours and fonts: its violet-to-red desk, the chunky lavender buttons with the dark outline, mint titles. Pick it in Settings › Look.
-- **Themes of your own:** five colours and, if you like, a picture behind the screens (never on the paper), darker or blurred. Share one as a code.
+- **Themes of your own:** five colours, a picture, GIF or video behind the paper, and the details: corners, how the picked tool stands out, a glowing edge (steady or pulsing), lines, shadows, the font. Pictures, GIFs or videos behind every bar, and on Done and the picked tool. A theme can keep a layout too, and the preview shows it all as you change it. Only you see it, never on the paper; animations stand still while you draw. Share one as a code: links go with it, files from your computer stay with you.
+- **Done asks first** if you're the host, since for the host it starts the clock for everyone. Or always, or never.
 - **In English, Italian or Spanish,** switched in the settings, right away.
 - **Small things:** the faded Gartic logo behind the paper can go, and the tab gets the Ps On Gartic icon so you know it's on.
 
@@ -66,10 +68,10 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 
 The gear in the top bar opens the settings, one section at a time:
 
-- **Look:** dark, light, Gartic or a theme of yours, and how big buttons and text are.
-- **Layout:** which side the tools go, the colour panel's width, which panels start open, and whether a drawing turn starts in Ps On Gartic or in Classic.
+- **Look:** dark, light, Gartic or a theme of yours (colours, details, animations, layout), how big buttons and text are, and whether animations stop while you draw.
+- **Layout:** Normal or Compact, which side the tools go, the colour panel's width, which panels start open, and whether a drawing turn starts in Ps On Gartic or in Classic.
 - **Tools and keys:** the order of the tools, the ones you see, one or two columns, and a key for each tool. It also lists the keys that always work.
-- **Gartic:** the logo behind the paper, the tab icon, and how many of your pieces were sent and made it to the album.
+- **Gartic:** the logo behind the paper, the tab icon, whether Done asks first, and how many of your pieces were sent and made it to the album.
 - **Translation:** on or off, into which language, with or without the original. There's a box to try it, too.
 - **Pen** and **Signature:** how the pen feels, and your signature and intro.
 - **Words:** the word filter, its lists and your own words, with a box to try it.

@@ -114,13 +114,13 @@
   }
 
   // the palettes, each with its strip of colours; the last line opens the Palettes window
-  function paletteList() {
+  function paletteList(at = p.palPick) {
     const P = ps.palettes;
     const row = (pal) => [pal.id, P.nameOf(pal), ps.t('palette.colours', { n: pal.c.length }) + (pal.by ? ', ' + pal.by : ''), ps.paletteWindow.strip(pal.c)];
     const choices = [row(P.current(FALLBACK).id === 'gartic' ? P.current(FALLBACK) : P.byId('gartic', FALLBACK)),
       [null, ps.t('palette.group.yours')], ...P.own().map(row), ['__window', ps.t('palette.manage')],
       ...P.READY.flatMap((g) => [[null, ps.t('palette.group.' + g.group)], ...g.list.map(row)])];
-    ps.ui.showList(p.palPick, { label: ps.t('palette.title'), choices, get: () => ps.settings.get('palette'),
+    ps.ui.showList(at, { label: ps.t('palette.title'), choices, get: () => ps.settings.get('palette'), side: at === p.palPick ? undefined : 'right',
       set: (v) => { if (v === '__window') ps.paletteWindow.open(ps.palettes.isOwn(ps.settings.get('palette')) ? ps.settings.get('palette') : null); else ps.settings.set('palette', v); } });
   }
 
@@ -245,7 +245,7 @@
 
   function update() {
     if (!panel) return;
-    const side = ps.settings.get('layout') === 'left' ? 'left' : 'right';
+    const side = ps.sides().side;
     panel.classList.toggle('at-left', side === 'left');
     panel.classList.toggle('at-right', side === 'right');
     panel.style.width = ps.settings.get('panelsWidth') + 'px';
@@ -284,7 +284,7 @@
 
   ps.on('gartic-changed', update);
   ps.on('settings', (k) => {
-    if (['recentColours', 'layout', 'panelsWidth', 'brush', 'theme', 'size', 'palette', 'customPalettes', '*'].includes(k)) update();
+    if (['recentColours', 'layout', 'compact', 'panelsWidth', 'brush', 'theme', 'size', 'palette', 'customPalettes', '*'].includes(k)) update();
     if (['layer', 'layers', 'sketchShown', '*'].includes(k)) drawLayers();
   });
   ps.on('layers', drawLayers);
@@ -292,6 +292,8 @@
   ps.sidePanel = {
     build, update,
     pickAny: () => p.custom && p.custom.click(),
+    paletteList,
+    FALLBACK,
     width: () => (panel ? panel.offsetWidth : 0),
   };
 })();
