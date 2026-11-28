@@ -1,5 +1,8 @@
 // Signature: real pen strokes added on Done. Intro: black page + big white signature +
 // white page, drawn at turn start, so the album replay opens on it; costs a few seconds of sending.
+// Gartic's album replays a whole drawing in 1.2 s (book page player: 1200 / speed, speed 1), each pen
+// point one step and any other piece 100: the intro lasts its share of the steps. So the
+// signature is written with many points, and a black line on the black page holds it there.
 
 (() => {
   const ps = window.PsOnGartic;
@@ -8,6 +11,8 @@
   const WIDTH = { XS: 0.10, S: 0.14, M: 0.20, L: 0.28 };  // fraction of paper width
   const LINE = { XS: 3, S: 4, M: 6, L: 8 };               // Gartic size units
   const MARGIN = 0.03;
+  // the pen the signature is drawn with: each turns a line into a few Gartic pen lines
+  const STYLES = ['pen', 'marker', 'brush', 'nib', 'outline', 'shadow', 'neon'];
 
   let signedTurn = null, introTurn = null;
 
@@ -57,6 +62,65 @@
     return autoColour(box);
   }
 
+  const dark = (hex) => {
+    const n = parseInt(String(hex).replace('#', '').padEnd(6, '0').slice(0, 6), 16);
+    return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255 < 0.5;
+  };
+
+  // a line cut where its length reaches each fraction, the cuts sharing a point so it stays joined
+  function cut(st, at) {
+    const len = [0];
+    for (let i = 1; i < st.length; i++) len.push(len[i - 1] + Math.hypot(st[i][0] - st[i - 1][0], st[i][1] - st[i - 1][1]));
+    const total = len[len.length - 1] || 1;
+    const parts = [];
+    let part = [st[0]], j = 0;
+    for (let i = 1; i < st.length; i++) {
+      while (j < at.length && len[i] >= total * at[j]) {
+        const u = (total * at[j] - len[i - 1]) / ((len[i] - len[i - 1]) || 1);
+        const p = [st[i - 1][0] + (st[i][0] - st[i - 1][0]) * u, st[i - 1][1] + (st[i][1] - st[i - 1][1]) * u];
+        part.push(p);
+        parts.push(part);
+        part = [p];
+        j++;
+      }
+      part.push(st[i]);
+    }
+    parts.push(part);
+    return parts.filter((p) => p.length > 1);
+  }
+
+  // lines in paper units -> [{ color, op, size, pts }], drawn in order
+  function styled(lines, size, ink, op, style = s.get('signStyle')) {
+    const out = [];
+    const put = (pts, k, color = ink, o = op) => out.push({ color, op: Math.max(1, Math.min(10, Math.round(o))), size: Math.max(2, Math.round(size * k)), pts });
+    for (const st of lines) {
+      if (style === 'marker') put(st, 2.2);
+      else if (style === 'brush') {
+        // thin, growing, full, shrinking, thin
+        const parts = cut(st, [0.1, 0.28, 0.72, 0.9]);
+        const k = parts.length === 5 ? [0.4, 0.9, 1.5, 0.9, 0.4] : parts.map(() => 1);
+        parts.forEach((part, i) => put(part, k[i]));
+      }
+      else if (style === 'nib') {
+        // a flat nib held at 45 degrees: thin going one way, wide across
+        const w = (a, b) => { const ang = Math.atan2(b[1] - a[1], b[0] - a[0]); const v = Math.abs(Math.sin(ang - Math.PI / 4)); return v < 0.4 ? 0.5 : v < 0.8 ? 1.2 : 2; };
+        let run = [st[0], st[1]], k = w(st[0], st[1]);
+        for (let i = 2; i < st.length; i++) {
+          const k2 = w(st[i - 1], st[i]);
+          if (k2 !== k && run.length > 2) { put(run, k); run = [st[i - 1]]; k = k2; }
+          run.push(st[i]);
+        }
+        put(run, k);
+      } else if (style === 'outline') put(st, 2.4, dark(ink) ? '#ffffff' : '#1a1a1a', 10);
+      else if (style === 'shadow') { const d = Math.max(2, size * 0.7); put(st.map(([x, y]) => [x + d, y + d]), 1, dark(ink) ? '#9a9a9a' : '#1a1a1a', op * 0.6); }
+      else if (style === 'neon') put(st, 3.2, ink, 3);
+    }
+    // the outline, the shadow and the glow go under: the line itself on top of all of them
+    if (style === 'outline' || style === 'shadow' || style === 'neon') for (const st of lines) put(st, style === 'outline' ? 1.1 : 1);
+    if (!out.length) for (const st of lines) put(st, 1);
+    return out;
+  }
+
   // paper units -> screen pixels
   function toScreen(lines) {
     const p = ps.pen.paper();
@@ -72,8 +136,60 @@
     if (!pts) return Promise.resolve(0);
     signedTurn = drawingKey();
     ps.log.info('signature', 'Signing (' + pts.length + ' lines)');
-    const look = { tool: 'pen', color: colour(box), op: s.get('signOpacity'), size: LINE[s.get('signSize')] };
-    return ps.pen.drawAction(pts.map((p) => ({ ...look, pts: p })));
+    const items = styled(lines, LINE[s.get('signSize')], colour(box), s.get('signOpacity'));
+    const screen = toScreen(items.map((it) => it.pts));
+    return ps.pen.drawAction(items.map((it, i) => ({ tool: 'pen', color: it.color, op: it.op, size: it.size, pts: screen[i] })));
+  }
+
+  // steps the intro takes in the replay; a drawing takes from a few hundred to many thousands
+  const INTRO_STEPS = { short: 800, medium: 2000, long: 4000 };
+  const steps = (items) => items.reduce((n, it) => n + it.pts.length - 1, 0);
+
+  // a line again, a point every `step` along it
+  function resample(st, step) {
+    const out = [st[0]];
+    let left = step;
+    for (let i = 1; i < st.length; i++) {
+      let [ax, ay] = st[i - 1];
+      const [bx, by] = st[i];
+      let d = Math.hypot(bx - ax, by - ay);
+      while (d >= left) {
+        const u = left / d;
+        ax += (bx - ax) * u; ay += (by - ay) * u;
+        out.push([ax, ay]);
+        d -= left;
+        left = step;
+      }
+      left -= d;
+    }
+    const end = st[st.length - 1], last = out[out.length - 1];
+    if (Math.hypot(end[0] - last[0], end[1] - last[1]) > 0.5) out.push(end);
+    return out;
+  }
+
+  // paper units: the signature big and white, written slowly, then the hold
+  function introItems() {
+    const want = INTRO_STEPS[s.get('introLength')] || INTRO_STEPS.medium;
+    const list = strokes(), b = bounds(list);
+    const k = Math.min(1516 * 0.6 / b.w, 848 * 0.5 / b.h);
+    const ox = (1516 - b.w * k) / 2, oy = (848 - b.h * k) / 2;
+    const big = list.map((st) => st.map(([x, y]) => [ox + (x - b.x0) * k, oy + (y - b.y0) * k]));
+    // writing it takes about two thirds; never closer than 2 units, or Gartic drops the point
+    const length = big.reduce((n, st) => n + st.slice(1).reduce((m, q, i) => m + Math.hypot(q[0] - st[i][0], q[1] - st[i][1]), 0), 0);
+    const per = Math.max(1, styled([[[0, 0], [1, 1]]], 12, '#ffffff', 10).length);
+    const step = Math.max(2, (length * per) / (want * 0.65));
+    const items = styled(big.map((st) => resample(st, step)), 12, '#ffffff', 10);
+    // the hold: a black line on the black page, back and forth along the top, away from the signature
+    let left = want - steps(items);
+    const holds = [];
+    for (let row = 0; left > 0; row++) {
+      const pts = [];
+      const y = 18 + (row % 4) * 12;
+      for (let x = 30; x <= 1486 && pts.length < 400 && left > 0; x += 12) { pts.push([row % 2 ? 1516 - x : x, y + ((pts.length % 2) * 6)]); left--; }
+      if (pts.length > 1) holds.push({ color: '#000000', op: 10, size: 6, pts });
+      else break;
+    }
+    return [...items, ...holds];
   }
 
   function intro() {
@@ -82,14 +198,12 @@
     if (!p) return;
     const turn = ps.socket.turn();
     introTurn = turn ? turn.turnNum : null;
-    const list = strokes(), b = bounds(list);
-    const k = Math.min(1516 * 0.6 / b.w, 848 * 0.5 / b.h);
-    const ox = (1516 - b.w * k) / 2, oy = (848 - b.h * k) / 2;
-    const big = toScreen(list.map((st) => st.map(([x, y]) => [ox + (x - b.x0) * k, oy + (y - b.y0) * k])));
+    const items = introItems();
+    const pts = toScreen(items.map((it) => it.pts));
     const r = p.rect, out = 4; // overshoot so no edge line is left
     const page = (color) => ({ tool: 'rec', color, op: 10, size: 4, pts: [[r.left - out, r.top - out], [r.right + out, r.bottom + out]] });
-    ps.log.info('signature', 'Drawing the intro');
-    ps.pen.drawAction([page('#000000'), ...big.map((pts) => ({ tool: 'pen', color: '#ffffff', op: 10, size: 12, pts })), page('#ffffff')]);
+    ps.log.info('signature', 'Drawing the intro (' + steps(items) + ' steps of the replay)');
+    ps.pen.drawAction([page('#000000'), ...items.map((it, i) => ({ tool: 'pen', color: it.color, op: it.op, size: it.size, pts: pts[i] })), page('#ffffff')]);
   }
 
   // once per drawing: the turn, or (when it isn't known) each time the draw screen comes up;
@@ -123,5 +237,8 @@
   ps.on('screen', (screen) => { if (screen === 'draw') maybeIntro(); });
   ps.on('turn', maybeIntro);
 
-  ps.signature = { PAD, WIDTH, has, strokes, place, sign, intro, linesToSend: () => strokes().length };
+  ps.signature = {
+    PAD, WIDTH, LINE, STYLES, INTRO_STEPS, has, strokes, place, styled, sign, intro, introItems,
+    linesToSend: () => styled(strokes(), LINE[s.get('signSize')], '#1a1a1a', 10).length,
+  };
 })();

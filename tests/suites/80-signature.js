@@ -43,28 +43,83 @@ module.exports = {
     const kinds = v.map((p) => p[0] + ':' + (p[0] === 6 ? p[2][0] : p[2][0]));
     t.eq(kinds[0], '6:#000000', 'a black page first');
     t.eq(kinds[kinds.length - 1], '6:#ffffff', 'a white page last');
-    t.ok(kinds.slice(1, -1).every((k) => k === '1:#ffffff') && kinds.length === 4, 'the signature in white in between (' + kinds.join(' ') + ')');
+    const mid = kinds.slice(1, -1);
+    const white = mid.filter((k) => k === '1:#ffffff').length;
+    t.eq(white, 2, 'the signature in white in between (' + kinds.join(' ') + ')');
+    t.ok(mid.slice(0, white).every((k) => k === '1:#ffffff') && mid.slice(white).every((k) => k === '1:#000000'), 'then black on black, holding it there');
+    // Gartic's replay: a step per pen point, 100 for anything else, the whole drawing in 1.2 s
+    const steps = v.slice(1, -1).reduce((n, p) => n + (p.length - 3) / 2, 0);
+    t.ok(steps > 1700 && steps <= 2100, 'about 2000 steps of the replay: ' + steps);
+    const sig = v.slice(1, 1 + white);
+    t.ok(sig.reduce((n, p) => n + (p.length - 3) / 2, 0) > 500, 'the signature written with many points (a short one: a point every 2 units, the hold does the rest): ' + sig.map((p) => (p.length - 3) / 2).join(', '));
+    const ys = v.slice(1 + white, -1).flatMap((p) => { let y = p[4]; const all = [y]; for (let i = 6; i < p.length; i += 2) all.push(y += p[i]); return all; });
+    t.ok(Math.max(...ys) < 100, 'the hold along the top, away from the signature (y up to ' + Math.max(...ys) + ')');
     t.eq(await g.ps(() => [__g.tool, __g.color.toLowerCase()]), ['pen', '#cc0044'], 'your tool and colour back');
   },
 
-  'the settings: sign in the box and save': async (t) => {
+  'the settings: each line is kept as soon as it is drawn, undo too': async (t) => {
     const g = t.page(await open());
     await g.page.click('header.bar button[aria-label="Settings"]');
     await g.page.click('.nav-item:has-text("Signature")');
-    const box = await g.page.locator('.sign-pad').boundingBox();
-    await g.page.mouse.move(box.x + 40, box.y + 100);
-    await g.page.mouse.down();
-    for (let i = 1; i <= 10; i++) await g.page.mouse.move(box.x + 40 + i * 30, box.y + 100 + (i % 2) * 40);
-    await g.page.mouse.up();
-    t.eq(await g.page.locator('.sign-actions .muted').innerText(), 'Not saved yet', 'not saved yet');
-    await g.page.click('.window button:has-text("Save signature")');
-    const saved = await g.ps(() => PsOnGartic.settings.get('signature'));
-    t.eq(saved.length, 1, 'one line saved');
+    const sign = async (y) => {
+      const box = await g.page.locator('.sign-pad').boundingBox();
+      await g.page.mouse.move(box.x + 40, box.y + y);
+      await g.page.mouse.down();
+      for (let i = 1; i <= 10; i++) await g.page.mouse.move(box.x + 40 + i * 30, box.y + y + (i % 2) * 40);
+      await g.page.mouse.up();
+    };
+    await sign(100);
+    let saved = await g.ps(() => PsOnGartic.settings.get('signature'));
+    t.eq(saved.length, 1, 'one line saved, no button to press');
     t.ok(saved[0].length >= 8, 'with its points');
+    await sign(160);
+    t.eq((await g.ps(() => PsOnGartic.settings.get('signature'))).length, 2, 'the second one too');
+    await g.page.click('.window button:has-text("Undo last line")');
+    t.eq((await g.ps(() => PsOnGartic.settings.get('signature'))).length, 1, 'undo is kept as well');
+    t.eq(await g.page.locator('.window button:has-text("Save signature")').count(), 0, 'no Save button');
+  },
+
+  'pen styles: each one draws the same signature its own way': async (t) => {
+    const g = t.page(await open({ storage: settings({ signature: [[[10, 10], [60, 60], [120, 10], [180, 60], [240, 10]]] }) }));
+    const looks = await g.ps(() => {
+      const S = PsOnGartic.signature;
+      const out = {};
+      for (const st of S.STYLES) {
+        const { lines } = S.place('bl', 'M');
+        out[st] = S.styled(lines, 6, '#1a1a1a', 8, st).map((it) => it.color + ' ' + it.size + ' ' + it.op);
+      }
+      return out;
+    });
+    t.eq(looks.pen, ['#1a1a1a 6 8'], 'pen: the line as it is');
+    t.eq(looks.marker, ['#1a1a1a 13 8'], 'marker: wider');
+    t.eq(looks.brush.map((l) => +l.split(' ')[1]), [2, 5, 9, 5, 2], 'brush: thin, growing, full, shrinking, thin');
+    t.ok(looks.nib.length >= 2 && new Set(looks.nib.map((l) => l.split(' ')[1])).size >= 2, 'nib: wider or thinner with the direction (' + looks.nib.join(', ') + ')');
+    t.eq(looks.outline, ['#ffffff 14 10', '#1a1a1a 7 8'], 'outline: a light edge under the dark line');
+    t.eq(looks.shadow.length, 2, 'shadow: under, then the line');
+    t.eq(looks.neon, ['#1a1a1a 19 3', '#1a1a1a 6 8'], 'glow: a faint wide halo under the line');
+
+    await g.ps(() => PsOnGartic.settings.set('signStyle', 'outline'));
+    await g.ps(() => PsOnGartic.signature.sign());
+    await g.page.waitForTimeout(1500);
+    const sent = await g.ps(() => __sent.map(([, d]) => d).filter((d) => d.startsWith('42[2,7,')).map((d) => JSON.parse(d.slice(2))[2].v).filter((v) => v[0] === 1).map((v) => v[2]));
+    t.eq(sent.length, 2, 'signed with two lines: ' + JSON.stringify(sent));
+    t.ok(sent[0][1] > sent[1][1], 'the edge wider than the line');
   },
 };
 
 // the turn's start is heard even before we send anything (the intro of a first turn was missed)
+module.exports['the intro: short and long take less or more of the replay'] = async (t) => {
+  const { open } = require('../lib');
+  const g = t.page(await open({ storage: settings({ introMine: true, signEvery: false }) }));
+  const steps = (len) => g.ps((len) => {
+    PsOnGartic.settings.set('introLength', len);
+    return PsOnGartic.signature.introItems().reduce((n, it) => n + it.pts.length - 1, 0);
+  }, len);
+  const [a, b, c] = [await steps('short'), await steps('medium'), await steps('long')];
+  t.ok(a < b && b < c, a + ' < ' + b + ' < ' + c);
+  t.ok(Math.abs(c - 4000) < 60, 'long: about 4000 (' + c + ')');
+};
+
 module.exports['the intro comes on a first turn too: Gartic\'s connection is heard from the start'] = async (t) => {
   const { open } = require('../lib');
   const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ introMine: true, signEvery: false, signature: [[[10, 10], [40, 40], [80, 10]]] }) } }));

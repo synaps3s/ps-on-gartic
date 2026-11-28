@@ -1,6 +1,6 @@
 // 24 x 24 grid. Part classes:
 //   s solid, t tint, ls solid line, lt tinted line
-//   k paint, kl paint line, ke edge under a paint line (paint takes --ink on the active tool)
+//   k paint, kg paint in steps (fill-opacity), kl paint line, ke edge under a paint line (paint takes --ink on the active tool)
 
 window.PsOnGartic.icons = {
   pen: `
@@ -69,9 +69,10 @@ window.PsOnGartic.icons = {
 
   // paint fading across a box
   gradient: `
-    <path class="k" d="M5.1 4.5h4.2v15H5.1a1.6 1.6 0 0 1-1.6-1.6V6.1a1.6 1.6 0 0 1 1.6-1.6z"/>
-    <rect class="k" opacity=".62" x="9.3" y="4.5" width="5" height="15"/>
-    <rect class="k" opacity=".3" x="14.3" y="4.5" width="4.6" height="15"/>
+    <path class="kg" d="M5.1 4.5h3.3v15H5.1a1.6 1.6 0 0 1-1.6-1.6V6.1a1.6 1.6 0 0 1 1.6-1.6z"/>
+    <rect class="kg" fill-opacity=".7" x="8.4" y="4.5" width="3.4" height="15"/>
+    <rect class="kg" fill-opacity=".45" x="11.8" y="4.5" width="3.4" height="15"/>
+    <rect class="kg" fill-opacity=".22" x="15.2" y="4.5" width="3.4" height="15"/>
     <rect class="ls" stroke-width="2" x="3.5" y="4.5" width="17" height="15" rx="1.6"/>`,
 
   dropper: `
@@ -255,6 +256,9 @@ window.PsOnGartic.icons = {
     <path class="s" d="M14 14h2.6v2.6H14zM17.9 17.9h2.6v2.6h-2.6zM14 17.9h2.6v2.6H14zM17.9 14h2.6v2.6h-2.6z"/>`,
   ticket: `<path class="ls" stroke-width="2" stroke-linejoin="round" d="M3.5 7.5a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v2.6a2 2 0 0 0 0 3.8v2.6a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-2.6a2 2 0 0 0 0-3.8z"/><path class="lt" stroke-width="1.8" stroke-dasharray="1.6 1.8" d="M9 7.5v9"/>`,
   crown: `<path class="s" d="M3 8.2 7.6 12 12 5.4l4.4 6.6L21 8.2l-1.9 9.3H4.9z"/><rect class="s" x="4.9" y="18.6" width="14.2" height="2" rx=".8"/>`,
+  // the drawing before, the one after (the big view of a kept drawing)
+  prev: `<path class="ls" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M14.8 5 7.8 12l7 7"/>`,
+  next: `<path class="ls" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M9.2 5l7 7-7 7"/>`,
   back: `<path class="s" d="M3 12 9 6.6v10.8z"/><path class="ls" stroke-width="2.4" d="M8 12h12.5"/>`,
   // a screen of drawings, some crossed out and some ticked: the moderator's check
   moderate: `<rect class="ls" stroke-width="2" x="2.5" y="3" width="19" height="13.5" rx="2"/><path class="t" d="M5 5.6h6.2v4.3H5zM12.8 5.6H19v4.3h-6.2zM5 11.4h6.2v2.9H5zM12.8 11.4H19v2.9h-6.2z"/><path class="ls" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M7.1 6.7l2 2M9.1 6.7l-2 2M14.6 8l1.1 1 2-2.1"/><rect class="s" x="9" y="18.5" width="6" height="2.2" rx="1.1"/>`,

@@ -105,3 +105,21 @@ module.exports['handed in, Gartic paints its swatches pink: the palette keeps it
   t.ok(before.length > 5, before.length + ' colours before');
   t.eq(await g.ps(() => PsOnGartic.controls.palette()), before, 'the same colours while handed in');
 };
+
+module.exports['the bar says how many have pressed Done, out of the players'] = async (t) => {
+  const g = t.page(await open({ storage: settings(), before: () => sessionStorage.setItem('ps-on-gartic:players', '4') }));
+  const hear = (m) => g.ps((m) => {
+    if (!window.__ws2) window.__ws2 = new WebSocket('ws://127.0.0.1:9/garticphone.com/socket.io/?EIO=4');
+    window.__ws2.dispatchEvent(new MessageEvent('message', { data: m }));
+  }, m);
+  const shown = async () => { await g.page.waitForTimeout(300); const c = g.page.locator('header.bar .ready-count'); return (await c.count()) ? (await c.innerText()).trim() : null; };
+  await hear('42[2,11,' + JSON.stringify({ turnNum: 0, screen: 5, previous: null }) + ']');
+  t.eq(await shown(), '0/4', 'nobody yet');
+  await hear('42[2,15,{"user":3,"ready":true}]');
+  await hear('42[2,15,{"user":1,"ready":true}]');
+  t.eq(await shown(), '2/4', 'two done');
+  await hear('42[2,15,{"user":3,"ready":false}]');
+  t.eq(await shown(), '1/4', 'one took it back');
+  await hear('42[2,11,' + JSON.stringify({ turnNum: 1, screen: 5, previous: null }) + ']');
+  t.eq(await shown(), '0/4', 'a new turn starts from nobody');
+};

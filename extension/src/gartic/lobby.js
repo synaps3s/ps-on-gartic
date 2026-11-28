@@ -141,6 +141,13 @@
     return null;
   }
 
+  const PLAYERS = 'ps-on-gartic:players';
+  setInterval(ps.safe('lobby', () => {
+    if (!$('.lobby')) return;
+    const n = L.players().filter((u) => !u.empty).length;
+    if (n) sessionStorage.setItem(PLAYERS, String(n));
+  }), 1000);
+
   const L = ps.lobby = {
     here: () => !!$('.lobby'),
 
@@ -160,6 +167,8 @@
       }));
     },
     capacity: () => select($('.lobby .users label.select')),
+    // how many were in the lobby when the game started (viewers left out)
+    inGame() { const n = +sessionStorage.getItem(PLAYERS); return n > 0 ? n : null; },
     count: () => text($('.lobby .left .common-title')),
 
     store, config, propsOf, until, RULES, nice,

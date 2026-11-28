@@ -18,6 +18,8 @@
 
   const turns = new Map(); // turn number -> Map(piece id -> piece as text)
   let turn = null;
+  // who has pressed Done this turn: Gartic tells everyone, 42[2,15,{"user":id,"ready":bool}]
+  let ready = new Set();
 
   function wait() {
     const now = performance.now();
@@ -73,10 +75,16 @@
     if (d.startsWith('42[2,11,')) {
       try {
         turn = JSON.parse(d.slice(2))[2];
+        ready = new Set();
         ps.stats.add('turns');
         ps.log.info('socket', 'New turn ' + turn.turnNum);
         ps.emit('turn', turn);
       } catch (err) { ps.log.error('socket', 'Could not read the start of the turn', err); }
+    } else if (d.startsWith('42[2,15,')) {
+      try {
+        const m = JSON.parse(d.slice(2))[2];
+        if (m && m.user != null) { if (m.ready) ready.add(m.user); else ready.delete(m.user); ps.emit('ready', ready.size); }
+      } catch (_) {}
     } else if (d.startsWith('42[2,9,') && d.includes('"data":')) {
       try {
         const page = JSON.parse(d.slice(2))[2];
@@ -165,5 +173,6 @@
       return sentAt.filter((t) => now - t <= LIMITS[0][0]).length;
     },
     turn: () => turn,
+    ready: () => ready.size,
   };
 })();

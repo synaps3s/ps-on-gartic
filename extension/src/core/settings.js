@@ -59,7 +59,9 @@
     signSize: 'S',              // 'XS', 'S', 'M', 'L'
     signOpacity: 6,             // 1-10, Gartic's opacity scale
     signColour: 'auto',         // 'auto', 'black', 'white', 'pen'
+    signStyle: 'pen',           // features/signature.js STYLES
     introMine: false,           // signature intro at turn start
+    introLength: 'medium',      // how much of the album's replay it takes: 'short', 'medium', 'long'
     introReplay: false,         // features/album-intro.js
     hideLogo: true,
     studioLobby: true,          // interface/lobby-screen.js

@@ -57,3 +57,32 @@ module.exports = {
     t.ok(/^gartic-\d+-theirs-turn-3-0\.png$/.test(download.suggestedFilename()), 'saved as ' + download.suggestedFilename());
   },
 };
+
+module.exports['a click on a drawing shows it big; the arrows go through the others'] = async (t) => {
+  const g = t.page(await open());
+  await g.ps(async (setup) => {
+    new Function('return ' + setup)()();
+    const hear = (m) => window.__ws.dispatchEvent(new MessageEvent('message', { data: m }));
+    const colours = ['#e5484d', '#0050cd', '#11b03c'];
+    colours.forEach((c, i) => hear('42[2,11,' + JSON.stringify({ turnNum: i + 1, screen: 3, previous: { data: [[8, 1, [c, 10], 0, 0, 1516, 848, 0]] } }) + ']'));
+  }, '(' + connect.toString() + ')');
+  await g.page.waitForTimeout(400);
+  await g.page.click('.paperbar button:has-text("This game")');
+  t.eq(await g.page.locator('.window .kept').count(), 3, 'three drawings');
+  // newest first in the list: the second card is turn 3
+  await g.page.click('.window .kept >> nth=1 >> .kept-open');
+  const big = async () => g.page.locator('.window .viewer img').evaluate((img) => ({ w: img.getBoundingClientRect().width, alt: img.alt }));
+  const at = () => g.page.locator('.window .viewer-at').innerText();
+  let b = await big();
+  t.ok(b.w > 600, 'big: ' + Math.round(b.w) + ' px wide');
+  t.eq(await at(), '2 / 3', 'the one clicked, out of three');
+  t.ok(b.alt.includes('turn 3'), b.alt);
+  await g.page.keyboard.press('ArrowRight');
+  t.eq(await at(), '3 / 3', 'the arrow key: the next one');
+  await g.page.keyboard.press('ArrowRight');
+  t.eq(await at(), '1 / 3', 'and round again');
+  await g.page.click('.window .viewer-go >> nth=0');
+  t.eq(await at(), '3 / 3', 'the arrow button: the one before');
+  await g.page.keyboard.press('Escape');
+  t.eq(await g.page.locator('.window').count(), 0, 'Esc closes it');
+};

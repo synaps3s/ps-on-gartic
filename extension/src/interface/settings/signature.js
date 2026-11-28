@@ -58,32 +58,41 @@
     const { lines } = ps.signature.place(s.get('signCorner'), s.get('signSize'));
     const ink = { black: '#1a1a1a', white: '#ffffff', pen: ps.controls.colour(), auto: '#1a1a1a' }[s.get('signColour')];
     if (ink === '#ffffff') { ctx.fillStyle = '#5f5f5f'; ctx.fillRect(0, 0, c.width, c.height); }
-    ctx.strokeStyle = ink;
-    ctx.globalAlpha = s.get('signOpacity') / 10;
-    ctx.lineWidth = Math.max(1, { XS: 3, S: 4, M: 6, L: 8 }[s.get('signSize')] * k);
     ctx.lineCap = ctx.lineJoin = 'round';
-    for (const st of lines) line(ctx, st.map(([x, y]) => [x * k, y * k]));
+    for (const it of ps.signature.styled(lines, ps.signature.LINE[s.get('signSize')], ink, s.get('signOpacity'))) {
+      ctx.strokeStyle = it.color;
+      ctx.globalAlpha = it.op / 10;
+      ctx.lineWidth = Math.max(1, it.size * k);
+      line(ctx, it.pts.map(([x, y]) => [x * k, y * k]));
+    }
     return c;
   }
 
   ps.settingsWindow.add({
     id: 'signature', icon: 'sign', title: 'settings.signature',
-    build: (f, refresh) => {
-      const saved = s.get('signature') || [];
-      if (!draft) draft = saved.map((st) => st.slice());
-      const changed = JSON.stringify(draft) !== JSON.stringify(saved);
-      const status = el('span', { class: 'muted' }, changed ? ps.t('sign.unsaved') : saved.length ? ps.t('sign.lines', { n: saved.length, s: Math.max(1, Math.ceil(saved.length / 4.5)) }) : ps.t('sign.none'));
-      const box = pad(() => { status.textContent = ps.t('sign.unsaved'); });
+    build: (f) => {
+      // every line is kept as soon as it's drawn
+      draft = (s.get('signature') || []).map((st) => st.slice());
+      const info = () => (draft.length ? ps.t('sign.lines', { n: ps.signature.linesToSend(), s: Math.max(1, Math.ceil(ps.signature.linesToSend() / 4.5)) }) : ps.t('sign.none'));
+      const status = el('span', { class: 'muted' }, info());
+      // the window is built again on every change: the preview and the count with it
+      const keep = () => s.set('signature', draft.map((st) => st.slice()));
+      const box = pad(keep);
       const opacity = el('span', { class: 'value' }, s.get('signOpacity') * 10 + '%');
       return [
         f.head(ps.t('settings.signature'), ps.t('settings.signature.note')),
         f.group(ps.t('sign.title'),
           el('div', { class: 'sign-box' }, box),
           el('div', { class: 'choices sign-actions' },
-            el('button', { class: 'btn line', onclick: () => { draft.pop(); box.repaint(); status.textContent = ps.t('sign.unsaved'); } }, icon('undo'), ps.t('sign.undo')),
-            el('button', { class: 'btn line', onclick: () => { draft = []; box.repaint(); status.textContent = ps.t('sign.unsaved'); } }, icon('trash'), ps.t('sign.clear')),
-            el('button', { class: 'btn main', onclick: () => { s.set('signature', draft.map((st) => st.slice())); refresh(); } }, icon('check'), ps.t('sign.save')),
+            el('button', { class: 'btn line', onclick: () => { draft.pop(); box.repaint(); keep(); } }, icon('undo'), ps.t('sign.undo')),
+            el('button', { class: 'btn line', onclick: () => { draft = []; box.repaint(); keep(); } }, icon('trash'), ps.t('sign.clear')),
             status)),
+        f.group(ps.t('sign.style'),
+          el('div', { class: 'choices sign-styles' }, ps.signature.STYLES.map((v) => {
+            const b = f.choice('signStyle', v, ps.t('sign.style.' + v));
+            b.title = ps.t('sign.style.' + v + '.note');
+            return b;
+          }))),
         f.group(ps.t('sign.where'),
           el('div', { class: 'sign-where' }, preview(),
             el('div', { class: 'sign-options' },
@@ -100,6 +109,8 @@
                 el('div', { class: 'choices' }, ['auto', 'black', 'white', 'pen'].map((v) => f.choice('signColour', v, ps.t('sign.colour.' + v)))))))),
         f.group(ps.t('sign.intro'),
           f.row(ps.t('sign.intro.mine'), ps.t('sign.intro.mine.note'), f.toggle('introMine', ps.t('sign.intro.mine'))),
+          s.get('introMine') ? f.row(ps.t('sign.intro.length'), ps.t('sign.intro.length.note'),
+            el('div', { class: 'choices' }, ['short', 'medium', 'long'].map((v) => f.choice('introLength', v, ps.t('sign.intro.length.' + v))))) : null,
           f.row(ps.t('sign.intro.replay'), ps.t('sign.intro.replay.note'), f.toggle('introReplay', ps.t('sign.intro.replay')))),
       ];
     },

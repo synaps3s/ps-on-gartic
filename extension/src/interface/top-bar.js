@@ -79,6 +79,17 @@
     return bar;
   }
 
+  // how many have pressed Done, out of those playing: from Gartic's own list (as the writing
+  // screen, gartic/turn.js; away players left out), or else what the socket heard this turn
+  function readyNow() {
+    const draw = document.querySelector('.draw');
+    const p = draw && ps.lobby.propsOf(draw, (x) => x.value && x.value.data && Array.isArray(x.value.data.users), 80);
+    const playing = p ? p.value.data.users.filter((u) => u && !u.viewer && !u.away) : [];
+    if (playing.length) return { n: playing.filter((u) => u.ready).length, of: playing.length };
+    const of = ps.lobby.inGame();
+    return of && ps.socket.turn() ? { n: Math.min(of, ps.socket.ready()), of } : null;
+  }
+
   function update() {
     if (!bar) return;
     promptBox.replaceChildren(...promptContent());
@@ -110,7 +121,10 @@
     // no countdown: the time gone by since the round began, counting up
     const gone = t ? null : ps.gartic.elapsed();
     if (t) ring.lastChild.setAttribute('stroke-dasharray', ((t.left / t.total) * RING).toFixed(1) + ' ' + RING.toFixed(1));
+    const r = readyNow();
+    const count = r && r.of > 1 ? el('span', { class: 'ready-count', title: ps.t('bar.ready.note') }, icon('check'), el('b', null, r.n + '/' + r.of)) : '';
     clock.replaceChildren(
+      count,
       step ? el('span', null, ps.t('bar.turn', { step })) : '',
       t ? ring : '',
       t ? el('b', { title: ps.t('bar.timeLeft') }, mmss(t.left)) : '',
@@ -120,6 +134,7 @@
 
   ps.on('prompt', update);
   ps.on('turn', update);
+  ps.on('ready', update);
   ps.on('settings', (k) => { if (['showOriginal', 'translateTo', 'theme', 'activeMode', 'modes', '*'].includes(k) || k.startsWith('words')) update(); });
 
   ps.topBar = { build, update, howTo: showHowTo, height: () => (bar ? bar.offsetHeight : 0) };

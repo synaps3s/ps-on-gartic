@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.26.0 (2026-11-29)
+
+- How many have finished: the top bar shows how many players have pressed Done, out of everyone playing (away players don't count), like the writing screens do
+- Click a drawing in This game, or a thumbnail beside the album, to see it big; the arrows (or the arrow keys) go through the others, and you can save or copy it from there
+- Pen styles for your signature: pen, marker, brush, nib, outline, shadow or glow, each drawing the same signature its own way; the preview shows it
+- The signature is kept as soon as you draw it, undo and start again included: there's no Save button to forget, and what you see in the box is what goes on your drawings
+- The intro before your drawing now shows in everyone's album: Gartic replays each drawing in about a second, and the intro used to get only a flash of it. Your signature is now written slowly by hand and held on the black page, and How long (short, medium, long) sets how much of the replay it takes
+- The Gradient's icon fades from full to clear, so it no longer looks like the rectangle
+
 ## 0.25.2 (2026-11-28)
 
 - The intro before your drawing comes on the first turn too: Ps On Gartic now hears Gartic from the moment it connects, so the start of a turn is never missed (it also kept the turn-by-turn steps of your modes and the prompts of kept drawings from showing)

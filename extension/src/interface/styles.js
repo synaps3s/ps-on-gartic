@@ -87,9 +87,11 @@ window.PsOnGartic.styles = {
     .icon .lt { fill: none; stroke: currentColor; opacity: .38; }
     .icon .k { fill: currentColor; opacity: .38; }
     .icon .kl { fill: none; stroke: currentColor; opacity: .38; }
+    .icon .kg { fill: currentColor; }
     .icon .ke { fill: none; stroke: transparent; }
     .dipped .icon .k { fill: var(--ink); opacity: 1; stroke: var(--ink-edge); stroke-width: 1; paint-order: stroke; }
     .dipped .icon .kl { stroke: var(--ink); opacity: 1; }
+    .dipped .icon .kg { fill: var(--ink); }
     .dipped .icon .ke { stroke: var(--ink-edge); }
 
     .mask { position: absolute; background: var(--desk); }
@@ -206,6 +208,9 @@ window.PsOnGartic.styles = {
     /* a fixed box for the time: the font's digits aren't all as wide, and the ring moved with them */
     .clock b { font-size: calc(var(--s) * 21px); font-weight: 600; width: 3.1em; flex: none; text-align: left; }
     .clock .gone + b { width: 4.3em; }
+    .clock .ready-count { display: flex; align-items: center; gap: 4px; margin-right: 8px; color: var(--muted); }
+    .clock .ready-count svg.icon { width: calc(var(--s) * 18px); height: calc(var(--s) * 18px); }
+    .clock .ready-count b { width: auto; font-size: calc(var(--s) * 17px); color: var(--text); }
     header.bar .btn.main.empty { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--soft); }
     header.bar .btn.main.handed-in { background: var(--field); color: var(--text); box-shadow: inset 0 0 0 1px var(--soft); }
     .bar .btn:not(.main):not(.small) { color: var(--muted); }
@@ -651,6 +656,17 @@ window.PsOnGartic.styles = {
     .al-thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-height: calc(var(--s) * 132px); overflow: auto; }
     .al-thumb { padding: 0; border: 0; border-radius: 3px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
     .al-thumb.on { box-shadow: 0 0 0 1px rgba(0,0,0,.5), 0 0 0 2.5px var(--text); }
+    .al-thumb { cursor: zoom-in; }
+    .viewer { flex: 1; min-height: 0; display: flex; align-items: center; gap: 10px; padding: 16px 12px 0; }
+    .viewer-stage { flex: 1; min-width: 0; align-self: stretch; position: relative; }
+    .viewer-stage img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; background: #fff; border-radius: 4px; box-shadow: 0 0 0 1px var(--line); }
+    .viewer-go { flex: none; width: calc(var(--s) * 40px); height: calc(var(--s) * 64px); color: var(--muted); }
+    .viewer-go:hover { color: var(--text); }
+    .viewer-foot { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 20px 16px; }
+    .viewer-foot .kept-text { flex: 1; min-width: 0; }
+    .viewer-at { font-variant-numeric: tabular-nums; margin-right: 6px; }
+    .kept-open { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; width: 100%; }
+    .kept-open img { display: block; width: 100%; }
     .al-thumb img { display: block; width: 100%; aspect-ratio: 1516 / 848; object-fit: contain; }
     .al-kept-what { margin: 9px 0 7px; font-size: calc(var(--s) * 13.5px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .al-kept-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

@@ -8,10 +8,46 @@
     : k.kind === 'theirs' ? ps.t('keep.theirs', { turn: k.turn + 1 })
       : k.by ? ps.t('keep.albumBy', { name: k.by }) : ps.t('keep.album'));
 
-  function card(k) {
+  // a picture of each kept drawing, made once
+  const urls = new WeakMap();
+  const url = (k) => { if (!urls.has(k.canvas)) urls.set(k.canvas, k.canvas.toDataURL('image/png')); return urls.get(k.canvas); };
+
+  // one drawing big, the others a click or an arrow key away
+  function view(list, i) {
+    if (!list.length) return;
+    let at = Math.max(0, Math.min(list.length - 1, i));
+    let win = null;
+    // built again on each step: the window keeps the keys (Esc, arrows) once its button is gone
+    const go = (d) => { at = (at + d + list.length) % list.length; win.refresh(); win.shade.querySelector('.window').focus(); };
+    const body = () => {
+      const k = list[at], more = list.length > 1;
+      const said = el('span', { class: 'muted' });
+      return [
+        el('div', { class: 'viewer' },
+          more ? el('button', { class: 'btn viewer-go', title: ps.t('keep.prev'), 'aria-label': ps.t('keep.prev'), onclick: () => go(-1) }, icon('prev')) : null,
+          el('div', { class: 'viewer-stage' }, el('img', { src: url(k), alt: k.title || what(k) })),
+          more ? el('button', { class: 'btn viewer-go', title: ps.t('keep.next'), 'aria-label': ps.t('keep.next'), onclick: () => go(1) }, icon('next')) : null),
+        el('div', { class: 'viewer-foot' },
+          el('div', { class: 'kept-text' }, el('b', null, k.title || what(k)), k.title ? el('small', null, what(k)) : null),
+          more ? el('span', { class: 'muted viewer-at' }, (at + 1) + ' / ' + list.length) : null,
+          el('button', { class: 'btn line small', onclick: () => ps.keep.save(k) }, icon('save'), ps.t('keep.save')),
+          el('button', { class: 'btn line small', onclick: async () => { said.textContent = (await ps.keep.copy(k)) ? ps.t('keep.copied') : ''; } }, icon('copy'), ps.t('keep.copy')),
+          said),
+      ];
+    };
+    win = ps.windows.show({ title: ps.t('keep.title'), iconName: 'album', body, wide: true });
+    win.shade.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      e.stopPropagation();
+      go(e.key === 'ArrowLeft' ? -1 : 1);
+    });
+  }
+
+  function card(k, i, list) {
     const copied = el('span');
     return el('div', { class: 'kept' },
-      el('img', { src: k.canvas.toDataURL('image/png'), alt: k.title || what(k) }),
+      el('button', { class: 'kept-open', title: ps.t('keep.open'), 'aria-label': ps.t('keep.open'), onclick: () => view(list, i) }, el('img', { src: url(k), alt: k.title || what(k) })),
       el('div', { class: 'kept-text' },
         el('b', null, k.title || what(k)),
         k.title ? el('small', null, what(k)) : null),
@@ -28,7 +64,7 @@
       el('div', { class: 'gallery-head' },
         el('p', { class: 'explain' }, ps.t('keep.note')),
         all.length ? el('button', { class: 'btn main', onclick: () => ps.keep.saveAll() }, icon('save'), ps.t('keep.saveAll', { n: all.length })) : null),
-      all.length ? el('div', { class: 'gallery' }, all.slice().reverse().map(card)) : el('div', { class: 'note' }, ps.t('keep.empty')),
+      all.length ? el('div', { class: 'gallery' }, all.slice().reverse().map((k, i, list) => card(k, i, list))) : el('div', { class: 'note' }, ps.t('keep.empty')),
     ];
   }
 
@@ -68,8 +104,6 @@
   // filter: which kept drawings to show (streamer mode hides album pages not on stream yet)
   function section(filter = () => true) {
     const node = el('section', { class: 'al-keep' });
-    const thumbs = new WeakMap();
-    const thumb = (k) => { if (!thumbs.has(k.canvas)) thumbs.set(k.canvas, k.canvas.toDataURL('image/png')); return thumbs.get(k.canvas); };
     let at = 0, key = '';
     function draw(force) {
       const all = ps.keep.all().filter(filter);
@@ -81,8 +115,8 @@
       const said = el('span', { class: 'muted' });
       node.replaceChildren(...[
         el('h2', null, icon('album'), ps.t('keep.title'), el('span', { class: 'aside' }, ps.t('album.keep.count', { n: all.length }))),
-        all.length ? el('div', { class: 'al-thumbs' }, all.map((x, i) => el('button', { class: 'al-thumb' + (i === at ? ' on' : ''), title: x.title || what(x), 'aria-label': x.title || what(x), onclick: () => { at = i; draw(); } },
-          el('img', { src: thumb(x), alt: '' })))) : null,
+        all.length ? el('div', { class: 'al-thumbs' }, all.map((x, i) => el('button', { class: 'al-thumb' + (i === at ? ' on' : ''), title: x.title || what(x), 'aria-label': x.title || what(x), onclick: () => { at = i; draw(); view(all, i); } },
+          el('img', { src: url(x), alt: '' })))) : null,
         el('div', { class: 'al-kept-what' }, k ? (k.title || what(k)) : ps.t('album.keep.none')),
         el('div', { class: 'al-kept-actions' },
           el('button', { class: 'btn line small', disabled: !k, onclick: () => ps.keep.save(k) }, icon('save'), ps.t('keep.save')),
@@ -94,5 +128,5 @@
     return { node, draw };
   }
 
-  ps.gallery = { open, build, update, section };
+  ps.gallery = { open, build, update, section, view };
 })();
