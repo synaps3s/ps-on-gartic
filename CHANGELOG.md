@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.0 (2026-11-28)
+
+- Settings › Tools and keys: put the tools in the order you like by dragging them, hide the ones you don't use, add or remove dividers, and choose what sits at the bottom of the panel
+- The tools panel can have two columns: shorter, with every tool closer to the others
+- A key for every tool, and you can change each one: B pen, E eraser, L line, P curve, R rectangle, O ellipse, F fill, I eyedropper, V select and move, M copy and paste, S symmetry. Ghosts, perfect shapes and filled shapes are there to give one. The key is in the tip of each tool, and can also be shown in its corner
+- The same settings page lists the keys that always work: sizes, opacity, undo and redo, zoom, moving the paper, pen pressure
+
 ## 0.20.5 (2026-11-27)
 
 - The Gartic theme and your own themes stay picked after reloading the page or the extension: they went back to dark every time

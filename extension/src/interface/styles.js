@@ -286,6 +286,11 @@ window.PsOnGartic.styles = {
     .tool.on { background: var(--on); opacity: 1; }
     .tool.mode.on { background: transparent; box-shadow: inset 0 0 0 1.5px var(--faint); }
     .tools .grow { flex: 1; min-height: 8px; }
+    .tools .tgroup { display: grid; grid-template-columns: repeat(var(--cols, 1), auto); gap: 2px; flex: none; }
+    .tools.two { width: calc(var(--s) * 100px); --cols: 2; }
+    .tools.two hr { width: calc(var(--s) * 74px); }
+    .tool { position: relative; }
+    .tool .key { position: absolute; right: 3px; bottom: 2px; font-size: calc(var(--s) * 9.5px); font-weight: 700; line-height: 1; color: var(--muted); pointer-events: none; }
     .colour-now { width: calc(var(--s) * 34px); height: calc(var(--s) * 34px); border: 0; padding: 0; border-radius: 6px; margin: 8px 0 4px; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.18); }
     .fold { width: calc(var(--s) * 44px); height: calc(var(--s) * 30px); border: 0; border-radius: 6px; padding: 0; background: transparent; color: var(--faint); display: flex; align-items: center; justify-content: center; flex: none; }
     .fold:hover { background: var(--hover); color: var(--text); }
@@ -856,6 +861,33 @@ window.PsOnGartic.styles = {
     .row > div { flex: 1; }
     .row b { font-weight: 600; }
     .row small { display: block; font-size: calc(var(--s) * 13.5px); color: var(--muted); }
+    /* Settings › Tools and keys */
+    .group-note { margin: 0; padding: 12px 0 10px; font-size: calc(var(--s) * 13.5px); color: var(--muted); }
+    .tool-list { display: flex; flex-direction: column; margin: 0 -16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .trow { position: relative; display: flex; align-items: center; gap: 10px; min-height: calc(var(--s) * 40px); padding: 0 12px 0 8px; background: var(--bar); border-top: 1px solid var(--line); font-size: calc(var(--s) * 14.5px); }
+    .trow:first-child { border-top: 0; }
+    .trow .name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+    .trow .name b { font-weight: 600; }
+    .trow .name small { color: var(--muted); font-size: calc(var(--s) * 13px); }
+    .trow .ticon { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: var(--text); flex: none; }
+    .trow .ticon svg.icon { width: 20px; height: 20px; }
+    .trow.off .ticon, .trow.off .name { opacity: .45; }
+    .trow.gap { background: var(--field); min-height: calc(var(--s) * 46px); }
+    .trow.sep { min-height: calc(var(--s) * 32px); color: var(--muted); }
+    .trow.sep .sep-line { width: 24px; height: 1px; background: var(--soft); flex: none; }
+    .trow .grip { width: 20px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--muted); cursor: grab; touch-action: none; flex: none; }
+    .trow .grip svg.icon { width: 18px; height: 18px; }
+    .trow .eye { width: 32px; height: 32px; border: 0; border-radius: 5px; background: transparent; display: flex; align-items: center; justify-content: center; color: var(--text); flex: none; }
+    .trow .eye:hover { background: var(--hover); }
+    .trow.dragging { z-index: 2; box-shadow: 0 8px 20px -6px rgba(0,0,0,.6); cursor: grabbing; }
+    .trow.drop-above { box-shadow: inset 0 2px 0 var(--text); }
+    .trow.drop-below { box-shadow: inset 0 -2px 0 var(--text); }
+    .keycap { min-width: calc(var(--s) * 34px); height: calc(var(--s) * 28px); padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--soft); border-bottom-width: 2px; border-radius: 5px; background: var(--field); color: var(--text); font: inherit; font-weight: 700; font-size: calc(var(--s) * 13px); white-space: nowrap; flex: none; }
+    button.keycap:hover { border-color: var(--faint); }
+    .keycap.none { color: var(--muted); font-weight: 400; }
+    .keycap.wait { border-color: var(--text); font-weight: 400; }
+    .tool-actions { display: flex; gap: 8px; padding: 12px 0 14px; }
+    .tool-actions .btn svg.icon { width: 16px; height: 16px; }
     .switch { width: 40px; height: 24px; border-radius: 12px; border: 1px solid var(--soft); padding: 0; position: relative; background: var(--field); flex: none; }
     .switch i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--faint); transition: left .15s, background .15s; }
     .switch.on { background: var(--strong); border-color: var(--strong); }

@@ -178,7 +178,7 @@
   }
 
   ps.on('settings', (k) => {
-    if (['mode', 'layout', 'toolsOpen', 'panelsOpen', 'panelsWidth', 'size', 'reference', '*'].includes(k)) {
+    if (['mode', 'layout', 'toolsOpen', 'toolsColumns', 'toolsOrder', 'toolsHidden', 'panelsOpen', 'panelsWidth', 'size', 'reference', '*'].includes(k)) {
       if (k === 'mode') ps.log.info('layout', 'Mode: ' + s.get('mode'));
       requestAnimationFrame(() => arrange());
     }

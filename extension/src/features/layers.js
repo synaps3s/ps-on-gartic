@@ -375,7 +375,7 @@
     if (!e.isTrusted || !ps.gartic.book() || (t && (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'INPUT'))) return;
     const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     if (ps.classic()) return;
-    if (e.code === 'KeyV' && !e.ctrlKey && !e.metaKey && !e.altKey) { stop(); ps.pen.toggleMode('move'); return; }
+    // V and the other tool keys: core/keys.js
     if (ps.pen.mode() !== 'move') return;
     if (e.key === 'Escape') { stop(); if (sel) deselect(); else ps.pen.setMode('draw'); return; }
     if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey)) {

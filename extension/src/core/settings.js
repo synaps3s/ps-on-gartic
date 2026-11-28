@@ -13,6 +13,12 @@
     panelsOpen: true,
     panelsWidth: 320,
     filledShapes: false,
+    // interface/tools-panel.js, Settings › Tools and keys
+    toolsOrder: null,           // null: the default; tool ids, '|' a divider, '~' where the bottom group starts
+    toolsHidden: [],
+    toolsColumns: 1,            // 1 or 2
+    toolKeysShown: false,       // the key's letter in the corner of each tool
+    keys: {},                   // core/keys.js: tool id -> letter, '' for none; unset: the default
     // pen/engine.js
     penPressure: true,
     pressureFeel: 'medium',     // pressure curve: 'low', 'medium', 'high'

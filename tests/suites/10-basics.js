@@ -73,7 +73,9 @@ module.exports = {
     const bg = await g2.ps(() => document.querySelector('ps-on-gartic').shadowRoot.querySelector('.ps').style.getPropertyValue('--panel'));
     t.eq(bg, '#efefef', 'theme colours applied');
     const g3 = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ theme: 'gartic' }) } }));
-    t.eq(await g3.ps(() => PsOnGartic.settings.get('theme')), 'dark', 'the old violet theme becomes dark');
+    t.eq(await g3.ps(() => PsOnGartic.settings.get('theme')), 'gartic', 'the Gartic theme stays after a reload (0.20.5)');
+    const g4 = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ theme: 'violet' }) } }));
+    t.eq(await g4.ps(() => PsOnGartic.settings.get('theme')), 'dark', 'a theme that no longer exists becomes dark');
   },
 
   'guesses the language of a prompt': async (t) => {

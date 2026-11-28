@@ -1,6 +1,7 @@
 // Curve, Copy and Ghost are pen modes (pen/engine.js), Select and move is the waiting layers' one
 // (features/layers.js): on until another tool or Esc.
 // Gartic's outline/filled rectangle and ellipse: one button each, plus the Filled switch.
+// Order, hidden tools, columns and keys: Settings › Tools and keys (settings/tools.js, core/keys.js).
 
 (() => {
   const ps = window.PsOnGartic;
@@ -56,42 +57,97 @@
     setTimeout(update, 80);
   }
 
-  const button = (name, label, onclick, extra) => {
-    const b = el('button', { class: 'tool' + (extra ? ' ' + extra : ''), title: label, 'aria-label': label, onclick }, icon(name));
-    buttons[name] = b;
-    return b;
+  function symmetryList(e) {
+    ps.ui.showList(e.currentTarget, {
+      label: ps.t('tool.symmetry'), side: 'right',
+      choices: ['off', 'v', 'h', 'both', 'k6', 'k8'].map((v) => [v, ps.t('pen.axis.' + v)]),
+      get: () => (ps.pen.settings.sym ? ps.settings.get('symmetryAxis') : 'off'),
+      set: (v) => { if (v !== 'off') ps.settings.set('symmetryAxis', v); ps.pen.setSymmetry(v !== 'off'); },
+    });
+  }
+  const toggle = (key) => () => ps.settings.set(key, !ps.settings.get(key));
+
+  // click, and key when the key does something else (Symmetry's key turns it on and off)
+  const TOOLS = {
+    pen: { click: () => pick('pen') },
+    ers: { click: () => pick('ers') },
+    lin: { click: () => pick('lin') },
+    curve: { click: () => pickMode('curve') },
+    rect: { click: () => pick('rect') },
+    ellipse: { click: () => pick('ellipse') },
+    fil: { click: () => pick('fil') },
+    dropper: { click: pickFromScreen, label: 'colour.dropper' },
+    shift: { click: () => pickMode('shift') },
+    select: { click: () => pickMode('select') },
+    ghost: { click: () => pickMode('ghost') },
+    symmetry: { click: symmetryList, key: () => ps.pen.setSymmetry(!ps.pen.settings.sym), mode: true },
+    snap: { click: toggle('perfectShapes'), mode: true },
+    filled: { click: toggleFilled, mode: true },
   };
+  const label = (id) => ps.t(TOOLS[id].label || 'tool.' + id);
+
+  // '|' a divider, '~' the space before the group at the bottom
+  const DEFAULT_ORDER = ['pen', 'ers', '|', 'lin', 'curve', 'rect', 'ellipse', '|', 'fil', 'dropper', '|', 'shift', 'select', 'ghost', '~', 'symmetry', 'snap', 'filled'];
+
+  // the saved order, cleaned: unknown ids out, one '~', tools added in a later version where they go by default
+  function order() {
+    const saved = ps.settings.get('toolsOrder');
+    if (!Array.isArray(saved)) return DEFAULT_ORDER.slice();
+    const seen = new Set();
+    const out = saved.filter((x) => {
+      if (x === '|') return true;
+      if (!(x === '~' || TOOLS[x]) || seen.has(x)) return false;
+      seen.add(x);
+      return true;
+    });
+    DEFAULT_ORDER.forEach((x, i) => {
+      if (x === '|' || out.includes(x)) return;
+      // after the last of the tools that come before it by default
+      const at = Math.max(-1, ...DEFAULT_ORDER.slice(0, i).filter((y) => y !== '|').map((y) => out.indexOf(y)));
+      out.splice(at + 1, 0, x);
+    });
+    return out;
+  }
+
+  function button(id) {
+    const key = ps.keys.of(id);
+    const b = el('button', {
+      class: 'tool' + (TOOLS[id].mode ? ' mode' : ''), title: key ? label(id) + ' (' + key + ')' : label(id), 'aria-label': label(id), onclick: TOOLS[id].click,
+    }, icon(id), key && ps.settings.get('toolKeysShown') ? el('span', { class: 'key', 'aria-hidden': 'true' }, key) : null);
+    buttons[id] = b;
+    return b;
+  }
 
   function build() {
     chip = el('button', { class: 'colour-now', title: ps.t('colour.custom'), 'aria-label': ps.t('colour.custom'), onclick: () => ps.sidePanel.pickAny() });
-    panel = el('nav', { class: 'tools', 'aria-label': ps.t('tools.title') },
-      button('pen', ps.t('tool.pen'), () => pick('pen')),
-      button('ers', ps.t('tool.ers'), () => pick('ers')),
-      el('hr'),
-      button('lin', ps.t('tool.lin'), () => pick('lin')),
-      button('curve', ps.t('tool.curve'), () => pickMode('curve')),
-      button('rect', ps.t('tool.rect'), () => pick('rect')),
-      button('ellipse', ps.t('tool.ellipse'), () => pick('ellipse')),
-      el('hr'),
-      button('fil', ps.t('tool.fil'), () => pick('fil')),
-      button('dropper', ps.t('colour.dropper'), pickFromScreen),
-      el('hr'),
-      button('shift', ps.t('tool.shift'), () => pickMode('shift')),
-      button('select', ps.t('tool.select'), () => pickMode('select')),
-      button('ghost', ps.t('tool.ghost'), () => pickMode('ghost')),
-      el('div', { class: 'grow' }),
-      button('symmetry', ps.t('tool.symmetry'), (e) => ps.ui.showList(e.currentTarget, {
-        label: ps.t('tool.symmetry'), side: 'right',
-        choices: ['off', 'v', 'h', 'both', 'k6', 'k8'].map((v) => [v, ps.t('pen.axis.' + v)]),
-        get: () => (ps.pen.settings.sym ? ps.settings.get('symmetryAxis') : 'off'),
-        set: (v) => { if (v !== 'off') ps.settings.set('symmetryAxis', v); ps.pen.setSymmetry(v !== 'off'); },
-      }), 'mode'),
-      button('snap', ps.t('tool.snap'), () => ps.settings.set('perfectShapes', !ps.settings.get('perfectShapes')), 'mode'),
-      button('filled', ps.t('tool.filled'), toggleFilled, 'mode'),
-      chip,
-      buttons.fold = el('button', { class: 'fold', 'aria-label': ps.t('tools.hide'), title: ps.t('tools.hide'), onclick: () => ps.settings.set('toolsOpen', false) }));
-    update();
+    panel = el('nav', { class: 'tools', 'aria-label': ps.t('tools.title') });
+    fill();
     return panel;
+  }
+
+  // tools between dividers go in a group: one or two columns
+  function fill() {
+    if (!panel) return;
+    const hidden = ps.settings.get('toolsHidden') || [];
+    for (const k of Object.keys(buttons)) delete buttons[k];
+    const parts = [];
+    let group = [];
+    const close = () => { if (group.length) parts.push(el('div', { class: 'tgroup' }, group)); group = []; };
+    const lastIs = (tag) => parts.length && parts[parts.length - 1].tagName === tag;
+    for (const id of order()) {
+      if (id === '|' || id === '~') {
+        close();
+        if (lastIs('HR')) parts.pop();
+        if (id === '~') parts.push(el('div', { class: 'grow' }));
+        else if (lastIs('DIV') && parts[parts.length - 1].classList.contains('tgroup')) parts.push(el('hr'));
+      } else if (!hidden.includes(id)) group.push(button(id));
+    }
+    close();
+    if (lastIs('HR')) parts.pop();
+    buttons.fold = el('button', { class: 'fold', 'aria-label': ps.t('tools.hide'), title: ps.t('tools.hide'), onclick: () => ps.settings.set('toolsOpen', false) });
+    panel.replaceChildren(...parts, chip, buttons.fold);
+    panel.classList.toggle('two', ps.settings.get('toolsColumns') === 2);
+    update();
   }
 
   function update() {
@@ -118,7 +174,15 @@
 
   ps.on('gartic-changed', update);
   ps.on('pen', update);
-  ps.on('settings', (k) => { if (['filledShapes', 'perfectShapes', 'layout', '*'].includes(k)) update(); });
+  ps.on('settings', (k) => {
+    if (['toolsOrder', 'toolsHidden', 'toolsColumns', 'toolKeysShown', 'keys', '*'].includes(k)) fill();
+    else if (['filledShapes', 'perfectShapes', 'layout'].includes(k)) update();
+  });
 
-  ps.toolsPanel = { build, update, current, width: () => (panel ? panel.offsetWidth : 0) };
+  ps.toolsPanel = {
+    build, update, current, order, label, DEFAULT_ORDER,
+    ids: () => Object.keys(TOOLS),
+    run: (id) => { const t = TOOLS[id]; if (t) (t.key || t.click)(); },
+    width: () => (panel ? panel.offsetWidth : 0),
+  };
 })();

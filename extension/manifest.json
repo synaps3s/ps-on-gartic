@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_name__",
   "description": "__MSG_description__",
-  "version": "0.20.5",
+  "version": "0.21.0",
   "default_locale": "en",
   "icons": {
     "16": "icons/icon16.png",
@@ -34,6 +34,7 @@
         "src/locales/it.js",
         "src/locales/es.js",
         "src/core/settings.js",
+        "src/core/keys.js",
         "src/changelog.js",
 
         "src/gartic/page.js",
@@ -90,6 +91,7 @@
         "src/interface/settings/pen.js",
         "src/interface/settings/signature.js",
         "src/interface/settings/layout.js",
+        "src/interface/settings/tools.js",
         "src/interface/settings/gartic.js",
         "src/interface/settings/words.js",
         "src/interface/settings/translation.js",

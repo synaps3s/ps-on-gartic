@@ -241,6 +241,8 @@ window.PsOnGartic.icons = {
   merge: `<path class="s" d="M12 2.8a1.2 1.2 0 0 1 1.2 1.2v6.6l2-2a1.2 1.2 0 1 1 1.7 1.7l-4 4a1.2 1.2 0 0 1-1.7 0l-4-4a1.2 1.2 0 1 1 1.7-1.7l2 2V4A1.2 1.2 0 0 1 12 2.8z"/><rect class="t" x="3.5" y="15.6" width="17" height="5.4" rx="1.4"/>`,
   grip: `<circle class="t" cx="9" cy="6" r="1.8"/><circle class="t" cx="15" cy="6" r="1.8"/><circle class="t" cx="9" cy="12" r="1.8"/><circle class="t" cx="15" cy="12" r="1.8"/><circle class="t" cx="9" cy="18" r="1.8"/><circle class="t" cx="15" cy="18" r="1.8"/>`,
   search: `<circle class="ls" stroke-width="2" cx="10.4" cy="10.4" r="6.6"/><path class="s" d="M15.2 16.8l1.6-1.6 4.6 4.6a1.13 1.13 0 0 1-1.6 1.6z"/>`,
+  // a small keyboard
+  keys: `<rect class="ls" stroke-width="1.8" x="2.4" y="5.4" width="19.2" height="13.2" rx="2.2"/><path class="s" d="M5.4 8.2h2.4v2.4H5.4zM9.2 8.2h2.4v2.4H9.2zM13 8.2h2.4v2.4H13zM16.8 8.2h2.4v2.4h-2.4zM7.2 11.6h2.4V14H7.2zM11 11.6h2.4V14H11zM14.8 11.6h2.4V14h-2.4z"/><rect class="t" x="7.4" y="15" width="9.2" height="1.6" rx=".6"/>`,
 
   more: `
     <path class="s" d="M6.6 9.6h10.8L12 15.4z"/>`,

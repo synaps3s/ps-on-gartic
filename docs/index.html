@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#201255">
+  <title>Ps On Gartic | Same game. More room to create.</title>
+  <meta name="description" content="A Chrome extension for Gartic Phone: a bigger paper, real brushes, layers and a whole studio around your drawings.">
+  <link rel="icon" type="image/png" href="images/favicon.png">
+  <link rel="apple-touch-icon" href="images/icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Ps On Gartic">
+  <meta property="og:description" content="Same game. More room to create. A Chrome extension for Gartic Phone.">
+  <meta property="og:url" content="https://synaps3s.github.io/ps-on-gartic/">
+  <meta property="og:image" content="https://synaps3s.github.io/ps-on-gartic/images/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="fonts/atkinson-next-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="arrow-out" viewBox="0 0 16 16"><path d="M4.5 11.5 11.5 4.5M5.5 4.5h6v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="arrow-down" viewBox="0 0 16 16"><path d="M8 3v9.5M3.5 8.5 8 13l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="arrow-up" viewBox="0 0 16 16"><path d="M8 13V3.5M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="replay" viewBox="0 0 16 16"><path d="M12.6 9.3A4.8 4.8 0 1 1 11.2 4.6M11.6 1.8v3.2H8.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="spark" viewBox="0 0 16 16"><path d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4Z" fill="currentColor"/></symbol>
+</svg>
+
+<header class="nav">
+  <a class="brand" href="#home"><img src="images/icon.png" alt="" width="28" height="28">Ps On Gartic</a>
+  <nav class="navlinks">
+    <a href="#story">Watch it happen</a>
+    <a href="#play">Play</a>
+    <a href="https://github.com/synaps3s/ps-on-gartic">GitHub <svg class="i"><use href="#arrow-out"/></svg></a>
+    <a class="navdl" href="#install">Get it</a>
+  </nav>
+</header>
+
+<main>
+  <div class="hero-shell" id="home">
+    <section class="hero paper" id="hero">
+      <svg class="decor" viewBox="0 0 1400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path class="scribble" d="M-95 610C80 538 177 571 156 651S30 697 39 619 200 502 225 592 132 716 270 785" fill="none" stroke="#a72bdb" stroke-width="62" stroke-linecap="round"/>
+        <path class="scribble" d="M-80 755Q95 670 245 780" fill="none" stroke="#201255" stroke-width="9" stroke-linecap="round"/>
+        <path class="scribble" d="M1330 -75C1170 5 1128 139 1268 159S1480 50 1410 10" fill="none" stroke="#a72bdb" stroke-width="73" stroke-linecap="round"/>
+        <path d="M1260 55Q1340 125 1420 42" fill="none" stroke="#201255" stroke-width="9" stroke-linecap="round"/>
+        <g fill="#ffc329" stroke="#201255" stroke-width="4" stroke-linejoin="round" transform="translate(1195 585) rotate(12)">
+          <path d="M0 -52 13 -15 51 0 14 13 0 52 -13 14 -52 0 -13 -14Z"/>
+          <path d="M84 -70 90 -53 107 -47 90 -41 84 -23 78 -41 61 -47 78 -53Z" fill="#5cffb6"/>
+        </g>
+        <path d="M190 188q26 -40 67 -8m-11 -17 13 17 -20 6" stroke="#201255" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <g transform="translate(125 290) rotate(-18)" fill="#5cffb6" stroke="#201255" stroke-width="4"><path d="M-15 -25 24 11 7 11 0 29Z"/></g>
+        <circle cx="1175" cy="360" r="7" fill="#ffc329"/>
+        <circle cx="245" cy="430" r="5" fill="#5cffb6"/>
+      </svg>
+
+      <div class="floating-tools" aria-label="Draw on the page">
+        <button data-hero-tool="pen" title="Draw on the page" aria-label="Draw on the page"><span class="toolicon" data-icon="pen"></span></button>
+        <button data-hero-tool="ers" title="Erase" aria-label="Erase your doodles"><span class="toolicon" data-icon="ers"></span></button>
+        <button data-hero-tool="off" class="active" title="Stop drawing" aria-label="Stop drawing"><span class="toolicon" data-icon="pointer"></span></button>
+      </div>
+      <div class="doodle-help">psst... try the pen!</div>
+      <canvas class="hero-canvas" id="heroCanvas" aria-label="Optional drawing surface"></canvas>
+
+      <div class="hero-content">
+        <img class="hero-logo" src="images/logo-wide.png" alt="Photoshop on Gartic" width="1200" height="400">
+        <h1>Same game.<br>More room to <span>create.</span></h1>
+        <p>It's still Gartic Phone. Just with a lot more paper, a whole box of brushes and room for your very questionable masterpieces.</p>
+        <div class="actions">
+          <a class="cta" href="#install">Get Ps On Gartic</a>
+          <a class="plain-link" href="#story">Show me!</a>
+        </div>
+      </div>
+
+      <div class="hero-ink" aria-label="Doodle colours">
+        <button style="background:#a72bdb" data-color="#a72bdb" aria-label="Purple" aria-pressed="true"></button>
+        <button style="background:#5cffb6" data-color="#5cffb6" aria-label="Mint" aria-pressed="false"></button>
+        <button style="background:#201255" data-color="#201255" aria-label="Ink" aria-pressed="false"></button>
+        <button style="background:#ffc329" data-color="#ffc329" aria-label="Yellow" aria-pressed="false"></button>
+      </div>
+      <a class="hint" href="#story">scroll to unfold the studio <svg class="i"><use href="#arrow-down"/></svg></a>
+    </section>
+  </div>
+
+  <div class="ribbon" aria-hidden="true">
+    <div>
+      <span>MORE PAPER</span><svg class="i"><use href="#spark"/></svg>
+      <span>MORE COLOURS</span><svg class="i"><use href="#spark"/></svg>
+      <span>MORE VERY BAD IDEAS</span><svg class="i"><use href="#spark"/></svg>
+      <span>STILL GARTIC</span><svg class="i"><use href="#spark"/></svg>
+      <span>MORE PAPER</span><svg class="i"><use href="#spark"/></svg>
+      <span>MORE COLOURS</span><svg class="i"><use href="#spark"/></svg>
+      <span>MORE VERY BAD IDEAS</span><svg class="i"><use href="#spark"/></svg>
+      <span>STILL GARTIC</span><svg class="i"><use href="#spark"/></svg>
+    </div>
+  </div>
+
+  <section class="intro chapter">
+    <div class="wrap intro-grid">
+      <div class="reveal">
+        <div class="label">A very normal round of Gartic</div>
+        <h2>Well, that's a <em>weird</em> prompt.</h2>
+        <p>You've got a cat, a giant pizza and a tiny bit of paper. Let's do something about that last part.</p>
+      </div>
+      <div class="prompt">
+        <div class="label">It's time to draw!</div>
+        <b>A cat surfing on a giant pizza</b>
+        <svg viewBox="0 0 150 100" aria-hidden="true">
+          <path d="M31 80q43 -10 88 0" stroke="#b17421" stroke-width="8" stroke-linecap="round" fill="none"/>
+          <path d="M35 88q40 -7 78 0" stroke="#ffc329" stroke-width="7" stroke-linecap="round" fill="none"/>
+          <path d="M54 76V47Q54 28 64 25L66 8 80 22 94 9 99 30Q109 39 109 76" fill="none" stroke="#201255" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M73 40l2 5m15 -5 2 5m-17 11q8 6 16 -1" stroke="#201255" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <circle cx="57" cy="86" r="2.5" fill="#cf305d"/>
+          <circle cx="87" cy="84" r="2.5" fill="#cf305d"/>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="story" id="story">
+    <div class="sticky">
+      <div class="stage-copy">
+        <div class="label" id="stageKicker">01 / The notebook</div>
+        <h2 id="stageTitle">A little cramped?</h2>
+        <p id="stageText">Here's the actual game, before the studio opens.</p>
+      </div>
+      <div class="stage" id="stage" aria-label="The Gartic drawing screen turning into the Ps On Gartic studio">
+        <div class="classic" id="classic"><img src="images/screen-classic.png" alt="Gartic's own drawing screen with a cat surfing on a pizza"></div>
+        <div id="pieces" aria-hidden="true"></div>
+      </div>
+      <div class="stage-controls">
+        <label for="scrub">Classic</label>
+        <input id="scrub" type="range" min="0" max="1000" value="0">
+        <label for="scrub">Studio</label>
+        <button id="replay" type="button">Replay <svg class="i"><use href="#replay"/></svg></button>
+      </div>
+      <div class="small stage-note">Real screenshots, cut into moving pieces. Scroll or drag to explore.</div>
+    </div>
+  </section>
+
+  <section class="chapter paint-section" id="play">
+    <div class="wrap paint-grid">
+      <div class="reveal">
+        <div class="label">02 / A little creative chaos</div>
+        <h2>Go on.<br>Make a mess.</h2>
+        <p>Pressure, brushes, symmetry, effects and a colour panel that doesn't tell you what to do. The extension adds tools, not rules.</p>
+        <span class="note">Draw something on this page</span>
+        <p class="small">This little sketchbook only lives on this page. It isn't the extension.</p>
+      </div>
+      <div class="playbox">
+        <div class="playtop"><span>Ps On Gartic / Sketchbook</span><span>no timer. no judgment.</span></div>
+        <div class="playbar">
+          <button data-brush="pen" aria-pressed="true">Pen</button>
+          <button data-brush="marker" aria-pressed="false">Marker</button>
+          <button data-brush="neon" aria-pressed="false">Neon</button>
+          <button data-brush="rainbow" aria-pressed="false">Rainbow</button>
+          <input id="playColor" type="color" value="#7a1fa8" aria-label="Brush colour">
+          <label>Size <input id="playSize" type="range" min="2" max="35" value="9"></label>
+          <button id="mirror" aria-pressed="false">Mirror</button>
+        </div>
+        <div class="playpaper">
+          <canvas id="playCanvas" aria-label="Draw with your mouse or pen"></canvas>
+          <div class="axis" id="axis" hidden></div>
+        </div>
+        <div class="playfoot">
+          <span>Just you and the paper.</span>
+          <div><button id="undo">Undo</button> · <button id="clear">Clear</button> · <button id="save">Save PNG</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter theme-section" id="themes">
+    <div class="wrap">
+      <div class="theme-head reveal">
+        <div>
+          <div class="label">03 / Pick your mood</div>
+          <h2>Same cat.<br>Different outfit.</h2>
+        </div>
+        <p>Go dark, go light, or fold everything away. It's your desk.</p>
+      </div>
+      <div class="theme-tabs" aria-label="Preview appearances">
+        <button data-theme="dark" aria-pressed="true">Dark</button>
+        <button data-theme="light" aria-pressed="false">Light + grid</button>
+        <button data-theme="folded" aria-pressed="false">Folded</button>
+        <button data-theme="gartic" aria-pressed="false" hidden>Gartic</button>
+      </div>
+      <div class="theme-mat" id="themeMat" data-theme="dark">
+        <img id="themeImage" src="images/screen-dark.png" alt="Ps On Gartic, dark theme">
+      </div>
+      <p id="themeCaption" class="theme-caption">Dark, the one it starts with.</p>
+    </div>
+  </section>
+
+  <section class="chapter album-section" id="beyond">
+    <div class="wrap">
+      <div class="album-head reveal">
+        <div class="label">04 / Not just the paper</div>
+        <h2>Before the chaos.<br>After the chaos.</h2>
+        <p>The lobby and the album get a little love, too. Choose the next game, keep your favourite drawings and relive the weirdness.</p>
+      </div>
+      <div class="album-board">
+        <figure class="shot">
+          <img src="images/lobby.png" alt="The Ps On Gartic lobby">
+          <figcaption>The calm before the storm.<small>Game modes, players and rules in one place.</small></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="images/album.png" alt="The Ps On Gartic album">
+          <figcaption>Frame that masterpiece.<small>Replay, revisit and save the drawings.</small></figcaption>
+        </figure>
+      </div>
+      <div class="extra">
+        <span>Waiting layers</span><span>Custom modes</span><span>Translated prompts</span><span>Streamer mode</span>
+        <span>Palettes</span><span>Reference window</span><span>Animation preview</span><span>Your own tool keys</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="install" class="chapter install">
+    <div class="wrap">
+      <div class="label">No more tiny paper.</div>
+      <h2>Draw something<br><span>ridiculous.</span></h2>
+      <p>Free, with the source on GitHub. Nobody else needs it to see your drawings, and it can't do anything a player couldn't do by hand.</p>
+      <a class="cta" href="https://github.com/synaps3s/ps-on-gartic/releases/latest/download/ps-on-gartic.zip">Download the latest version <svg class="i"><use href="#arrow-down"/></svg></a>
+      <p class="small version"><a href="https://github.com/synaps3s/ps-on-gartic/releases/latest">What's new in this version</a></p>
+      <div class="how">
+        <div><b>01.</b>Unzip it and copy what's inside into a folder that stays where it is.</div>
+        <div><b>02.</b>Open <code>chrome://extensions</code>, turn on Developer mode and click Load unpacked.</div>
+        <div><b>03.</b>Pick your folder, then open or reload Gartic Phone.</div>
+      </div>
+      <p class="small"><a href="https://github.com/synaps3s/ps-on-gartic#how-to-install">Full installation and update guide <svg class="i"><use href="#arrow-out"/></svg></a></p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>Ps On Gartic · Made by synaps3s · Independent fan project, not affiliated with Gartic.</p>
+  <a href="https://github.com/synaps3s/ps-on-gartic">Source on GitHub <svg class="i"><use href="#arrow-out"/></svg></a>
+  <a href="#home">Back to the paper <svg class="i"><use href="#arrow-up"/></svg></a>
+</footer>
+
+<script src="script.js" defer></script>
+</body>
+</html>
