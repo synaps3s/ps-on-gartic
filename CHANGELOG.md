@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.25.1 (2026-11-28)
+
+- Pressure works at any size: it goes from the lightest touch to the hardest press set in Settings › Pen (20% to 100% of your size to start with), in up to eight steps. Before, it only used Gartic's own sizes, so with some sizes it seemed not to work at all
+- Tapered ends work at any size too, not only Gartic's own
+- Gartic's ring under the pen follows it while you draw, at the size being drawn: with pressure, a light touch shows a small ring
+- Glass, neon and outline draw their parts at every size: on thin lines glass and outline did nothing
+- Big strokes with the texture brushes no longer stop with an error, and their pattern grows with the brush
+- The bucket fills right up to the soft edge of the lines: no more white dots along them
+- With no time limit (Masterpiece), the top bar shows how long the round has been going
+
 ## 0.25.0 (2026-11-28)
 
 - Turn the paper while you draw, as in Procreate: the arrows in the bar under the paper, or Shift + [ and ], turn it 15° at a time; the angle in between, or Shift + 0, puts it straight. Only your view turns: what you draw reaches everyone straight on the paper, and takes no longer to send

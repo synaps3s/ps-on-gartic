@@ -2,6 +2,19 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.25.1',
+    date: '2026-11-28',
+    changes: [
+      'Pressure works at any size: it goes from the lightest touch to the hardest press set in Settings › Pen (20% to 100% of your size to start with), in up to eight steps. Before, it only used Gartic\'s own sizes, so with some sizes it seemed not to work at all',
+      'Tapered ends work at any size too, not only Gartic\'s own',
+      'Gartic\'s ring under the pen follows it while you draw, at the size being drawn: with pressure, a light touch shows a small ring',
+      'Glass, neon and outline draw their parts at every size: on thin lines glass and outline did nothing',
+      'Big strokes with the texture brushes no longer stop with an error, and their pattern grows with the brush',
+      'The bucket fills right up to the soft edge of the lines: no more white dots along them',
+      'With no time limit (Masterpiece), the top bar shows how long the round has been going',
+    ],
+  },
+  {
     version: '0.25.0',
     date: '2026-11-28',
     changes: [

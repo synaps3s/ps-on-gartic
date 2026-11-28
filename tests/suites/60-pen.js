@@ -126,3 +126,68 @@ module.exports = {
     t.eq(await g.ps(() => PsOnGartic.pen.mode()), 'draw', 'Esc ends it');
   },
 };
+
+// Gartic's ring under the pen follows it while our pen draws (it gets no mouse moves then)
+module.exports['Gartic\'s ring follows the pen during our strokes, at the size being drawn'] = async (t) => {
+  const { open } = require('../lib');
+  const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ smoothing: 'high', ends: 'off' }) } }));
+  const p = await g.ps(() => { const r = document.querySelector('.draw .core').getBoundingClientRect(); return { x: r.left, y: r.top }; });
+  await g.page.mouse.move(p.x + 100, p.y + 100);
+  await g.page.mouse.down();
+  for (let i = 1; i <= 10; i++) await g.page.mouse.move(p.x + 100 + i * 30, p.y + 100 + i * 10);
+  const during = await g.ps(() => __g.hover);
+  await g.page.mouse.up();
+  t.ok(during && Math.abs(during[0] - (p.x + 400)) < 2 && Math.abs(during[1] - (p.y + 200)) < 2, 'the ring is where the pen is now, not where it went down: ' + JSON.stringify(during));
+  t.eq(during && during[2], await g.ps(() => PsOnGartic.controls.size()), 'as big as the size being drawn');
+};
+
+// a tablet pen through Chrome's own input: pressure from light to hard and back
+async function penStroke(g, from, to, forces) {
+  const cdp = await g.page.context().newCDPSession(g.page);
+  const n = forces.length;
+  const at = (i) => [from[0] + (to[0] - from[0]) * i / (n - 1), from[1] + (to[1] - from[1]) * i / (n - 1)];
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at(0)[0], y: at(0)[1], pointerType: 'pen' });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: at(0)[0], y: at(0)[1], button: 'left', buttons: 1, clickCount: 1, force: forces[0], pointerType: 'pen' });
+  for (let i = 1; i < n; i++) {
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at(i)[0], y: at(i)[1], button: 'left', buttons: 1, force: forces[i], pointerType: 'pen' });
+    await g.page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: at(n - 1)[0], y: at(n - 1)[1], button: 'left', buttons: 0, clickCount: 1, pointerType: 'pen' });
+  await g.page.waitForTimeout(2000);
+}
+
+module.exports['pressure: any picked size, from the lightest touch to the hardest press set in Settings › Pen'] = async (t) => {
+  const { open } = require('../lib');
+  const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ ends: 'off', smoothing: 'off', penPressure: true, pressureFeel: 'high', pressureMin: 25, pressureMax: 100 }) } }));
+  await g.ps(() => PsOnGartic.controls.setSize(20));
+  t.eq(await g.ps(() => PsOnGartic.pen.pressureSizes()), [5, 7, 9, 11, 14, 16, 18, 20], 'size 20: from 5 to 20, eight steps');
+  await g.ps(() => PsOnGartic.controls.setSize(3));
+  t.eq(await g.ps(() => PsOnGartic.pen.pressureSizes()), [1, 2, 3], 'size 3 works too (it had no step before)');
+  await g.ps(() => PsOnGartic.controls.setSize(60));
+  const p = await g.ps(() => { const r = document.querySelector('.draw .core').getBoundingClientRect(); return { x: r.left, y: r.top }; });
+  const forces = [0.05, 0.05, 0.1, 0.2, 0.35, 0.5, 0.7, 0.9, 1, 1, 1, 0.8, 0.5, 0.2, 0.05, 0.05];
+  await penStroke(g, [p.x + 100, p.y + 150], [p.x + 700, p.y + 300], forces);
+  const sizes = await g.ps(() => __g.data.map((d) => d[1]));
+  t.ok(sizes.length >= 3, 'the line in several pieces as the pressure changes: ' + sizes.join(' '));
+  t.ok(Math.min(...sizes) <= 20 && Math.max(...sizes) >= 50, 'thin when light, thick when hard: ' + Math.min(...sizes) + ' to ' + Math.max(...sizes));
+  t.ok(sizes.every((s) => s >= 15 && s <= 60), 'never under 25% or over the picked size');
+  t.eq(await g.ps(() => PsOnGartic.pen.lastInput().used), true, 'the pen\'s pressure was used');
+};
+
+module.exports['special pens at small sizes: glass, outline and neon still draw their parts'] = async (t) => {
+  const { open } = require('../lib');
+  for (const [fx, size, least] of [['glass', 12, 3], ['outline', 4, 2], ['neon', 12, 3]]) {
+    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ ends: 'off', smoothing: 'off' }) } }));
+    // special pens start off on every load: picked here, as you would
+    await g.ps(([b, n]) => { PsOnGartic.settings.set('brush', b); PsOnGartic.controls.setSize(n); }, [fx, size]);
+    const p = await g.ps(() => { const r = document.querySelector('.draw .core').getBoundingClientRect(); return { x: r.left, y: r.top }; });
+    await g.page.mouse.move(p.x + 150, p.y + 150);
+    await g.page.mouse.down();
+    for (let i = 1; i <= 12; i++) await g.page.mouse.move(p.x + 150 + i * 30, p.y + 150 + Math.sin(i / 2) * 40);
+    await g.page.mouse.up();
+    await g.page.waitForTimeout(2500);
+    const lines = await g.ps(() => __g.data.map((d) => d[1]));
+    t.ok(lines.length >= least, fx + ' at size ' + size + ': ' + lines.length + ' lines (' + lines.join(' ') + ')');
+    await g.close();
+  }
+};

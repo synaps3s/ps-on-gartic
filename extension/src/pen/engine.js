@@ -9,7 +9,7 @@
 
   const S = { sym: false, effect: 'off' }; // not persisted: easy to forget they're on
   const SETTING = {
-    pressure: 'penPressure', feel: 'pressureFeel', stab: 'smoothing', axis: 'symmetryAxis', snap: 'perfectShapes',
+    pressure: 'penPressure', feel: 'pressureFeel', pmin: 'pressureMin', pmax: 'pressureMax', stab: 'smoothing', axis: 'symmetryAxis', snap: 'perfectShapes',
     taper: 'ends', fine: 'fineTip', ghost: 'ghostColour', ghostDetail: 'ghostDetail',
   };
   for (const [k, key] of Object.entries(SETTING)) {
@@ -109,7 +109,8 @@
   // ----- Gartic's mouse handlers -----
   // Gartic ignores untrusted mouse events, so its own handlers are captured and called directly
 
-  const hooks = { down: null, downTarget: null, move: null };
+  // hover: Gartic's mousemove on the paper, which places its ring under the pen
+  const hooks = { down: null, downTarget: null, move: null, hover: null };
   // waitFor checks, woken when Gartic re-registers its handlers
   const waiters = new Set();
   let wakeQueued = false;
@@ -135,12 +136,15 @@
         wakeWaiters();
       } else if (grabMove && type === 'mousemove' && this === document) {
         hooks.move = fn;
+      } else if (type === 'mousemove' && this instanceof Element && G.isHookTarget(this)) {
+        hooks.hover = fn;
       }
     } catch (_) {}
     return origAdd.call(this, type, fn, opts);
   };
   EventTarget.prototype.removeEventListener = function (type, fn, opts) {
     if (type === 'mousedown' && fn === hooks.down) hooks.down = null;
+    if (type === 'mousemove' && fn === hooks.hover) hooks.hover = null;
     return origRemove.call(this, type, fn, opts);
   };
 
@@ -660,9 +664,6 @@
     return best.length >= 2 ? best : streak.slice(0, 1);
   }
 
-  const sizeDown = (v) => SIZES.filter((z) => z <= v).pop() || SIZES[0];
-  const sizeUp = (v) => SIZES.find((z) => z >= v) || SIZES[SIZES.length - 1];
-
   // rainbow colours, constant lightness
   function hueOf(hex) {
     const n = parseInt(hex.slice(1), 16);
@@ -834,19 +835,21 @@
     // one outline for all lines incl. mirrors, so no edge crosses another line
     const edge = async (sz, r) => { for (const l of outlines(lines, r)) { if (!live()) return; n += await drawPath(sz, l); } };
 
-    if (fx.kind === 'glass' && size >= 20) {
-      const rim = 4;
+    // every part in proportion to the size, at any size (they went by Gartic's sizes, and glass
+    // and outline did nothing on thin lines)
+    if (fx.kind === 'glass') {
+      const rim = Math.max(1, Math.round(size / 5));
       paint(shade(fx.color, -0.45), GLASS.rim);
-      await edge(rim, W / 2 - rim * info.unit / 2);
+      await edge(rim, Math.max(rim * info.unit / 2, W / 2 - rim * info.unit / 2));
       paint('#ffffff', GLASS.shine);
-      await each(size >= 44 ? 12 : 4, (l) => shine(l, W * 0.24));
+      await each(Math.max(1, Math.round(size / 4)), (l) => shine(l, W * 0.24));
     } else if (fx.kind === 'neon') {
       paint(fx.color, 2);
-      await each(sizeUp(size * 2), (l) => l);
+      await each(Math.min(100, Math.round(size * 2)), (l) => l);
       paint(shade(fx.color, 0.75), 10);
-      await each(sizeDown(Math.max(4, size * 0.4)), (l) => l);
-    } else if (fx.kind === 'outline' && size >= 12) {
-      const o = size >= 28 ? 12 : 4;
+      await each(Math.max(1, Math.round(size * 0.4)), (l) => l);
+    } else if (fx.kind === 'outline') {
+      const o = Math.max(1, Math.round(size / 3));
       paint(shade(fx.color, -0.8), 10);
       await edge(o, W / 2);
     } else if (fx.kind === 'shadow') {
@@ -1010,9 +1013,21 @@
   // share of the way to the pen per step; smaller = smoother, more lag
   const STAB_PULL = { off: 1, low: 0.45, medium: 0.25, high: 0.12 };
 
+  // the sizes a stroke goes through, from thin to thick: any size, not only Gartic's buttons
+  // (Gartic takes any width), at most `most` steps; every step is a new piece, so not too many
+  function steps(lo, hi, most) {
+    lo = Math.max(1, Math.round(lo));
+    hi = Math.max(lo, Math.round(hi));
+    const n = Math.min(most, hi - lo + 1);
+    if (n <= 1) return [hi];
+    return [...new Set(Array.from({ length: n }, (_, i) => Math.round(lo + ((hi - lo) * i) / (n - 1))))];
+  }
+
+  // pressure goes from pressureMin to pressureMax per cent of the picked size (Settings › Pen)
   function sizeRange() {
     const top = userSize || 36;
-    return SIZES.filter((s) => s <= top);
+    const min = Math.max(1, Math.min(100, +S.pmin || 20)), max = Math.max(min, Math.min(100, +S.pmax || 100));
+    return steps((top * min) / 100, (top * max) / 100, 8);
   }
 
   // pressure 0..1 -> size, sticky around current to avoid flicker
@@ -1046,11 +1061,10 @@
   // [share of canvas width, line widths], whichever is longer
   const TAPER_LEN = { off: [0, 0], short: [0.03, 4], long: [0.06, 8] };
 
+  // from a quarter of the size up to it, any size (it went only by Gartic's buttons before)
   function taperLevels(full) {
-    const i = SIZES.indexOf(full);
-    if (i <= 0) return [full];
-    const steps = Math.min(i, 4);
-    return [...new Set(Array.from({ length: steps + 1 }, (_, k) => SIZES[Math.round(i * k / steps)]))];
+    if (!full || full <= 2) return [full];
+    return steps(Math.max(1, full / 4), full, 5);
   }
 
   // size cap at distance d along a line of length L
@@ -2149,6 +2163,9 @@
     // missed pointerup
     if (e.buttons === 0) { pointerEnd(e); return; }
     const { clientX: x, clientY: y, pressure: p } = e;
+    // Gartic gets no mouse moves while we draw: its ring would stay where the pen went down, as
+    // big as before; moved here, it follows the pen at the size being drawn
+    if (hooks.hover) try { hooks.hover.call(hooks.downTarget, fakeEvent(x, y)); } catch (_) {}
     if (mode === 'curve' && curve.phase !== 'idle') {
       if (curve.phase === 'line') curve.p1 = [x, y];
       else if (curve.phase === 'bend') bendTo(x, y);
@@ -2483,6 +2500,8 @@
     setSymmetry(on) { S.sym = !!on; clearPreview(); updateUI(); },
     setEffect(kind) { S.effect = kind; glassEnd(); clearPreview(); updateUI(); },
     lastInput: () => lastInput,
+    // the sizes pressure goes through now, thin to thick (Settings › Pen shows them)
+    pressureSizes: () => sizeRange(),
     refresh: () => { applyFine(); clearPreview(); },
     // canvas rect + screen px per paper unit
     paper() { const i = canvasInfo(); return i ? { rect: i.rect, unit: i.unit } : null; },
@@ -2546,7 +2565,7 @@
               const info = canvasInfo();
               if (!live() || !info) break;
               if (pc[0] === G.TOOLS.fil.id) {
-                if (ps.inject.add(pc[0], ...pc.slice(2)) !== null) n++;
+                if (ps.inject.piece(pc) !== null) n++;
               } else {
                 // a shape clicked without dragging is a dot
                 const d = G.decodePiece(pc) || (pc.length === 5 ? { tool: pc[0], color: pc[2][0], size: pc[2][1], op: pc[2][2], pts: [[pc[3], pc[4]]] } : null);

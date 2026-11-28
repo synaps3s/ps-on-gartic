@@ -10,6 +10,24 @@
     return ps.t('pen.last.pressure', { type: ps.t('pen.last.' + (l.type === 'pen' ? 'pen' : 'mouse')), min: l.min.toFixed(2), max: l.max.toFixed(2) });
   }
 
+  // lightest and hardest touch, as a share of the picked size, with what that is now
+  function pressureRange(f, key, label) {
+    const size = ps.controls.size();
+    const say = (v) => v + '% (' + Math.max(1, Math.round((size * v) / 100)) + ' px ' + ps.t('pen.pAt', { size }) + ')';
+    const value = el('span', { class: 'muted value' }, say(s.get(key)));
+    return f.row(ps.t(label), ps.t(label + '.note'), el('span', { class: 'inline' },
+      el('input', { type: 'range', min: '5', max: '100', step: '5', value: String(s.get(key)), 'aria-label': ps.t(label),
+        oninput: (e) => { value.textContent = say(+e.target.value); },
+        onchange: (e) => {
+          const v = +e.target.value;
+          s.set(key, v);
+          // the lightest never above the hardest
+          if (key === 'pressureMin' && v > s.get('pressureMax')) s.set('pressureMax', v);
+          if (key === 'pressureMax' && v < s.get('pressureMin')) s.set('pressureMin', v);
+        } }),
+      value));
+  }
+
   const choices = (f, key, values, prefix) => el('div', { class: 'choices' }, values.map((v) => f.choice(key, v, ps.t(prefix + v))));
 
   ps.settingsWindow.add({
@@ -19,6 +37,8 @@
       f.group(ps.t('pen.pressure'),
         f.row(ps.t('pen.pressure.use'), ps.t('pen.pressure.use.note'), f.toggle('penPressure', ps.t('pen.pressure.use'))),
         f.row(ps.t('pen.feel'), ps.t('pen.feel.note'), choices(f, 'pressureFeel', ['low', 'medium', 'high'], 'pen.pressure.')),
+        pressureRange(f, 'pressureMin', 'pen.pmin'),
+        pressureRange(f, 'pressureMax', 'pen.pmax'),
         f.row(ps.t('pen.last'), ps.t('pen.last.note'), el('span', { class: 'value' }, lastLine()))),
       f.group(ps.t('settings.pen.lines'),
         f.row(ps.t('pen.smoothing'), ps.t('pen.smoothing.note'), choices(f, 'smoothing', ['off', 'low', 'medium', 'high'], 'pen.smoothing.')),

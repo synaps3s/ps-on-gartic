@@ -28,5 +28,19 @@
     return id;
   }
 
-  ps.inject = { add, ready: () => !!props() };
+  // a whole piece [tool, any id, look, ...data], however long: no spreading into arguments, which
+  // a big fill (tens of thousands of numbers) overflows
+  function piece(pc) {
+    const p = props();
+    if (!p) { ps.log.warn('inject', 'Could not find Gartic\'s drawing to add a piece to'); return null; }
+    const last = p.data.length ? p.data[p.data.length - 1][1] : 0;
+    const id = Math.max(ps.socket.maxId(), last) + 1;
+    const out = pc.slice();
+    out[1] = id;
+    p.setData((d) => d.concat([out]));
+    p.emit(NEW_PIECE, out);
+    return id;
+  }
+
+  ps.inject = { add, piece, ready: () => !!props() };
 })();

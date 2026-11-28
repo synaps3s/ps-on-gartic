@@ -96,3 +96,45 @@ module.exports = {
     t.eq(await g.ps(() => __props.data.length), 0, 'nothing of ours');
   },
 };
+
+module.exports['the soft edge of a line is filled too: no white dots left inside'] = async (t) => {
+  const { open } = require('../lib');
+  const g = t.page(await open());
+  const r = await g.ps(() => {
+    const c = document.querySelector('.drawingContainer canvas');
+    c.width = 758; c.height = 424; // a smaller canvas, as Gartic's often is: softer edges once scaled up
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 758, 424);
+    x.strokeStyle = '#000'; x.lineWidth = 3;
+    x.beginPath(); x.arc(300, 200, 120, 0, Math.PI * 2); x.stroke();
+    const px = PsOnGartic.fill.paper();
+    const region = PsOnGartic.fill.area(px, 600, 400, 3);
+    // inside the circle (paper units: centre 600, 400, radius 240): light pixels left out
+    let light = 0, dark = 0, covered = 0;
+    for (let y = 150; y < 650; y++) for (let xx = 350; xx < 850; xx++) {
+      const d = Math.hypot(xx - 600, y - 400);
+      if (d > 238) continue; // inside the line: it is 6 px thick at radius 240
+      const i = y * 1516 + xx, v = px[i * 4];
+      if (region[i]) { covered++; if (v < 60) dark++; } else if (v > 120) light++;
+    }
+    return { light, dark, covered };
+  });
+  t.eq(r.light, 0, 'no light pixel left out inside the line');
+  t.ok(r.dark < r.covered * 0.01, 'the solid line itself mostly left alone (' + r.dark + ' dark pixels covered)');
+};
+
+module.exports['a huge fill piece goes in whole (it overflowed before)'] = async (t) => {
+  const { open } = require('../lib');
+  const g = t.page(await open());
+  await g.ps(() => {
+    const props = { data: [], setData(fn) { props.data = fn(props.data); }, emit() {} };
+    document.querySelector('.drawingContainer canvas').__reactFiber$test = { memoizedProps: props, return: null };
+    window.__props = props;
+  });
+  const r = await g.ps(() => {
+    const rects = [];
+    for (let y = 0; y < 848; y++) for (let x = 0; x < 1516; x += 4) rects.push(x, y, 2, 1, y ? ((y - 1) * 379 + x / 4) * 5 : 0);
+    try { return { id: PsOnGartic.inject.piece([8, 0, ['#ff0000', 10]].concat(rects)), n: __props.data.length, numbers: rects.length }; } catch (e) { return { error: String(e) }; }
+  });
+  t.ok(!r.error && r.n === 1, 'in Gartic\'s drawing: ' + JSON.stringify(r));
+};

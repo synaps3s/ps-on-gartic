@@ -26,8 +26,11 @@
     function F(e){ if(!d.length||("isTrusted" in e&&!e.isTrusted))return; d.push([e.clientX,e.clientY]); }
     function C(){ if(!d.length)return; document.removeEventListener('mousemove',F,false); document.removeEventListener('mouseup',C,false);
       const t=d; d=[]; st.cur=null; t.id=++idc; emit(3,enc(t)); setState(()=>{st.data.push(t); st.redo=[];}); }
+    // its ring under the pen: where the mouse is, as big as the size in use
+    function H(e){ st.hover=[e.clientX,e.clientY,size]; }
     b.addEventListener('mousedown',E,false);
-    cleanup=()=>b.removeEventListener('mousedown',E,false);
+    b.addEventListener('mousemove',H,true);
+    cleanup=()=>{ b.removeEventListener('mousedown',E,false); b.removeEventListener('mousemove',H,true); };
   }
   function setState(fn){ fn(); if (window.__sync) { render(); effect(); } else queueMicrotask(()=>{ render(); effect(); }); }
   function render(){

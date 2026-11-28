@@ -205,6 +205,7 @@ window.PsOnGartic.styles = {
     .clock svg { width: calc(var(--s) * 30px); height: calc(var(--s) * 30px); display: block; flex: none; }
     /* a fixed box for the time: the font's digits aren't all as wide, and the ring moved with them */
     .clock b { font-size: calc(var(--s) * 21px); font-weight: 600; width: 3.1em; flex: none; text-align: left; }
+    .clock .gone + b { width: 4.3em; }
     .bar .btn:not(.main):not(.small) { color: var(--muted); }
     .bar .btn:not(.main):not(.small):hover { color: var(--text); }
     .muted { color: var(--muted); }

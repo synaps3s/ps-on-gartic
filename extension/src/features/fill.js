@@ -26,15 +26,35 @@
 
   // ----- the fill -----
 
-  // pixels like the one clicked
-  function fillable(px, sx, sy) {
+  // how far each pixel is from the one clicked (largest channel difference); like it: within TOLERANCE
+  function differences(px, sx, sy) {
     const i0 = (sy * W + sx) * 4;
     const r0 = px[i0], g0 = px[i0 + 1], b0 = px[i0 + 2];
-    const f = new Uint8Array(W * H);
-    for (let i = 0, j = 0; i < f.length; i++, j += 4) {
-      f[i] = Math.abs(px[j] - r0) <= TOLERANCE && Math.abs(px[j + 1] - g0) <= TOLERANCE && Math.abs(px[j + 2] - b0) <= TOLERANCE ? 1 : 0;
+    const d = new Uint8Array(W * H);
+    for (let i = 0, j = 0; i < d.length; i++, j += 4) d[i] = Math.max(Math.abs(px[j] - r0), Math.abs(px[j + 1] - g0), Math.abs(px[j + 2] - b0));
+    return d;
+  }
+  const fillableOf = (diff) => Uint8Array.from(diff, (v) => (v <= TOLERANCE ? 1 : 0));
+
+  // the soft edge of the lines: it was left white, in dots. Taken in up to 3 px, each step only
+  // where it's lighter, never the solid middle of a line
+  const EDGE = [200, 170, 130];
+  function edges(region, diff) {
+    let edge = [];
+    for (let i = 0; i < region.length; i++) if (region[i]) edge.push(i);
+    for (const most of EDGE) {
+      const next = [];
+      for (const i of edge) {
+        const x = i % W;
+        for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) {
+          if (j < 0 || j >= region.length || region[j] || diff[j] > most) continue;
+          region[j] = 1;
+          next.push(j);
+        }
+      }
+      edge = next;
     }
-    return f;
+    return region;
   }
 
   // distance to the nearest line pixel (chamfer 3-4, in thirds of a pixel)
@@ -86,7 +106,12 @@
 
   // the area to fill: away from the lines by more than the gap, then back up to them
   function area(px, sx, sy, gap) {
-    const f = fillable(px, sx, sy);
+    const diff = differences(px, sx, sy);
+    return edges(inside(diff, sx, sy, gap), diff);
+  }
+
+  function inside(diff, sx, sy, gap) {
+    const f = fillableOf(diff);
     const seed = sy * W + sx;
     const region = new Uint8Array(W * H);
     if (!gap) return flood(seed, (i) => f[i] === 1, region);
@@ -172,7 +197,7 @@
     ps.pen.action(async () => {
       if (ps.pen.into()) return ps.pen.keep(list);
       let n = 0;
-      for (const pc of list) if (ps.inject.add(pc[0], ...pc.slice(2)) !== null) n++;
+      for (const pc of list) if (ps.inject.piece(pc) !== null) n++;
       return n;
     });
   }

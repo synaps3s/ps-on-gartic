@@ -57,6 +57,8 @@
     return svg;
   }
 
+  // 4:05, or 1:04:05 past the hour
+  const hms = (ms) => { const n = Math.floor(ms / 1000), h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, s = n % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
   const mmss = (ms) => { const n = Math.ceil(ms / 1000); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
 
   function build() {
@@ -89,11 +91,15 @@
     }
 
     const step = ps.gartic.stepText(), t = ps.gartic.time();
+    // no countdown: the time gone by since the round began, counting up
+    const gone = t ? null : ps.gartic.elapsed();
     if (t) ring.lastChild.setAttribute('stroke-dasharray', ((t.left / t.total) * RING).toFixed(1) + ' ' + RING.toFixed(1));
     clock.replaceChildren(
       step ? el('span', null, ps.t('bar.turn', { step })) : '',
       t ? ring : '',
-      t ? el('b', { title: ps.t('bar.timeLeft') }, mmss(t.left)) : '');
+      t ? el('b', { title: ps.t('bar.timeLeft') }, mmss(t.left)) : '',
+      gone !== null ? el('span', { class: 'gone' }, ps.t('bar.gone')) : '',
+      gone !== null ? el('b', { title: ps.t('bar.gone.note') }, hms(gone)) : '');
   }
 
   ps.on('prompt', update);

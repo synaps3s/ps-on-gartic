@@ -222,7 +222,9 @@
 
   // a pattern cut out of the coat, made so the coat stays one patch: diagonal lines with the
   // stroke's edge to hold them, a lattice, or a screen of round holes
-  function texture(alpha, bw, bh, ox, oy, kind) {
+  // scale: the pattern grows with the brush, so a big stroke isn't thousands of tiny rects
+  function texture(alpha, bw, bh, ox, oy, kind, scale = 1) {
+    const P = Math.round(7 * scale), L = Math.max(2, Math.round(2 * scale)), C = Math.round(8 * scale), R = 2 * scale;
     const inside = Uint8Array.from(alpha, (a) => (a >= 0.5 ? 1 : 0));
     const at = (x, y) => (x < 0 || y < 0 || x >= bw || y >= bh ? 0 : inside[y * bw + x]);
     // within 2 px of the outside, any way: an edge thick enough to stay joined round tight bends
@@ -232,9 +234,9 @@
       if (!inside[i]) continue;
       const X = x + ox, Y = y + oy;
       let keep;
-      if (kind === 'hatch') keep = ((X - Y) % 7 + 7) % 7 < 2 || edge(x, y);
-      else if (kind === 'cross') keep = ((X - Y) % 8 + 8) % 8 < 2 || (X + Y) % 8 < 2;
-      else { const u = X % 7 - 3, v = Y % 7 - 3; keep = u * u + v * v > 4; }
+      if (kind === 'hatch') keep = ((X - Y) % P + P) % P < L || edge(x, y);
+      else if (kind === 'cross') keep = ((X - Y) % C + C) % C < L || (X + Y) % C < L;
+      else { const u = (X % P) - (P - 1) / 2, v = (Y % P) - (P - 1) / 2; keep = u * u + v * v > R * R; }
       if (!keep) alpha[i] = 0;
     }
   }
@@ -257,7 +259,7 @@
         if (c.grain && grainAt(Math.floor((x0 + (i % bw)) / gx), Math.floor((y0 + ((i / bw) | 0)) / gy)) < c.grain) a = 0;
         alpha[i] = a;
       }
-      if (c.pattern) texture(alpha, bw, bh, x0, y0, c.pattern);
+      if (c.pattern) texture(alpha, bw, bh, x0, y0, c.pattern, Math.max(1, k.radius / 14));
       const most = c.most ? c.most * s.maps.length : Infinity;
       const add = (list, op) => {
         list.sort((a, b) => b.size - a.size);
@@ -477,8 +479,9 @@
       // keep the preview until the pieces are sent (or kept by a waiting layer)
       ps.pen.action(async () => {
         let n = 0;
-        if (ps.pen.into()) n = ps.pen.keep(list.map(([look, rects]) => [FILL, 0, look, ...rects]));
-        else for (const [look, rects] of list) if (ps.inject.add(FILL, look, ...rects) !== null) n++;
+        const pieces = list.map(([look, rects]) => [FILL, 0, look].concat(rects));
+        if (ps.pen.into()) n = ps.pen.keep(pieces);
+        else for (const pc of pieces) if (ps.inject.piece(pc) !== null) n++;
         clearShown();
         return n;
       });

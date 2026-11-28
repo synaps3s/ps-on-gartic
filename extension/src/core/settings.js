@@ -33,6 +33,8 @@
     // pen/engine.js
     penPressure: true,
     pressureFeel: 'medium',     // pressure curve: 'low', 'medium', 'high'
+    pressureMin: 20,            // with pressure: the lightest touch draws this % of the picked size
+    pressureMax: 100,           // and the hardest this %
     smoothing: 'medium',        // 'off', 'low', 'medium', 'high'
     ends: 'short',              // taper: 'off', 'short', 'long'
     symmetryAxis: 'v',          // 'v', 'h', 'both', 'k6', 'k8'

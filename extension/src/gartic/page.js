@@ -57,6 +57,15 @@
       }
       return { left: Math.max(0, r - (performance.now() - e.elapsedTime)), total: r };
     },
+    // with no countdown (Masterpiece, no time limit): ms since the round began, as Gartic counts
+    // it (elapsedBase = performance.now() less the server's elapsed time, when it came)
+    elapsed() {
+      const clock = $('.draw .time') || $('.first .time, .write .time, .mod .time');
+      const e = clock && ps.lobby && ps.lobby.propsOf(clock, (x) => 'elapsedBase' in x && 'timeStarted' in x, 6);
+      // below zero when the round began before this page was opened; 0 is Gartic's 'not yet'
+      if (!e || (e.timeStarted && e.value > 0) || !Number.isFinite(e.elapsedBase) || e.elapsedBase === 0) return null;
+      return Math.max(0, performance.now() - e.elapsedBase);
+    },
     headerText() {
       const h = $('.draw .header h3') || $('.draw .header h4');
       return h ? h.textContent.trim() : '';

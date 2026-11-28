@@ -144,3 +144,17 @@ module.exports = {
     t.eq(await g.ps(() => document.documentElement.classList.contains('ps-on')), false, 'Gartic left alone');
   },
 };
+
+// Masterpiece and games with no time limit: Gartic has no countdown, the top bar counts up
+module.exports['no time limit: the top bar shows how long the round has been going'] = async (t) => {
+  const { open } = require('../lib');
+  const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ language: 'en' }) } }));
+  await g.ps(() => {
+    let clock = document.querySelector('.draw .time');
+    if (!clock) { clock = document.createElement('div'); clock.className = 'time'; document.querySelector('.draw').append(clock); }
+    clock.__reactFiber$test = { memoizedProps: { className: 'time' }, return: { memoizedProps: { timeStarted: false, value: 0, elapsedTime: 0, elapsedBase: performance.now() - (62 * 60 + 5) * 1000 }, return: null } };
+  });
+  await g.page.waitForTimeout(800);
+  const text = await g.page.locator('header.bar .clock').innerText();
+  t.ok(/gone by/.test(text) && /1:02:0[5-9]/.test(text), 'an hour and two minutes gone: ' + JSON.stringify(text));
+};
