@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.24.0 (2026-11-28)
+
+- The bucket closes gaps: Close gaps (small, medium, large, or off for Gartic's own bucket) stops it leaking through small breaks in your lines, and it fills right into the corners. It sees the lines on waiting layers too, and works on them
+- Lasso fill (A): draw a loop and its inside fills with your colour when you lift the pen
+- Gradient (D): drag across a shape and it fills with bands from your colour to another, or to clear; few, some or many bands
+- Shapes (T): triangle, diamond, star, polygon, heart and arrow, outlined in your size or filled. Shift keeps them as wide as tall; the arrow points the way you drag
+- Save the album as a video or a GIF: each page on Gartic's violet desk with who made it, the sentence or the drawing replayed. Gartic's own file, with its logo, is in the same window at the end of the album
+- Keys for colours: Q goes back to the colour before, Shift + 1-8 picks a recent one, [ and ] walk along the palette. They can be turned off in Settings › Tools and keys
+- Three texture brushes: hatching, cross-hatching and a dot screen, each stroke one piece
+- The bucket, lasso, gradient and shapes all work on waiting layers, and one undo takes each back
+
 ## 0.23.0 (2026-11-28)
 
 - Ps On Gartic tells you when a new version is out: a button in the lobby with what's new, the download and how to update. It asks GitHub every few hours which version is the latest, and nothing about you is sent. Settings › About shows where you are and can turn it off

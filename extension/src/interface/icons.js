@@ -43,6 +43,25 @@ window.PsOnGartic.icons = {
     </g>
     <path class="k" d="M19.6 14.6s-2.1 2.6-2.1 3.9a2.1 2.1 0 0 0 4.2 0c0-1.3-2.1-3.9-2.1-3.9z"/>`,
 
+  // a star with a triangle behind it
+  shapes: `
+    <path class="t" d="M3.2 20.6 8.6 11l5.4 9.6z"/>
+    <path class="k" d="m15.4 2.6 1.9 4.1 4.4.5-3.3 3 .9 4.4-3.9-2.2-3.9 2.2.9-4.4-3.3-3 4.4-.5z"/>
+    <path class="ls" stroke-width="1.6" stroke-linejoin="round" d="m15.4 2.6 1.9 4.1 4.4.5-3.3 3 .9 4.4-3.9-2.2-3.9 2.2.9-4.4-3.3-3 4.4-.5z"/>`,
+
+  // a loop drawn by hand, filled; its rope trails off below
+  lasso: `
+    <path class="k" d="M12.2 3.8c4.9 0 8.6 2.5 8.6 5.8 0 3.2-3.7 5.6-8.6 5.6-4.8 0-8.8-2.3-8.8-5.5 0-3.4 4-5.9 8.8-5.9z"/>
+    <path class="ls" stroke-width="1.7" stroke-dasharray="2.4 1.6" d="M12.2 3.8c4.9 0 8.6 2.5 8.6 5.8 0 3.2-3.7 5.6-8.6 5.6-4.8 0-8.8-2.3-8.8-5.5 0-3.4 4-5.9 8.8-5.9z"/>
+    <path class="ls" stroke-width="1.7" stroke-linecap="round" fill="none" d="M7.6 14.2c-.9 2 .2 3.6 1.9 3.6 1.9 0 2 2.4-.3 3.6"/>`,
+
+  // paint fading across a box
+  gradient: `
+    <path class="k" d="M5.1 4.5h4.2v15H5.1a1.6 1.6 0 0 1-1.6-1.6V6.1a1.6 1.6 0 0 1 1.6-1.6z"/>
+    <rect class="k" opacity=".62" x="9.3" y="4.5" width="5" height="15"/>
+    <rect class="k" opacity=".3" x="14.3" y="4.5" width="4.6" height="15"/>
+    <rect class="ls" stroke-width="2" x="3.5" y="4.5" width="17" height="15" rx="1.6"/>`,
+
   dropper: `
     <g transform="rotate(45 12 12)">
       <rect class="s" x="9.4" y=".6" width="5.2" height="6.8" rx="2.6"/>

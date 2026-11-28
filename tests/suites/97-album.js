@@ -195,3 +195,7 @@ module.exports = {
     t.eq(r, [200, 600], 'as tall as it is');
   },
 };
+
+// for other suites (not tests: not enumerable)
+Object.defineProperty(module.exports, 'fakeBook', { value: fakeBook, enumerable: false });
+Object.defineProperty(module.exports, 'LINE', { value: LINE, enumerable: false });

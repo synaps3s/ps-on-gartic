@@ -58,11 +58,39 @@
       get: () => ps.pen.settings.effect, set: (v) => ps.pen.setEffect(v),
     }));
 
+    p.gaps = opt(ps.t('fill.gaps'), pick({
+      label: ps.t('fill.gaps'), title: ps.t('fill.gaps.note'),
+      choices: ['off', 'small', 'medium', 'large'].map((v) => [v, ps.t('fill.gaps.' + v)]), get: () => s.get('fillGaps'), set: (v) => s.set('fillGaps', v),
+    }));
+
+    // the gradient's other end: a colour, or clear
+    p.toChip = el('span', { class: 'colour-pick grad-chip' });
+    p.toInput = el('input', { type: 'color', 'aria-label': ps.t('gradient.to'),
+      oninput: (e) => { p.toChip.style.background = e.target.value; },
+      onchange: (e) => { s.set('gradientTo', e.target.value); s.set('gradientFade', false); } });
+    p.toChip.append(p.toInput);
+    p.fade = el('button', { class: 'btn line small', 'aria-pressed': 'false', onclick: () => s.set('gradientFade', !s.get('gradientFade')) }, ps.t('gradient.fade'));
+    p.gradTo = opt(ps.t('gradient.to'), p.toChip, p.fade);
+    p.gradSteps = opt(ps.t('gradient.steps'), pick({
+      label: ps.t('gradient.steps'), title: ps.t('gradient.steps.note'),
+      choices: ['few', 'some', 'many'].map((v) => [v, ps.t('gradient.steps.' + v)]), get: () => s.get('gradientSteps'), set: (v) => s.set('gradientSteps', v),
+    }));
+
+    // the Shapes tool: which one, filled or not, the polygon's sides
+    p.shapeKind = opt(ps.t('shapes.kind'), pick({
+      label: ps.t('shapes.kind'), choices: ps.shapes.KINDS.map((v) => [v, ps.t('shapes.' + v)]), get: () => s.get('shapeKind'), set: (v) => s.set('shapeKind', v),
+    }));
+    p.filled = el('button', { class: 'btn line small', onclick: () => s.set('filledShapes', !s.get('filledShapes')) }, ps.t('shapes.filled'));
+    p.sides = opt(ps.t('shapes.sides'), pick({
+      label: ps.t('shapes.sides'), choices: [5, 6, 7, 8, 10, 12].map((v) => [v, String(v)]), get: () => s.get('shapeSides'), set: (v) => s.set('shapeSides', v),
+    }));
+    p.shapeOpts = el('div', { class: 'opt-group' }, p.shapeKind, opt(ps.t('shapes.fill'), p.filled), p.sides);
+
     bar = el('div', { class: 'opts', role: 'toolbar', 'aria-label': ps.t('options.title') },
       p.cur,
       p.size = opt(ps.t('size.title'), p.sizeRange, p.sizeNumber),
       p.op = opt(ps.t('opacity.title'), p.opRange, p.opValue),
-      p.pressure, p.smooth, p.ends, p.effect,
+      p.pressure, p.smooth, p.ends, p.effect, p.shapeOpts, p.gradTo, p.gradSteps, p.gaps,
       p.hint = el('span', { class: 'opt-hint hidden' }));
     update();
     return bar;
@@ -84,8 +112,34 @@
     // Select and move: what it does, in place of the pen's options
     const moving = ps.pen.mode() === 'move';
     for (const part of [p.size, p.op, p.pressure, p.smooth, p.ends, p.effect]) part.classList.toggle('hidden', moving);
-    p.hint.classList.toggle('hidden', !moving);
-    if (moving) p.hint.textContent = ps.layers.waitingPicked() ? ps.t('move.hint') : ps.t('move.notHere');
+    // the bucket, the lasso and the gradient: their own options in place of the pen's
+    const filling = ps.pen.mode() === 'lasso' || ps.pen.mode() === 'gradient' || (garticTool === 'fil' && ps.pen.mode() === 'draw');
+    const grad = ps.pen.mode() === 'gradient';
+    if (filling) for (const part of [p.size, p.pressure, p.smooth, p.ends, p.effect]) part.classList.add('hidden');
+    p.gaps.classList.toggle('hidden', !(garticTool === 'fil' && ps.pen.mode() === 'draw') && !grad);
+    p.gradTo.classList.toggle('hidden', !grad);
+    p.gradSteps.classList.toggle('hidden', !grad);
+    if (grad) {
+      const fade = !!s.get('gradientFade');
+      p.toChip.style.background = fade ? 'transparent' : s.get('gradientTo');
+      p.toChip.classList.toggle('clear', fade);
+      p.toInput.value = s.get('gradientTo');
+      p.fade.classList.toggle('on', fade);
+      p.fade.setAttribute('aria-pressed', String(fade));
+    }
+    // shapes: size and opacity stay, the pen's own options go
+    const shaping = ps.pen.mode() === 'shapes';
+    p.shapeOpts.classList.toggle('hidden', !shaping);
+    if (shaping) {
+      for (const part of [p.pressure, p.smooth, p.ends, p.effect]) part.classList.add('hidden');
+      p.size.classList.toggle('off', !!s.get('filledShapes'));
+      p.filled.classList.toggle('on', !!s.get('filledShapes'));
+      p.filled.setAttribute('aria-pressed', String(!!s.get('filledShapes')));
+      p.sides.classList.toggle('hidden', s.get('shapeKind') !== 'polygon');
+    }
+    const hint = moving ? (ps.layers.waitingPicked() ? 'move.hint' : 'move.notHere') : ps.pen.mode() === 'lasso' ? 'lasso.hint' : grad ? 'gradient.hint' : shaping ? 'shapes.hint' : null;
+    p.hint.classList.toggle('hidden', !hint);
+    if (hint) p.hint.textContent = ps.t(hint);
     for (const b of pickers) b.refresh();
 
     const size = ps.controls.size();
@@ -101,6 +155,7 @@
 
   ps.on('gartic-changed', update);
   ps.on('pen', update);
+  ps.on('settings', (k) => { if (['gradientTo', 'gradientFade', 'gradientSteps', 'fillGaps', 'shapeKind', 'shapeSides', 'filledShapes', '*'].includes(k)) update(); });
 
   ps.optionsBar = { build, update, height: () => (bar ? bar.offsetHeight : 0) };
 })();

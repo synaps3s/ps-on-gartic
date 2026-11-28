@@ -6,9 +6,9 @@
   const ps = window.PsOnGartic;
   const s = ps.settings;
 
-  const DEFAULTS = { pen: 'B', ers: 'E', lin: 'L', curve: 'P', rect: 'R', ellipse: 'O', fil: 'F', dropper: 'I', shift: 'V', select: 'M', symmetry: 'S' };
-  // undo and redo, for Gartic and for the pen
-  const RESERVED = ['Z', 'X'];
+  const DEFAULTS = { pen: 'B', ers: 'E', lin: 'L', curve: 'P', rect: 'R', ellipse: 'O', fil: 'F', lasso: 'A', gradient: 'D', shapes: 'T', dropper: 'I', shift: 'V', select: 'M', symmetry: 'S' };
+  // undo and redo, for Gartic and for the pen; Q swaps colours
+  const RESERVED = ['Z', 'X', 'Q'];
 
   let capture = null;
 
@@ -49,15 +49,34 @@
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (ps.classic() || typing(origin(e)) || !ps.gartic || !ps.gartic.book() || ps.gartic.screen() !== 'draw' || !ps.toolsPanel) return;
+    if (s.get('colourKeys') && colourKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     const k = letter(e);
-    if (!k || ps.classic() || typing(origin(e))) return;
-    if (!ps.gartic || !ps.gartic.book() || ps.gartic.screen() !== 'draw' || !ps.toolsPanel) return;
+    if (!k) return;
     const id = toolFor(k);
     if (!id) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     if (!e.repeat) ps.toolsPanel.run(id);
   }, true);
+
+  // colours: Q the one before (again: back), Shift + 1-8 the recent ones, [ and ] along the palette
+  function colourKey(e) {
+    const now = ps.controls.colour().toUpperCase();
+    const recent = s.get('recentColours') || [];
+    let to = null;
+    if (e.code === 'KeyQ' && !e.shiftKey) to = recent.find((c) => c !== now) || null;
+    else if (e.shiftKey && /^Digit[1-8]$/.test(e.code)) to = recent[+e.code.slice(5) - 1] || null;
+    else if (!e.shiftKey && (e.code === 'BracketLeft' || e.code === 'BracketRight')) {
+      const list = ps.palettes.current(ps.sidePanel ? ps.sidePanel.FALLBACK : []).c.map((c) => c.toUpperCase());
+      if (!list.length) return true;
+      const i = list.indexOf(now);
+      const step = e.code === 'BracketRight' ? 1 : -1;
+      to = list[i < 0 ? (step > 0 ? 0 : list.length - 1) : (i + step + list.length) % list.length];
+    } else return false;
+    if (to && !e.repeat) ps.controls.setColour(to);
+    return true;
+  }
 
   ps.keys = {
     of, set, RESERVED,

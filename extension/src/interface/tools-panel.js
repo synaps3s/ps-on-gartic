@@ -19,7 +19,7 @@
   // our button -> Gartic's tool (outline, filled)
   const SHAPES = { rect: ['reb', 'rec'], ellipse: ['ellb', 'ell'] };
   // our button -> the pen's mode
-  const MODES = { curve: 'curve', select: 'copy', ghost: 'ghost', shift: 'move' };
+  const MODES = { curve: 'curve', select: 'copy', ghost: 'ghost', shift: 'move', lasso: 'lasso', gradient: 'gradient', shapes: 'shapes' };
 
   let panel = null, chip = null;
   const buttons = {};
@@ -84,7 +84,10 @@
     curve: { click: () => pickMode('curve') },
     rect: { click: () => pick('rect') },
     ellipse: { click: () => pick('ellipse') },
+    shapes: { click: () => pickMode('shapes') },
     fil: { click: () => pick('fil') },
+    lasso: { click: () => pickMode('lasso') },
+    gradient: { click: () => pickMode('gradient') },
     dropper: { click: pickFromScreen, label: 'colour.dropper' },
     shift: { click: () => pickMode('shift') },
     select: { click: () => pickMode('select') },
@@ -96,7 +99,7 @@
   const label = (id) => ps.t(TOOLS[id].label || 'tool.' + id);
 
   // '|' a divider, '~' the space before the group at the bottom
-  const DEFAULT_ORDER = ['pen', 'ers', '|', 'lin', 'curve', 'rect', 'ellipse', '|', 'fil', 'dropper', '|', 'shift', 'select', 'ghost', '~', 'symmetry', 'snap', 'filled'];
+  const DEFAULT_ORDER = ['pen', 'ers', '|', 'lin', 'curve', 'rect', 'ellipse', 'shapes', '|', 'fil', 'lasso', 'gradient', 'dropper', '|', 'shift', 'select', 'ghost', '~', 'symmetry', 'snap', 'filled'];
 
   // the saved order, cleaned: unknown ids out, one '~', tools added in a later version where they go by default
   function order() {

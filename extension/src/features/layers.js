@@ -496,9 +496,10 @@
     ps.controls.done();
   }, true);
 
-  // eraser and bucket work on Drawing
+  // the eraser works on Drawing, and Gartic's own bucket (ours, features/fill.js, fills waiting layers too)
   ps.on('gartic-changed', () => {
-    if (active() && ['ers', 'fil'].includes(ps.gartic.selectedTool())) capture.toLive();
+    const tool = ps.gartic.selectedTool();
+    if (active() && (tool === 'ers' || (tool === 'fil' && s.get('fillGaps') === 'off'))) capture.toLive();
   });
 
   ps.on('turn', () => {

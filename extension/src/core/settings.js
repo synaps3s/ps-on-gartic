@@ -21,6 +21,13 @@
     confirmDone: 'host',        // ask before Done: 'host' (only when you're the host), 'always', 'never'
     compact: false,             // Compact layout: tools on the chosen side, colours on the other, as in Gartic
     updateCheck: true,          // ask GitHub every few hours which version is the latest (src/bridge.js)
+    fillGaps: 'small',          // the bucket closes gaps up to: 'off' (Gartic's own bucket), 'small', 'medium', 'large'
+    colourKeys: true,           // Q, Shift + 1-8, [ and ] pick colours (core/keys.js)
+    shapeKind: 'star',          // the Shapes tool: triangle, diamond, star, polygon, heart, arrow (features/shapes.js)
+    shapeSides: 6,              // the polygon's sides
+    gradientTo: '#ffffff',      // the gradient tool: from the colour in use to this one
+    gradientFade: false,        // or to clear
+    gradientSteps: 'some',      // bands: 'few', 'some', 'many' (features/shape-fill.js)
     fxStill: true,              // theme animations stand still while you draw (theme-fx.js)
     keys: {},                   // core/keys.js: tool id -> letter, '' for none; unset: the default
     // pen/engine.js

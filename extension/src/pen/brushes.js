@@ -27,6 +27,10 @@
     water: { group: 'wet', coats: [{ size: 2, hard: 0.85, flow: 1, spacing: 0.1, bands: [[0.5, 3]], rim: [1.6, 4] }] },
     ink: { group: 'wet', coats: [{ size: 2.2, tip: 'flat', ratio: 0.22, angle: -45, hard: 1, flow: 1, spacing: 0.04, bands: [[0.5, 10]] }] },
     paint: { group: 'wet', coats: [{ size: 1.8, hard: 0.75, flow: 0.9, spacing: 0.08, bands: [[0.15, 5], [0.6, 10]] }] },
+    // textures that stay in one piece: lines held together by a thin edge, a lattice, a dot screen
+    hatch: { group: 'texture', coats: [{ size: 2.6, hard: 1, flow: 1, spacing: 0.08, bands: [[0.5, 10]], pattern: 'hatch', most: 2 }] },
+    cross: { group: 'texture', coats: [{ size: 2.6, hard: 1, flow: 1, spacing: 0.08, bands: [[0.5, 10]], pattern: 'cross' }] },
+    dots: { group: 'texture', coats: [{ size: 2.6, hard: 1, flow: 1, spacing: 0.08, bands: [[0.5, 10]], pattern: 'dots' }] },
     // Big Canvas's pen effects: Gartic's pen, plus lines drawn when you lift it (pen/engine.js)
     glass: { group: 'special', kind: 'line', effect: 'glass' },
     neon: { group: 'special', kind: 'line', effect: 'neon' },
@@ -41,7 +45,7 @@
       { size: 1.8, hard: 0.9, flow: 1, spacing: 0.1, bands: [[0.5, 2]] },
       { size: 1.8, tip: 'bristle', bristles: 7, hard: 1, flow: 1, spacing: 0.05, bands: [[0.5, 9]], most: 8 }] },
   };
-  const GROUPS = ['general', 'dry', 'wet', 'special'];
+  const GROUPS = ['general', 'dry', 'wet', 'texture', 'special'];
 
   const brush = () => BRUSHES[ps.settings.get('brush')] || BRUSHES.pen;
   const painting = () => brush().kind !== 'line';
@@ -216,6 +220,25 @@
   // deterministic hash noise for the grain
   const grainAt = (x, y) => { const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return n - Math.floor(n); };
 
+  // a pattern cut out of the coat, made so the coat stays one patch: diagonal lines with the
+  // stroke's edge to hold them, a lattice, or a screen of round holes
+  function texture(alpha, bw, bh, ox, oy, kind) {
+    const inside = Uint8Array.from(alpha, (a) => (a >= 0.5 ? 1 : 0));
+    const at = (x, y) => (x < 0 || y < 0 || x >= bw || y >= bh ? 0 : inside[y * bw + x]);
+    // within 2 px of the outside, any way: an edge thick enough to stay joined round tight bends
+    const edge = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (!at(x + dx, y + dy)) return true; return false; };
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+      const i = y * bw + x;
+      if (!inside[i]) continue;
+      const X = x + ox, Y = y + oy;
+      let keep;
+      if (kind === 'hatch') keep = ((X - Y) % 7 + 7) % 7 < 2 || edge(x, y);
+      else if (kind === 'cross') keep = ((X - Y) % 8 + 8) % 8 < 2 || (X + Y) % 8 < 2;
+      else { const u = X % 7 - 3, v = Y % 7 - 3; keep = u * u + v * v > 4; }
+      if (!keep) alpha[i] = 0;
+    }
+  }
+
   // [[colour, opacity], rects] per piece, faint ones first
   function pieces(s) {
     const out = [];
@@ -234,6 +257,7 @@
         if (c.grain && grainAt(Math.floor((x0 + (i % bw)) / gx), Math.floor((y0 + ((i / bw) | 0)) / gy)) < c.grain) a = 0;
         alpha[i] = a;
       }
+      if (c.pattern) texture(alpha, bw, bh, x0, y0, c.pattern);
       const most = c.most ? c.most * s.maps.length : Infinity;
       const add = (list, op) => {
         list.sort((a, b) => b.size - a.size);

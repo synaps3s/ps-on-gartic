@@ -113,7 +113,8 @@
     p.speed = el('div', { class: 'seg' }, SPEEDS.map((v) => el('button', { 'data-v': String(v), title: ps.t('album.speed.' + v + '.note'), onclick: () => { speed = v; drawOpts(); } }, ps.t('album.speed.' + v))));
     p.savePage = el('button', { class: 'btn line', onclick: () => pagePicture((c) => ps.keep.saveCanvas(c, 'album-page')) }, icon('save'), ps.t('keep.save'));
     p.copyPage = el('button', { class: 'btn line', onclick: () => pagePicture(async (c) => flash((await ps.keep.copyCanvas(c)) ? ps.t('keep.copied') : '')) }, icon('copy'), ps.t('keep.copy'));
-    p.gif = el('button', { class: 'btn line', onclick: () => { if (B().download()) flash(ps.t('album.making')); } }, icon('save'), el('span'));
+    // video, GIF, or Gartic's own file (features/album-movie.js)
+    p.gif = el('button', { class: 'btn line', onclick: () => ps.albumMovie.open() }, icon('save'), el('span'));
     p.flash = el('span', { class: 'muted' });
     const opts = el('div', { class: 'opts lb-opts al-opts' },
       el('span', { class: 'opt-label' }, ps.t('album.replay')), p.pause, p.replay, p.bar,
@@ -220,10 +221,9 @@
     if (!drawing) p.progress.style.width = '0%';
     else if (pl) p.progress.style.width = (pl.progress() * 100) + '%';
     for (const b of p.speed.children) b.classList.toggle('on', +b.dataset.v === speed);
-    const png = st.soloDraw || st.joined;
-    p.gif.lastChild.textContent = ps.t(png ? 'album.savePng' : 'album.saveGif');
-    p.gif.title = ps.t('album.save.note');
-    p.gif.disabled = st.choosing || !st.ended;
+    p.gif.lastChild.textContent = ps.t('album.saveAlbum');
+    p.gif.title = ps.t('album.saveAlbum.note');
+    p.gif.disabled = st.choosing || !st.pages.some((x) => x.data);
   }
 
   function drawUnder() {

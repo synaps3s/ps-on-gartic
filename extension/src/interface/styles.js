@@ -38,6 +38,7 @@ window.PsOnGartic.styles = {
     /* Gartic's side column (z-index 999) sat over the bigger paper */
     html.ps-on:has(.draw) #__next > .side { display: none !important; }
     html.ps-layer-move-on .draw .core, html.ps-layer-move-on .draw .core * { cursor: move !important; }
+    html.ps-lasso-on .draw .core, html.ps-lasso-on .draw .core *, html.ps-gradient-on .draw .core, html.ps-gradient-on .draw .core * { cursor: crosshair !important; }
 
     /* screen changes (countdown, lobby, next screen) stay out of our frame; the draw screen doesn't animate */
     html.ps-on .fade-enter:has(.draw), html.ps-on .fade-enter-active:has(.draw), html.ps-on .fade-exit:has(.draw) { opacity: 1 !important; transition: none !important; }
@@ -867,6 +868,16 @@ window.PsOnGartic.styles = {
     .row.fx-link, .row.fx-more { display: flex; justify-content: flex-end; padding-top: 0; }
     .row.fx-more .inline { justify-content: flex-end; }
     .row.fx-more input[type=range] { width: calc(var(--s) * 120px); }
+    .grad-chip { width: calc(var(--s) * 26px); height: calc(var(--s) * 26px); }
+    .grad-chip.clear { background: repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 0 0 / 10px 10px !important; }
+    .movie-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .movie-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; text-align: left; }
+    .movie-choice svg.icon { width: 26px; height: 26px; }
+    .movie-choice:disabled { opacity: .5; cursor: default; }
+    .movie-state { display: flex; flex-direction: column; gap: 6px; }
+    .movie-state .al-progress { display: block; height: 6px; }
+    .row.off { opacity: .45; }
+    .opt-group { display: flex; align-items: center; flex: none; }
     .update-pill { color: var(--text) !important; border-color: var(--strong) !important; }
     .local-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
     .tp-tools em { width: 55%; aspect-ratio: 1; border-radius: 3px; }

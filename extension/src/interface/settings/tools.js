@@ -98,6 +98,7 @@
     ['+ − 0', 'keys.zoom'], ['keys.space', 'keys.pan'], ['Alt + P', 'keys.pressure'],
     ['Enter', 'keys.enter'], ['Esc', 'keys.esc'], ['U  C', 'keys.gartic'],
   ];
+  const COLOUR_KEYS = [['Q', 'keys.swap'], ['Shift + 1 – 8', 'keys.recent'], ['[  ]', 'keys.palette']];
 
   ps.settingsWindow.add({
     id: 'tools', icon: 'keys', title: 'settings.tools',
@@ -115,6 +116,9 @@
           el('button', { class: 'btn line', onclick: () => { s.set('toolsOrder', null); s.set('toolsHidden', []); ps.keys.reset(); } }, ps.t('settings.tools.reset')))),
       f.group(ps.t('settings.tools.fixed'), ...FIXED.map(([key, text]) =>
         el('div', { class: 'row' }, el('div', null, el('b', null, ps.t(text))), el('kbd', { class: 'keycap still' }, key.startsWith('keys.') ? ps.t(key) : key)))),
+      f.group(ps.t('settings.colourKeys.group'),
+        f.row(ps.t('settings.colourKeys'), ps.t('settings.colourKeys.note'), f.toggle('colourKeys', ps.t('settings.colourKeys'))),
+        ...COLOUR_KEYS.map(([key, text]) => el('div', { class: 'row' + (s.get('colourKeys') ? '' : ' off') }, el('div', null, el('b', null, ps.t(text))), el('kbd', { class: 'keycap still' }, key)))),
     ],
   });
 
