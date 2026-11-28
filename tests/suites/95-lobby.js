@@ -353,3 +353,6 @@ module.exports = {
     t.eq(res, ['', '12 minutes'], 'nothing for Infinite, the minutes otherwise');
   },
 };
+
+// for other suites (not a test: not enumerable)
+Object.defineProperty(module.exports, 'fakeLobby', { value: fakeLobby, enumerable: false });

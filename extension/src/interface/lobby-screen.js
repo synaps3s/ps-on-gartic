@@ -40,6 +40,7 @@
       el('div', { class: 'brand' }, el('img', { class: 'logo', src: ps.logo, alt: '' }), ps.name),
       el('div', { class: 'divider' }),
       el('div', { class: 'lb-title' }, p.title, p.sub),
+      ps.updates.pill(),
       ps.themes.button(),
       el('button', { class: 'btn square', title: ps.t('settings.title'), 'aria-label': ps.t('settings.title'), onclick: () => ps.settingsWindow.open() }, icon('settings')),
       p.start);

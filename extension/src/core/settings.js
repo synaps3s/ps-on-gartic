@@ -20,6 +20,7 @@
     toolKeysShown: false,       // the key's letter in the corner of each tool
     confirmDone: 'host',        // ask before Done: 'host' (only when you're the host), 'always', 'never'
     compact: false,             // Compact layout: tools on the chosen side, colours on the other, as in Gartic
+    updateCheck: true,          // ask GitHub every few hours which version is the latest (src/bridge.js)
     fxStill: true,              // theme animations stand still while you draw (theme-fx.js)
     keys: {},                   // core/keys.js: tool id -> letter, '' for none; unset: the default
     // pen/engine.js

@@ -867,6 +867,7 @@ window.PsOnGartic.styles = {
     .row.fx-link, .row.fx-more { display: flex; justify-content: flex-end; padding-top: 0; }
     .row.fx-more .inline { justify-content: flex-end; }
     .row.fx-more input[type=range] { width: calc(var(--s) * 120px); }
+    .update-pill { color: var(--text) !important; border-color: var(--strong) !important; }
     .local-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
     .tp-tools em { width: 55%; aspect-ratio: 1; border-radius: 3px; }
     .tp-desk { align-items: center; justify-content: center; }

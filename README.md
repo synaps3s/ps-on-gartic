@@ -76,7 +76,7 @@ The gear in the top bar opens the settings, one section at a time:
 - **Pen** and **Signature:** how the pen feels, and your signature and intro.
 - **Words:** the word filter, its lists and your own words, with a box to try it.
 - **Language:** the language of Ps On Gartic itself: English, Italian or Spanish.
-- **Debug**, **What's new** and **About**, below.
+- **Debug**, **What's new** and **About**, below. About also says whether a newer version is out (the lobby shows a button when there is one), and can stop looking.
 
 ![Translation settings](docs/images/window-translation.png)
 
@@ -100,7 +100,7 @@ It isn't on the Chrome Web Store yet, so it goes in by hand. It takes a minute, 
 3. In `chrome://extensions`, press the **round arrow** on Ps On Gartic.
 4. Reload Gartic Phone.
 
-There's no need to remove the extension. The version you have is under Settings › About, and what changed in each one is under Settings › What's new and in the [Releases](https://github.com/synaps3s/ps-on-gartic/releases).
+When a new version is out, a button in the lobby says so and has the download. There's no need to remove the extension. The version you have is under Settings › About, and what changed in each one is under Settings › What's new and in the [Releases](https://github.com/synaps3s/ps-on-gartic/releases).
 
 ### Your settings stay
 

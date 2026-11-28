@@ -2,6 +2,13 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.23.0',
+    date: '2026-11-28',
+    changes: [
+      'Ps On Gartic tells you when a new version is out: a button in the lobby with what\'s new, the download and how to update. It asks GitHub every few hours which version is the latest, and nothing about you is sent. Settings › About shows where you are and can turn it off',
+    ],
+  },
+  {
     version: '0.22.0',
     date: '2026-11-28',
     changes: [

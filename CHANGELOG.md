@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.0 (2026-11-28)
+
+- Ps On Gartic tells you when a new version is out: a button in the lobby with what's new, the download and how to update. It asks GitHub every few hours which version is the latest, and nothing about you is sent. Settings › About shows where you are and can turn it off
+
 ## 0.22.0 (2026-11-28)
 
 - Compact layout (Settings › Layout › Mode): as in Gartic, every tool close together in a grid on one side and the colours on the other, with a bigger paper. The top and bottom bars stay; the full panel with brushes and layers opens from the foot of the colours
