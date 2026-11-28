@@ -85,15 +85,15 @@ It isn't on the Chrome Web Store yet, so it goes in by hand. It takes a minute, 
 ### The first time
 
 1. **Make a folder that will stay where it is**, for example `Documents/Ps On Gartic`. Chrome loads the extension from this folder every time it starts, so don't delete it or move it later.
-2. Download the zip of the [latest release](https://github.com/synaps3s/ps-on-gartic/releases/latest) (`ps-on-gartic-<version>.zip`, under **Assets**) and unzip it.
-3. Open the unzipped `ps-on-gartic-<version>` folder and copy **everything inside it** (`manifest.json`, `_locales`, `src`, `fonts`, `icons`) into your folder.
+2. Download [`ps-on-gartic.zip`](https://github.com/synaps3s/ps-on-gartic/releases/latest/download/ps-on-gartic.zip) (it's always the latest version, also under **Assets** in the [latest release](https://github.com/synaps3s/ps-on-gartic/releases/latest)) and unzip it.
+3. Open the unzipped `ps-on-gartic` folder and copy **everything inside it** (`manifest.json`, `_locales`, `src`, `fonts`, `icons`) into your folder.
 4. In Chrome, open `chrome://extensions` and turn on **Developer mode**, top right.
 5. Click **Load unpacked** and pick your folder.
 6. Open Gartic Phone, or reload it if it was already open.
 
 ### To update
 
-1. Download the zip of the new release and unzip it.
+1. Download [`ps-on-gartic.zip`](https://github.com/synaps3s/ps-on-gartic/releases/latest/download/ps-on-gartic.zip) again and unzip it.
 2. Copy everything inside it into **the same folder** as before, replacing the files that are already there.
 3. In `chrome://extensions`, press the **round arrow** on Ps On Gartic.
 4. Reload Gartic Phone.
