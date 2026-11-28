@@ -35,6 +35,7 @@
 
   // reported until Gartic's colour input catches up (slower while lines are sending)
   let wanted = null;
+  let lastPalette = null; // Gartic's swatches as they were before the paper was handed in
 
   ps.controls = {
     tool(cls) {
@@ -61,7 +62,13 @@
       wanted = null;
       return real;
     },
-    palette: () => g.swatches().map((s) => hex(getComputedStyle(s).backgroundColor)).filter(Boolean),
+    // handed in, Gartic paints every swatch the same faint pink: the colours from before stay
+    palette() {
+      if (g.handedIn() && lastPalette) return lastPalette;
+      const list = g.swatches().map((s) => hex(getComputedStyle(s).backgroundColor)).filter(Boolean);
+      if (!g.handedIn() && list.length) lastPalette = list;
+      return list;
+    },
     setColour(c) {
       const swatch = g.swatches().find((s) => hex(getComputedStyle(s).backgroundColor) === c.toUpperCase());
       if (!swatch && !g.colourInput()) { ps.log.warn('controls', 'Could not set the colour'); return; }

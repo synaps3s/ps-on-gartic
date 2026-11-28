@@ -33,6 +33,8 @@
     colourInput: () => $('.draw .colors input[type=color]'),
     opacityInput: () => $('.draw .bxopacity input[type=range]') || $('.draw .options input[type=range]'),
     doneButton: () => $('.draw .bottom .content-button button') || $('.content-button button'),
+    // after Done the paper is handed in: Gartic marks it 'ready' and locks it till you press again
+    handedIn: () => !!$('.draw .drawingContainer.ready'),
     stepText: () => (($('.draw .step > p') || {}).textContent || '').trim(),
     timeText: () => (($('.draw .time p') || {}).textContent || '').trim(),
     // The turn's countdown, from the props of Gartic's clock (chunk 69). Its <p> is not the time

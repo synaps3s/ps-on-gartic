@@ -63,3 +63,20 @@ module.exports = {
     t.ok(saved[0].length >= 8, 'with its points');
   },
 };
+
+// the turn's start is heard even before we send anything (the intro of a first turn was missed)
+module.exports['the intro comes on a first turn too: Gartic\'s connection is heard from the start'] = async (t) => {
+  const { open } = require('../lib');
+  const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ introMine: true, signEvery: false, signature: [[[10, 10], [40, 40], [80, 10]]] }) } }));
+  await g.ps(() => {
+    // as Gartic opens it; nothing sent on it yet
+    const ws = new WebSocket('ws://127.0.0.1:9/garticphone.com/socket.io/?EIO=4');
+    window.__early = ws;
+    ws.dispatchEvent(new MessageEvent('message', { data: '42[2,11,' + JSON.stringify({ turnNum: 0, screen: 5, previous: null }) + ']' }));
+  });
+  t.eq(await g.ps(() => PsOnGartic.socket.turn() && PsOnGartic.socket.turn().turnNum), 0, 'the turn is known');
+  t.ok(await g.ps(() => window.__early instanceof WebSocket), 'still a real WebSocket for Gartic');
+  await g.page.waitForTimeout(3500);
+  const v = await g.ps(() => __sent.map(([, d]) => d).filter((d) => d.startsWith('42[2,7,')).map((d) => JSON.parse(d.slice(2))[2].v));
+  t.ok(v.length >= 3 && v[0][0] === 6 && v[0][2][0] === '#000000', 'the intro drawn: ' + v.length + ' pieces');
+};

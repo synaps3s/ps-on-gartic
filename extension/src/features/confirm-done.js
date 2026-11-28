@@ -12,12 +12,9 @@
   }), 1000);
   const host = () => sessionStorage.getItem(HOST) === '1';
 
-  // pressed again after Done it takes it back: no question then
-  let doneThisTurn = false;
-  ps.on('turn', () => { doneThisTurn = false; });
-
+  // pressed again after Done it takes the drawing back: no question then
   const wanted = () => {
-    if (doneThisTurn) return false;
+    if (ps.gartic.handedIn()) return false;
     const when = s.get('confirmDone');
     return when === 'always' || (when === 'host' && host());
   };
@@ -37,7 +34,7 @@
 
   const done = ps.controls.done;
   ps.controls.done = () => {
-    const go = () => { doneThisTurn = !doneThisTurn; done(); };
+    const go = () => done();
     if (wanted()) ask(go); else go();
   };
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.25.2 (2026-11-28)
+
+- The intro before your drawing comes on the first turn too: Ps On Gartic now hears Gartic from the moment it connects, so the start of a turn is never missed (it also kept the turn-by-turn steps of your modes and the prompts of kept drawings from showing)
+- Done and Edit: after Done the button says Edit, and pressing it takes the drawing back without signing it again or asking first. Your signature goes on once per drawing
+- Drawing on a handed-in paper does nothing (three refused lines used to turn the pen's extras off until you reloaded)
+- Done looks quieter while the paper is still empty
+- The bucket that closes gaps fills corners and narrow pockets right to the end: pixel art no longer gets rounded corners
+- While your drawing is handed in, Gartic's palette keeps its colours instead of turning pink
+
 ## 0.25.1 (2026-11-28)
 
 - Pressure works at any size: it goes from the lightest touch to the hardest press set in Settings › Pen (20% to 100% of your size to start with), in up to eight steps. Before, it only used Gartic's own sizes, so with some sizes it seemed not to work at all

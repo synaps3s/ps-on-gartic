@@ -2,6 +2,18 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.25.2',
+    date: '2026-11-28',
+    changes: [
+      'The intro before your drawing comes on the first turn too: Ps On Gartic now hears Gartic from the moment it connects, so the start of a turn is never missed (it also kept the turn-by-turn steps of your modes and the prompts of kept drawings from showing)',
+      'Done and Edit: after Done the button says Edit, and pressing it takes the drawing back without signing it again or asking first. Your signature goes on once per drawing',
+      'Drawing on a handed-in paper does nothing (three refused lines used to turn the pen\'s extras off until you reloaded)',
+      'Done looks quieter while the paper is still empty',
+      'The bucket that closes gaps fills corners and narrow pockets right to the end: pixel art no longer gets rounded corners',
+      'While your drawing is handed in, Gartic\'s palette keeps its colours instead of turning pink',
+    ],
+  },
+  {
     version: '0.25.1',
     date: '2026-11-28',
     changes: [

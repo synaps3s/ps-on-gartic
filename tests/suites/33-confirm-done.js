@@ -10,7 +10,8 @@ const doneButton = (g) => g.ps(() => {
   const b = document.createElement('div');
   b.className = 'bottom';
   b.innerHTML = '<div class="content-button"><button>Done</button></div>';
-  b.querySelector('button').addEventListener('click', () => { window.__done = (window.__done || 0) + 1; });
+  // as Gartic: Done hands the paper in ('ready'), pressed again takes it back
+  b.querySelector('button').addEventListener('click', () => { window.__done = (window.__done || 0) + 1; document.querySelector('.drawingContainer').classList.toggle('ready'); });
   document.querySelector('.draw').append(b);
 });
 const pressed = (g) => g.ps(() => window.__done || 0);
@@ -41,7 +42,8 @@ module.exports = {
     await pressDone(g);
     t.eq(await g.page.locator('.window').count(), 0, 'no question');
     t.eq(await pressed(g), 1, 'done');
-    await g.ps(() => PsOnGartic.emit('turn'));
+    // a new turn: a fresh paper, not handed in
+    await g.ps(() => { document.querySelector('.drawingContainer').classList.remove('ready'); PsOnGartic.emit('turn'); });
     await g.ps(() => PsOnGartic.settings.set('confirmDone', 'always'));
     await pressDone(g);
     t.ok(await g.page.locator('.window:has-text("Finished?")').isVisible(), 'Always asks');
@@ -54,4 +56,52 @@ module.exports = {
     t.eq(await h.page.locator('.window').count(), 0, 'Never: the host isn\'t asked');
     t.eq(await pressed(h), 1, 'done');
   },
+};
+
+// after Done the paper is handed in (Gartic marks it 'ready'): pressing again takes it back
+module.exports['handed in: the button says Edit, no question, no second signature, the locked paper leaves the pen alone'] = async (t) => {
+  const g = t.page(await open({ storage: settings({ signature: [[[10, 10], [40, 40], [80, 10]]], signEvery: true }), before: asHost }));
+  await g.ps(() => {
+    const b = document.createElement('div');
+    b.className = 'bottom';
+    b.innerHTML = '<div class="content-button"><button>Done</button></div>';
+    // as Gartic: Done hands the paper in, pressed again takes it back
+    b.querySelector('button').addEventListener('click', () => { window.__done = (window.__done || 0) + 1; document.querySelector('.drawingContainer').classList.toggle('ready'); });
+    document.querySelector('.draw').append(b);
+  });
+  await pressDone(g);
+  await g.page.click('.window .done-actions .btn.main');
+  await g.page.waitForTimeout(2500);
+  const signed = await g.ps(() => __g.data.length);
+  t.ok(signed >= 1, 'signed once: ' + signed + ' lines');
+  t.eq(await g.ps(() => document.querySelector('.drawingContainer').classList.contains('ready')), true, 'handed in');
+  await g.page.waitForTimeout(500);
+  t.eq((await g.page.locator('header.bar .btn.main').innerText()).trim(), 'Edit', 'the button says Edit');
+  // drawing on the locked paper: nothing, and the pen stays on
+  const p = await g.ps(() => { const r = document.querySelector('.draw .core').getBoundingClientRect(); return { x: r.left, y: r.top }; });
+  for (let k = 0; k < 4; k++) {
+    await g.page.mouse.move(p.x + 100, p.y + 100 + k * 30); await g.page.mouse.down();
+    await g.page.mouse.move(p.x + 400, p.y + 120 + k * 30, { steps: 5 }); await g.page.mouse.up();
+  }
+  await g.page.waitForTimeout(800);
+  t.eq(await g.ps(() => PsOnGartic.pen.broken()), false, 'the pen is still on');
+  // (the fake Gartic, unlike the real one, draws on a locked paper: count from here)
+  const before = await g.ps(() => __g.data.length);
+  await pressDone(g);
+  t.eq(await g.page.locator('.window').count(), 0, 'taking it back asks nothing');
+  await g.page.waitForTimeout(1500);
+  t.eq(await g.ps(() => __g.data.length), before, 'and signs nothing again');
+  t.eq(await g.ps(() => document.querySelector('.drawingContainer').classList.contains('ready')), false, 'editable again');
+  t.eq((await g.page.locator('header.bar .btn.main').innerText()).trim(), 'Done', 'the button says Done again');
+};
+
+module.exports['handed in, Gartic paints its swatches pink: the palette keeps its colours'] = async (t) => {
+  const g = t.page(await open({ storage: settings() }));
+  const before = await g.ps(() => PsOnGartic.controls.palette());
+  await g.ps(() => {
+    document.querySelector('.drawingContainer').classList.add('ready');
+    for (const s of PsOnGartic.gartic.swatches()) s.style.background = 'rgba(255, 142, 175, 0.1)';
+  });
+  t.ok(before.length > 5, before.length + ' colours before');
+  t.eq(await g.ps(() => PsOnGartic.controls.palette()), before, 'the same colours while handed in');
 };

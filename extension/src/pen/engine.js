@@ -2233,7 +2233,12 @@
     return ROUTES[mode] ? mode : 'draw';
   }
   for (const type of Object.keys(ROUTES.draw)) {
-    window.addEventListener(type, (e0) => { const e = ps.rotate.event(e0); ROUTES[routeOf(e)][type](e); }, true);
+    window.addEventListener(type, (e0) => {
+      // a handed-in paper is locked: Gartic refuses lines, and three refusals would turn our pen off
+      if (type === 'pointerdown' && takeover === null && ps.gartic.handedIn() && G.isPaper(e0.target)) return;
+      const e = ps.rotate.event(e0);
+      ROUTES[routeOf(e)][type](e);
+    }, true);
   }
   window.addEventListener('blur', () => { if (takeover !== null) pointerEnd({ pointerId: takeover }); });
 

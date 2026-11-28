@@ -4,7 +4,7 @@
   const SVG = 'http://www.w3.org/2000/svg';
   const RING = 2 * Math.PI * 12;
 
-  let bar = null, promptBox = null, clock = null, ring = null, themeButton = null, howTo = null;
+  let bar = null, promptBox = null, clock = null, ring = null, themeButton = null, howTo = null, doneButton = null;
 
   function showHowTo() {
     const m = ps.modes.active();
@@ -74,7 +74,7 @@
       el('div', { class: 'divider' }),
       themeButton = ps.themes.button(),
       el('button', { class: 'btn square', title: ps.t('settings.title'), 'aria-label': ps.t('settings.title'), onclick: () => ps.settingsWindow.open() }, icon('settings')),
-      el('button', { class: 'btn main', onclick: () => ps.controls.done() }, icon('check'), ps.t('bar.done')));
+      doneButton = el('button', { class: 'btn main', onclick: () => ps.controls.done() }, icon('check'), el('span', null, ps.t('bar.done'))));
     update();
     return bar;
   }
@@ -90,6 +90,22 @@
       howTo.title = step ? m.name + ': ' + step.text : '';
     }
 
+    // handed in: pressing again takes it back, as Gartic's own button says
+    if (doneButton) {
+      const back = ps.gartic.handedIn();
+      // nothing on the paper yet (Gartic's drawing and the waiting layers): Done looks quieter
+      const n = ps.inject.count();
+      const empty = !back && n === 0 && !ps.layers.waiting();
+      doneButton.classList.toggle('handed-in', back);
+      doneButton.classList.toggle('empty', empty);
+      doneButton.title = back ? ps.t('bar.edit.note') : empty ? ps.t('bar.empty.note') : '';
+      // only when it changes, and leaving a theme's animation on it (theme-fx.js) in place
+      if (doneButton.dataset.back !== String(back)) {
+        doneButton.dataset.back = String(back);
+        for (const c of [...doneButton.children]) if (!c.classList.contains('fx')) c.remove();
+        doneButton.append(icon(back ? 'redo' : 'check'), el('span', null, ps.t(back ? 'bar.edit' : 'bar.done')));
+      }
+    }
     const step = ps.gartic.stepText(), t = ps.gartic.time();
     // no countdown: the time gone by since the round began, counting up
     const gone = t ? null : ps.gartic.elapsed();

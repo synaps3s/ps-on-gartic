@@ -111,14 +111,34 @@
     if (m && +m[1] > maxId) maxId = +m[1];
   }
 
+  const listening = new WeakSet();
+  function listen(ws) {
+    if (listening.has(ws)) return;
+    listening.add(ws);
+    try {
+      ws.addEventListener('message', heard);
+      ps.log.info('socket', 'Connected to Gartic');
+    } catch (e) { ps.log.warn('socket', 'Cannot listen to this connection', e); }
+  }
+
+  // listened to from the moment Gartic opens it: a turn can start before we've sent anything
+  // (it used to be caught at our first message, and a first turn's start was missed)
+  try {
+    const Native = window.WebSocket;
+    window.WebSocket = new Proxy(Native, {
+      construct(target, args, newTarget) {
+        const ws = Reflect.construct(target, args, newTarget);
+        try { if (/garticphone\.com/.test(String(args[0]))) listen(ws); } catch (_) {}
+        return ws;
+      },
+    });
+  } catch (e) { ps.log.warn('socket', 'Cannot watch new connections', e); }
+
   WebSocket.prototype.send = function (d) {
     noteId(d);
     if (socket !== this && typeof d === 'string' && d.startsWith('42')) {
       socket = this;
-      try {
-        this.addEventListener('message', heard);
-        ps.log.info('socket', 'Connected to Gartic');
-      } catch (e) { ps.log.warn('socket', 'Cannot listen to this connection', e); }
+      listen(this);
     }
     if (isPing(d)) return originalSend.call(this, d);
     if (queue.length || (isNewPiece(d) && wait() > 0)) {

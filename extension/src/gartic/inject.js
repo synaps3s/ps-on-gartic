@@ -42,5 +42,8 @@
     return id;
   }
 
-  ps.inject = { add, piece, ready: () => !!props() };
+  // pieces in Gartic's drawing now (null if it can't be read)
+  const count = () => { const p = props(); return p ? p.data.length : null; };
+
+  ps.inject = { add, piece, count, ready: () => !!props() };
 })();

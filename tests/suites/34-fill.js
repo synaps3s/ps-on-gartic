@@ -138,3 +138,33 @@ module.exports['a huge fill piece goes in whole (it overflowed before)'] = async
   });
   t.ok(!r.error && r.n === 1, 'in Gartic\'s drawing: ' + JSON.stringify(r));
 };
+
+module.exports['pixel art: corners and narrow pockets are filled to the end, a gap still stays closed'] = async (t) => {
+  const { open } = require('../lib');
+  const g = t.page(await open());
+  const r = await g.ps(() => {
+    const c = document.querySelector('.drawingContainer canvas');
+    c.width = 1516; c.height = 848;
+    const x = c.getContext('2d');
+    x.imageSmoothingEnabled = false;
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 1516, 848);
+    x.fillStyle = '#000';
+    // a box of 4 px blocks, its inner edge a staircase, with three dead-end pockets 4 wide and 16 deep
+    x.fillRect(300, 200, 400, 8); x.fillRect(300, 500, 400, 8); x.fillRect(300, 200, 8, 308); x.fillRect(692, 200, 8, 308);
+    for (let k = 0; k < 6; k++) x.fillRect(308 + k * 4, 208 + k * 4, 4, 40 - k * 4);
+    for (const px of [400, 480, 560]) { x.fillRect(px, 208, 4, 16); x.fillRect(px + 8, 208, 4, 16); }
+    // and a 6 px gap in the right side, which must stay closed
+    x.clearRect(692, 347, 8, 6); x.fillStyle = '#fff'; x.fillRect(692, 347, 8, 6);
+    const px = PsOnGartic.fill.paper();
+    const region = PsOnGartic.fill.area(px, 500, 350, 3);
+    const at = (xx, yy) => region[yy * 1516 + xx];
+    // the far ends of the pockets, and the staircase's corners
+    const pockets = [[405, 210], [485, 210], [565, 210]].map(([xx, yy]) => at(xx, yy));
+    let leftWhite = 0;
+    for (let yy = 209; yy < 499; yy++) for (let xx = 309; xx < 691; xx++) { const i = (yy * 1516 + xx) * 4; if (px[i] > 200 && !region[yy * 1516 + xx]) leftWhite++; }
+    return { pockets, leftWhite, outside: at(750, 350) };
+  });
+  t.eq(r.pockets, [1, 1, 1], 'the narrow pockets filled to the end');
+  t.eq(r.leftWhite, 0, 'no white left inside, corners included');
+  t.eq(r.outside, 0, 'the gap stays closed');
+};

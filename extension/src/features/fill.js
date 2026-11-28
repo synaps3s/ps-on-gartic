@@ -118,22 +118,39 @@
     const d = distance(f);
     const far = gap * 3;
     if (d[seed] <= far) return flood(seed, (i) => f[i] === 1, region); // a spot narrower than the gap
-    flood(seed, (i) => f[i] === 1 && d[i] > far, region);
-    // grow back over the same colour, at most the gap's width: into corners, not through lines
-    let edge = [];
-    for (let i = 0; i < region.length; i++) if (region[i]) edge.push(i);
-    for (let step = 0; step <= gap && edge.length; step++) {
-      const next = [];
-      for (const i of edge) {
-        const x = i % W;
+    // every open area away from the lines gets a number, the clicked one first
+    const N = W * H;
+    const owner = new Int32Array(N); // 0: nobody yet
+    let next = 1;
+    const queue = new Int32Array(N);
+    let head = 0, tail = 0;
+    const claim = (start, id) => {
+      const stack = [start];
+      owner[start] = id;
+      queue[tail++] = start;
+      while (stack.length) {
+        const i = stack.pop(), x = i % W;
         for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) {
-          if (j < 0 || j >= region.length || region[j] || !f[j]) continue;
-          region[j] = 1;
-          next.push(j);
+          if (j < 0 || j >= N || owner[j] || !f[j] || d[j] <= far) continue;
+          owner[j] = id;
+          queue[tail++] = j;
+          stack.push(j);
         }
       }
-      edge = next;
+    };
+    claim(seed, next++);
+    for (let i = 0; i < N; i++) if (f[i] && d[i] > far && !owner[i]) claim(i, next++);
+    // then they all spread over the same colour together, one pixel at a time: where two meet
+    // is a gap, and stays closed; a corner or a pocket only one of them reaches is filled to the end
+    while (head < tail) {
+      const i = queue[head++], x = i % W, id = owner[i];
+      for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) {
+        if (j < 0 || j >= N || owner[j] || !f[j]) continue;
+        owner[j] = id;
+        queue[tail++] = j;
+      }
     }
+    for (let i = 0; i < N; i++) if (owner[i] === 1) region[i] = 1;
     return region;
   }
 
@@ -204,7 +221,7 @@
 
   // ----- the click -----
 
-  const wants = (e) => e.button === 0 && !e.altKey && e.pointerType !== 'touch' && s.get('fillGaps') !== 'off' && !ps.classic()
+  const wants = (e) => e.button === 0 && !e.altKey && e.pointerType !== 'touch' && s.get('fillGaps') !== 'off' && !ps.classic() && !ps.gartic.handedIn()
     && ps.gartic.book() && ps.gartic.selectedTool() === 'fil' && ps.pen && ps.pen.mode() === 'draw' && !ps.pen.panning()
     && !!(e.target && e.target.closest && e.target.closest('.draw .core')) && ps.inject.ready();
 

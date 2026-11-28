@@ -70,8 +70,7 @@
     const { box, lines } = place(s.get('signCorner'), s.get('signSize'));
     const pts = toScreen(lines);
     if (!pts) return Promise.resolve(0);
-    const turn = ps.socket.turn();
-    signedTurn = turn ? turn.turnNum : null;
+    signedTurn = drawingKey();
     ps.log.info('signature', 'Signing (' + pts.length + ' lines)');
     const look = { tool: 'pen', color: colour(box), op: s.get('signOpacity'), size: LINE[s.get('signSize')] };
     return ps.pen.drawAction(pts.map((p) => ({ ...look, pts: p })));
@@ -93,10 +92,12 @@
     ps.pen.drawAction([page('#000000'), ...big.map((pts) => ({ tool: 'pen', color: '#ffffff', op: 10, size: 12, pts })), page('#ffffff')]);
   }
 
-  const wanted = () => {
-    const turn = ps.socket.turn();
-    return s.get('signEvery') && has() && !ps.classic() && (!turn || signedTurn !== turn.turnNum);
-  };
+  // once per drawing: the turn, or (when it isn't known) each time the draw screen comes up;
+  // never when Done is pressed to take the drawing back (it's handed in: the paper is locked)
+  let screenCount = 0;
+  ps.on('screen', (screen) => { if (screen === 'draw') screenCount++; });
+  const drawingKey = () => { const turn = ps.socket.turn(); return turn ? 'turn-' + turn.turnNum : 'screen-' + screenCount; };
+  const wanted = () => s.get('signEvery') && has() && !ps.classic() && !ps.gartic.handedIn() && signedTurn !== drawingKey();
   const done = ps.controls.done;
   ps.controls.done = () => { if (wanted()) sign(); done(); };
 
