@@ -70,7 +70,7 @@
       if (!on || !lastScale) return;
       const paper = g.core();
       if (!paper || !paper.offsetWidth) return;
-      const real = paper.getBoundingClientRect().width / paper.offsetWidth;
+      const real = ps.rotate.layoutRect(paper).width / paper.offsetWidth;
       if (Math.abs(real - lastScale) / lastScale > 0.01) {
         ps.log.info('fit', 'Gartic changed the paper size, putting ours back');
         lastScale = 0;

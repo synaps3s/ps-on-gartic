@@ -43,6 +43,18 @@ window.PsOnGartic.icons = {
     </g>
     <path class="k" d="M19.6 14.6s-2.1 2.6-2.1 3.9a2.1 2.1 0 0 0 4.2 0c0-1.3-2.1-3.9-2.1-3.9z"/>`,
 
+  // the paper tipped, with an arrow going round it
+  turnLeft: `
+    <rect class="t" x="8.2" y="9.2" width="10.4" height="11.6" rx="1.2" transform="rotate(-18 13.4 15)"/>
+    <path class="ls" stroke-width="1.9" stroke-linecap="round" fill="none" d="M5.2 10.6A8.4 8.4 0 0 1 17.6 4.2"/>
+    <path class="s" d="m2.6 7.4 2.1 5.4 4.4-3.6z"/>`,
+  turnRight: `
+    <g transform="matrix(-1 0 0 1 24 0)">
+      <rect class="t" x="8.2" y="9.2" width="10.4" height="11.6" rx="1.2" transform="rotate(-18 13.4 15)"/>
+      <path class="ls" stroke-width="1.9" stroke-linecap="round" fill="none" d="M5.2 10.6A8.4 8.4 0 0 1 17.6 4.2"/>
+      <path class="s" d="m2.6 7.4 2.1 5.4 4.4-3.6z"/>
+    </g>`,
+
   // a star with a triangle behind it
   shapes: `
     <path class="t" d="M3.2 20.6 8.6 11l5.4 9.6z"/>

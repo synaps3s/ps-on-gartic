@@ -12,7 +12,8 @@
     return lines;
   }
 
-  function place(rect) {
+  // turn: the paper's CSS turn round its middle, when it's turned (gartic/rotate.js)
+  function place(rect, turn = '') {
     if (!lines) return;
     const on = ps.settings.get('grid') && rect;
     lines.classList.toggle('hidden', !on);
@@ -23,6 +24,7 @@
       left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px',
       backgroundImage: 'linear-gradient(to right, ' + colour + ' 1px, transparent 1px), linear-gradient(to bottom, ' + colour + ' 1px, transparent 1px)',
       backgroundSize: (100 / cols) + '% ' + (100 / rows) + '%',
+      transform: turn,
     });
   }
 

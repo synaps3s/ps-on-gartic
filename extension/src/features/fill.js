@@ -183,7 +183,8 @@
     && ps.gartic.book() && ps.gartic.selectedTool() === 'fil' && ps.pen && ps.pen.mode() === 'draw' && !ps.pen.panning()
     && !!(e.target && e.target.closest && e.target.closest('.draw .core')) && ps.inject.ready();
 
-  window.addEventListener('pointerdown', (e) => {
+  window.addEventListener('pointerdown', (e0) => {
+    const e = ps.rotate.event(e0); // the point on the straight paper
     if (!wants(e)) return;
     const p = ps.pen.paper();
     if (!p) return;

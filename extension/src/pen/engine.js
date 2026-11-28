@@ -301,7 +301,12 @@
     markFine();
   }
 
-  const fakeEvent = (x, y, mods) => ({
+  // x, y on the straight paper (gartic/rotate.js gives Gartic its own idea of them when turned)
+  const fakeEvent = (x0, y0, mods) => {
+    const [x, y] = ps.rotate.forGartic(x0, y0);
+    return fakeEventAt(x, y, mods);
+  };
+  const fakeEventAt = (x, y, mods) => ({
     clientX: x, clientY: y, button: 0, buttons: 1,
     shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...mods,
     preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {},
@@ -431,7 +436,8 @@
   function canvasInfo() {
     const c = G.canvas();
     if (!c) return null;
-    const rect = c.getBoundingClientRect();
+    // the paper as if it weren't turned: all our maths are on the straight paper
+    const rect = ps.rotate.layoutRect(c);
     // unit: screen px per paper unit (a size-36 line is 18 px at default zoom)
     return { rect, unit: rect.height / G.PAPER_H };
   }
@@ -912,7 +918,8 @@
       core.appendChild(ov);
     }
     // client coordinates at any zoom
-    const r = core.getBoundingClientRect();
+    // inside the paper's frame, which turns with it: drawn as on the straight paper
+    const r = ps.rotate.layoutRect(core);
     const dpr = window.devicePixelRatio || 1;
     const w = Math.max(1, Math.round(r.width * dpr));
     const h = Math.max(1, Math.round(r.height * dpr));
@@ -2094,7 +2101,7 @@
 
     // plain lines (other tool, Alt, right button) queue behind ours while busy, and go to a waiting layer
     const plainLine = () => {
-      if (!busy() && !keeping) return; // idle: Gartic handles it
+      if (!busy() && !keeping && !ps.rotate.on()) return; // idle: Gartic handles it (not when turned: it would miss)
       e.preventDefault();
       takeover = e.pointerId;
       grab(e);
@@ -2209,7 +2216,7 @@
     return ROUTES[mode] ? mode : 'draw';
   }
   for (const type of Object.keys(ROUTES.draw)) {
-    window.addEventListener(type, (e) => ROUTES[routeOf(e)][type](e), true);
+    window.addEventListener(type, (e0) => { const e = ps.rotate.event(e0); ROUTES[routeOf(e)][type](e); }, true);
   }
   window.addEventListener('blur', () => { if (takeover !== null) pointerEnd({ pointerId: takeover }); });
 

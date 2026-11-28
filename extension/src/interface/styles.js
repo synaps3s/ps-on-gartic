@@ -38,6 +38,8 @@ window.PsOnGartic.styles = {
     /* Gartic's side column (z-index 999) sat over the bigger paper */
     html.ps-on:has(.draw) #__next > .side { display: none !important; }
     html.ps-layer-move-on .draw .core, html.ps-layer-move-on .draw .core * { cursor: move !important; }
+    /* a turned paper reaches up under Gartic's header; our top bar already shows the prompt */
+    html.ps-on.ps-turned .draw .header { visibility: hidden !important; }
     html.ps-lasso-on .draw .core, html.ps-lasso-on .draw .core *, html.ps-gradient-on .draw .core, html.ps-gradient-on .draw .core * { cursor: crosshair !important; }
 
     /* screen changes (countdown, lobby, next screen) stay out of our frame; the draw screen doesn't animate */
@@ -109,6 +111,7 @@ window.PsOnGartic.styles = {
       background: linear-gradient(var(--panel), var(--panel)), var(--theme-image) center / var(--theme-size) var(--theme-repeat) fixed; }
     .paper-edge { position: absolute; pointer-events: none !important; box-shadow: 0 0 0 1px rgba(0,0,0,.28), 0 14px 30px -14px rgba(0,0,0,.6); }
     .paper-cover { position: absolute; background: #fff; }
+    .turn-desk { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--t1x, 0) var(--t1y, 0), var(--t2x, 0) var(--t2y, 0), var(--t3x, 0) var(--t3y, 0), var(--t4x, 0) var(--t4y, 0), var(--t1x, 0) var(--t1y, 0)); }
     .pop-root { position: absolute; inset: 0; z-index: 20; pointer-events: none !important; }
     .pop-root > * { pointer-events: auto; }
     .pop-layer { position: absolute; inset: 0; background: var(--shade); display: flex; align-items: center; justify-content: center; }

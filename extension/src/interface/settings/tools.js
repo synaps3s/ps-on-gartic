@@ -96,7 +96,7 @@
   const FIXED = [
     ['1 – 9', 'keys.sizes'], [', .', 'keys.opacity'], ['Z', 'keys.undo'], ['X', 'keys.redo'],
     ['+ − 0', 'keys.zoom'], ['keys.space', 'keys.pan'], ['Alt + P', 'keys.pressure'],
-    ['Enter', 'keys.enter'], ['Esc', 'keys.esc'], ['U  C', 'keys.gartic'],
+    ['Enter', 'keys.enter'], ['Esc', 'keys.esc'], ['U  C', 'keys.gartic'], ['Shift + [  ]', 'keys.turn'], ['Shift + 0', 'keys.straight'],
   ];
   const COLOUR_KEYS = [['Q', 'keys.swap'], ['Shift + 1 – 8', 'keys.recent'], ['[  ]', 'keys.palette']];
 

@@ -16,7 +16,8 @@
   const drawing = () => ps.gartic.screen() === 'draw' && !!ps.gartic.book();
 
   function placed() {
-    const r = ps.fit.paperRect(), t = ps.fit.target();
+    // a turned paper is measured as if it were straight (gartic/rotate.js)
+    const r = ps.rotate.on() ? ps.rotate.layoutRect(ps.gartic.core()) : ps.fit.paperRect(), t = ps.fit.target();
     return !r || !t || (Math.abs(r.left - t.left) < 3 && Math.abs(r.top - t.top) < 3 && Math.abs(r.width - t.width) < 3);
   }
 

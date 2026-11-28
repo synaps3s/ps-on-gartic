@@ -6,7 +6,7 @@
   const GRID_NAMES = ['8 × 4.5', '16 × 9', '32 × 18'];
   const MARKS = 12;
 
-  let bar = null, sending = null, label = null, meter = null, kept = null, zoomOut = null, zoomLevel = null, zoomIn = null, move = null;
+  let bar = null, sending = null, label = null, meter = null, kept = null, zoomOut = null, zoomLevel = null, zoomIn = null, move = null, turnLevel = null;
 
   function build() {
     label = el('span');
@@ -34,11 +34,23 @@
       zoomIn = el('button', { class: 'btn square', title: ps.t('zoom.in'), 'aria-label': ps.t('zoom.in'), onclick: () => ps.zoom.zoomIn() }, icon('zoomIn')),
       move = el('button', { class: 'btn square', title: ps.t('zoom.move'), 'aria-label': ps.t('zoom.move'), onclick: () => ps.zoom.setHand(!ps.zoom.hand()) }, icon('move')),
       el('div', { class: 'sep' }),
+      // turning the paper's view (gartic/rotate.js)
+      el('button', { class: 'btn square', title: ps.t('turn.left'), 'aria-label': ps.t('turn.left'), onclick: () => ps.rotate.by(-15) }, icon('turnLeft')),
+      turnLevel = el('button', { class: 'btn small zoom-level', title: ps.t('turn.straight'), onclick: () => ps.rotate.reset() }),
+      el('button', { class: 'btn square', title: ps.t('turn.right'), 'aria-label': ps.t('turn.right'), onclick: () => ps.rotate.by(15) }, icon('turnRight')),
+      el('div', { class: 'sep' }),
       el('button', { class: 'btn', title: ps.t('corner.classic.note'), onclick: () => s.set('mode', 'classic') }, icon('classic'), ps.t('corner.classic')),
       kept = el('button', { class: 'btn', title: ps.t('keep.note'), onclick: () => ps.gallery.open() }, icon('album'), ps.t('keep.button', { n: ps.keep.all().length })),
       sending);
     showZoom();
+    showTurn();
     tick();
+  }
+
+  function showTurn() {
+    if (!turnLevel) return;
+    turnLevel.textContent = ps.rotate.angle() + '°';
+    turnLevel.classList.toggle('on', ps.rotate.on());
   }
 
   function showZoom() {
@@ -67,5 +79,6 @@
   ps.on('kept', () => { if (kept) kept.lastChild.textContent = ps.t('keep.button', { n: ps.keep.all().length }); });
   ps.on('settings', (k) => { if (['grid', 'gridStep', 'reference', '*'].includes(k)) update(); });
 
+  ps.on('rotate', showTurn);
   ps.paperBar = { build, update, tick };
 })();

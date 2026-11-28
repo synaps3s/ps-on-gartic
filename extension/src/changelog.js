@@ -2,6 +2,14 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.25.0',
+    date: '2026-11-28',
+    changes: [
+      'Turn the paper while you draw, as in Procreate: the arrows in the bar under the paper, or Shift + [ and ], turn it 15° at a time; the angle in between, or Shift + 0, puts it straight. Only your view turns: what you draw reaches everyone straight on the paper, and takes no longer to send',
+      'A turned paper is made smaller so it fits your screen, with the grid and its shadow turning with it',
+    ],
+  },
+  {
     version: '0.24.0',
     date: '2026-11-28',
     changes: [

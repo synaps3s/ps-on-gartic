@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.0 (2026-11-28)
+
+- Turn the paper while you draw, as in Procreate: the arrows in the bar under the paper, or Shift + [ and ], turn it 15° at a time; the angle in between, or Shift + 0, puts it straight. Only your view turns: what you draw reaches everyone straight on the paper, and takes no longer to send
+- A turned paper is made smaller so it fits your screen, with the grid and its shadow turning with it
+
 ## 0.24.0 (2026-11-28)
 
 - The bucket closes gaps: Close gaps (small, medium, large, or off for Gartic's own bucket) stops it leaking through small breaks in your lines, and it fills right into the corners. It sees the lines on waiting layers too, and works on them

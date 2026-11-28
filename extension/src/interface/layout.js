@@ -30,6 +30,8 @@
   function makeParts() {
     for (const part of Object.values(parts).flat()) if (part && part.remove) part.remove();
     parts.masks = [0, 1, 2, 3].map(() => el('div', { class: 'mask', 'aria-hidden': 'true' }));
+    // a turned paper leaves corners of Gartic's notebook in view: the desk, with a hole the paper's shape
+    parts.turnDesk = el('div', { class: 'mask turn-desk hidden', 'aria-hidden': 'true' });
     parts.edge = el('div', { class: 'paper-edge', 'aria-hidden': 'true' });
     parts.cover = el('div', { class: 'paper-cover hidden', 'aria-hidden': 'true' });
     parts.grid = ps.grid.build();
@@ -60,10 +62,11 @@
     parts.lobby = ps.lobbyScreen.build();
     parts.album = ps.albumScreen.build();
     parts.turns = ps.turnScreen.build();
-    ps.ui.frame().append(...parts.masks, parts.cover, parts.edge, parts.grid, parts.bar, parts.opts, parts.tools, parts.toolsTab, parts.side, parts.colours, parts.sideTab, parts.handle, parts.paperBar, parts.reference, parts.corner, parts.keeper, parts.lobby, parts.album, parts.turns);
+    ps.ui.frame().append(...parts.masks, parts.turnDesk, parts.cover, parts.edge, parts.grid, parts.bar, parts.opts, parts.tools, parts.toolsTab, parts.side, parts.colours, parts.sideTab, parts.handle, parts.paperBar, parts.reference, parts.corner, parts.keeper, parts.lobby, parts.album, parts.turns);
     arrange();
   }
 
+  ps.on('rotate', () => { placeMasks(); if (ps.gartic.book()) ps.grid.place(s.get('mode') === 'ps' ? (ps.rotate.on() ? ps.rotate.layoutRect(ps.gartic.core()) : ps.fit.paperRect()) : null, ps.rotate.css()); });
   ps.on('language', () => { if (parts.bar) { makeParts(); ps.log.info('layout', 'Language: ' + ps.i18n.current()); } });
 
   const show = (part, on) => part.classList.toggle('hidden', !on);
@@ -76,7 +79,7 @@
     for (const k of ['bar', 'opts', 'tools', 'toolsTab', 'side', 'colours', 'sideTab', 'handle', 'paperBar', 'reference', 'edge']) show(parts[k], psMode);
     show(parts.corner, onDraw && !psMode);
     for (const m of parts.masks) show(m, psMode);
-    if (!psMode) { free = null; entering = 0; show(parts.cover, false); show(parts.grid, false); ps.fit.set(null); placeCorner(); return; }
+    if (!psMode) { free = null; entering = 0; show(parts.turnDesk, false); show(parts.cover, false); show(parts.grid, false); ps.fit.set(null); placeCorner(); return; }
 
     const W = document.documentElement.clientWidth, H = document.documentElement.clientHeight;
     const { tools: toolsSide, side: sideSide, compact } = ps.sides();
@@ -104,6 +107,7 @@
     const top = parts.bar.offsetHeight + parts.opts.offsetHeight;
     const bottom = parts.paperBar.offsetHeight;
     free = { x: left, y: top, w: W - left - right, h: H - top - bottom };
+    ps.rotate.room(free);
     const gap = 26;
     ps.fit.set({ x: free.x + gap, y: free.y + gap, w: free.w - gap * 2, h: free.h - gap * 2 });
     placeMasks();
@@ -132,7 +136,17 @@
     const box = (m, x, y, w, h) => Object.assign(m.style, { left: x + 'px', top: y + 'px', width: Math.max(0, w) + 'px', height: Math.max(0, h) + 'px' });
     const [top, bottom, left, right] = parts.masks;
     const x2 = free.x + free.w, y2 = free.y + free.h;
-    box(parts.edge, r.left, r.top, r.width, r.height);
+    // turned: the shadow, the grid and the hole go round the straight paper, turned the same way
+    const angle = ps.rotate.angle();
+    const straight = angle ? ps.rotate.layoutRect(ps.gartic.core()) : r;
+    box(parts.edge, straight.left, straight.top, straight.width, straight.height);
+    parts.edge.style.transform = ps.rotate.css();
+    show(parts.turnDesk, !!angle);
+    if (angle) {
+      box(parts.turnDesk, free.x, free.y, free.w, free.h);
+      const pts = ps.rotate.corners();
+      if (pts) pts.forEach(([x, y], i) => { parts.turnDesk.style.setProperty('--t' + (i + 1) + 'x', (x - free.x) + 'px'); parts.turnDesk.style.setProperty('--t' + (i + 1) + 'y', (y - free.y) + 'px'); });
+    }
     box(parts.cover, r.left, r.top, r.width, r.height);
     // 1px overlap, or a line of Gartic's purple notebook shows at the edge
     box(top, free.x, free.y, free.w, r.top - free.y + 1);
@@ -176,7 +190,7 @@
     ps.fit.check();
     placeMasks();
     placeCorner();
-    ps.grid.place(s.get('mode') === 'ps' ? ps.fit.paperRect() : null);
+    ps.grid.place(s.get('mode') === 'ps' ? (ps.rotate.on() ? ps.rotate.layoutRect(ps.gartic.core()) : ps.fit.paperRect()) : null, ps.rotate.css());
     ps.topBar.update();
     ps.paperBar.tick();
     ps.brushes.tick();
