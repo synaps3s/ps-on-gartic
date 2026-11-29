@@ -141,11 +141,14 @@
     return null;
   }
 
-  const PLAYERS = 'ps-on-gartic:players';
+  const PLAYERS = 'ps-on-gartic:players', ME = 'ps-on-gartic:me';
   setInterval(ps.safe('lobby', () => {
     if (!$('.lobby')) return;
-    const n = L.players().filter((u) => !u.empty).length;
+    const list = L.players();
+    const n = list.filter((u) => !u.empty).length;
     if (n) sessionStorage.setItem(PLAYERS, String(n));
+    const me = list.find((u) => u.you && u.nick);
+    if (me) sessionStorage.setItem(ME, me.nick);
   }), 1000);
 
   const L = ps.lobby = {
@@ -169,6 +172,15 @@
       }));
     },
     capacity: () => select($('.lobby .users label.select')),
+    // your nick: Gartic's list above the screen, or as the lobby showed it
+    myNick() {
+      const box = $('.draw') || ($('#content .screen') && $('#content .screen').firstElementChild);
+      const p = box && propsOf(box, (x) => x.value && x.value.data && Array.isArray(x.value.data.users), 80);
+      const d = p && p.value.data;
+      const me = d && d.user && d.users.find((u) => u.id === d.user.id);
+      if (me && me.nick) { sessionStorage.setItem(ME, me.nick); return me.nick; }
+      return sessionStorage.getItem(ME) || '';
+    },
     // how many were in the lobby when the game started (viewers left out)
     inGame() { const n = +sessionStorage.getItem(PLAYERS); return n > 0 ? n : null; },
     count: () => text($('.lobby .left .common-title')),

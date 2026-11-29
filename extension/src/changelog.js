@@ -2,6 +2,13 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.27.2',
+    date: '2026-11-29',
+    changes: [
+      'The intro before your drawing says who drew it in writing: "Drawn by" and your Gartic name above your signature (or alone, if you have no signature), then a white page covers it all like a new canvas. In everyone\'s album, even without Ps On Gartic. Your name too, in Settings › Signature, turns it off',
+    ],
+  },
+  {
     version: '0.27.1',
     date: '2026-11-29',
     changes: [

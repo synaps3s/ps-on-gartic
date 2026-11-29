@@ -108,6 +108,38 @@ module.exports = {
 };
 
 // the turn's start is heard even before we send anything (the intro of a first turn was missed)
+module.exports['the intro says who drew it in writing: "Drawn by" and your name, then the signature, then a white page over it all'] = async (t) => {
+  const { open } = require('../lib');
+  const run = async (sig) => {
+    const g = t.page(await open({ storage: settings({ introMine: true, signEvery: false, ...(sig ? {} : { signature: [] }) }), before: () => sessionStorage.setItem('ps-on-gartic:me', 'Kura') }));
+    await g.ps(() => {
+      // Gartic's drawing, for the fill (as in 34-fill)
+      const props = { data: [], setData(fn) { props.data = fn(props.data); }, emit(d, v) { const w = new EventTarget(); Object.setPrototypeOf(w, WebSocket.prototype); Object.defineProperty(w, 'readyState', { value: 1 }); w.send('42[2,7,' + JSON.stringify({ t: 0, d, v }) + ']'); } };
+      document.querySelector('.drawingContainer canvas').__reactFiber$test = { memoizedProps: props, return: null };
+      const ws = new EventTarget();
+      Object.setPrototypeOf(ws, WebSocket.prototype);
+      Object.defineProperty(ws, 'readyState', { value: 1 });
+      ws.send('42[2,5]');
+      ws.dispatchEvent(new MessageEvent('message', { data: '42[2,11,' + JSON.stringify({ turnNum: 2, screen: 5, previous: null }) + ']' }));
+    });
+    await g.page.waitForTimeout(4000);
+    const v = await g.ps(() => __sent.map(([, d]) => d).filter((d) => d.startsWith('42[2,7,')).map((d) => JSON.parse(d.slice(2))[2].v));
+    return { g, v, kinds: v.map((p) => p[0] + ':' + (Array.isArray(p[2]) ? p[2][0] : '')) };
+  };
+  let { g, v, kinds } = await run(true);
+  t.eq(kinds[0], '6:#000000', 'a black page');
+  t.eq(kinds[1], '8:#ffffff', 'then the words, one white fill');
+  t.eq(kinds[kinds.length - 1], '6:#ffffff', 'a white page over it all last');
+  t.ok(kinds.slice(2, -1).every((k) => k.startsWith('1:')), 'the signature and the hold in between');
+  const ys = []; for (let i = 3; i < v[1].length; i += 5) ys.push(v[1][i + 1]);
+  t.ok(Math.min(...ys) > 100 && Math.max(...ys) < 240, 'the words above the signature (rows ' + Math.min(...ys) + ' to ' + Math.max(...ys) + ')');
+  const drawn = await g.ps(() => { const c = document.createElement('canvas'); c.width = 1516; c.height = 848; const ctx = c.getContext('2d'); PsOnGartic.render.draw(ctx, [__sent.map(([, d]) => d).filter((d) => d.startsWith('42[2,7,')).map((d) => JSON.parse(d.slice(2))[2].v)[1]]); let n = 0; const px = ctx.getImageData(0, 0, 1516, 848).data; for (let i = 3; i < px.length; i += 4) if (px[i]) n++; return n; });
+  t.ok(drawn > 3000, 'the words are there when Gartic draws them: ' + drawn + ' pixels');
+  ({ kinds } = await run(false));
+  t.eq(kinds, ['6:#000000', '8:#ffffff', ...kinds.slice(2, -1), '6:#ffffff'], 'no signature: the name alone (' + kinds.length + ' pieces)');
+  t.ok(kinds.slice(2, -1).every((k) => k === '1:#000000'), 'and the hold');
+};
+
 module.exports['the intro: short and long take less or more of the replay'] = async (t) => {
   const { open } = require('../lib');
   const g = t.page(await open({ storage: settings({ introMine: true, signEvery: false }) }));

@@ -109,6 +109,7 @@
                 el('div', { class: 'choices' }, ['auto', 'black', 'white', 'pen'].map((v) => f.choice('signColour', v, ps.t('sign.colour.' + v)))))))),
         f.group(ps.t('sign.intro'),
           f.row(ps.t('sign.intro.mine'), ps.t('sign.intro.mine.note'), f.toggle('introMine', ps.t('sign.intro.mine'))),
+          s.get('introMine') ? f.row(ps.t('sign.intro.name'), ps.t('sign.intro.name.note', { text: ps.signature.nameText() || ps.t('intro.by', { name: '…' }) }), f.toggle('introName', ps.t('sign.intro.name'))) : null,
           s.get('introMine') ? f.row(ps.t('sign.intro.length'), ps.t('sign.intro.length.note'),
             el('div', { class: 'choices' }, ['short', 'medium', 'long'].map((v) => f.choice('introLength', v, ps.t('sign.intro.length.' + v))))) : null,
           f.row(ps.t('sign.intro.replay'), ps.t('sign.intro.replay.note'), f.toggle('introReplay', ps.t('sign.intro.replay')))),

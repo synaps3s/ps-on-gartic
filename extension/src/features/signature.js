@@ -167,43 +167,89 @@
     return out;
   }
 
-  // paper units: the signature big and white, written slowly, then the hold
-  function introItems() {
+  // "Drawn by <you>" in the intro, so the album says who made it to everyone, in a word
+  const W = 1516, H = 848;
+  const nameText = () => { const n = s.get('introName') && ps.lobby && ps.lobby.myNick ? ps.lobby.myNick() : ''; return n ? ps.t('intro.by', { name: n }) : ''; };
+  const canIntro = () => has() || !!nameText();
+
+  // the words as one Gartic fill piece (white, all at once in the replay: a single step of 100)
+  function textPiece(words, cy, most) {
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const font = (px) => '700 ' + px + 'px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+    let px = most;
+    ctx.font = font(px);
+    while (px > 28 && ctx.measureText(words).width > W * 0.84) { px -= 4; ctx.font = font(px); }
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(words, W / 2, cy);
+    const px4 = ctx.getImageData(0, 0, W, H).data;
+    const mask = new Uint8Array(W * H);
+    let any = false;
+    for (let i = 0; i < mask.length; i++) if (px4[i * 4 + 3] >= 128) { mask[i] = 1; any = true; }
+    if (!any) return null;
+    // the letters are separate pieces for the bucket: one piece here, the links between rects moved along
+    const parts = ps.fill.pieces(mask, ['#ffffff', 10]);
+    const out = [parts[0][0], 0, ['#ffffff', 10]];
+    for (const pc of parts) {
+      const base = (out.length - 3) / 5;
+      for (let i = 3; i < pc.length; i += 5) out.push(pc[i], pc[i + 1], pc[i + 2], pc[i + 3], pc[i + 4] + base * 5);
+    }
+    return out;
+  }
+
+  // paper units: the signature big and white, written slowly, then the hold. With your name
+  // above it, the signature goes lower; with no signature, the name alone in the middle
+  function introItems(named = !!nameText()) {
     const want = INTRO_STEPS[s.get('introLength')] || INTRO_STEPS.medium;
-    const list = strokes(), b = bounds(list);
-    const k = Math.min(1516 * 0.6 / b.w, 848 * 0.5 / b.h);
-    const ox = (1516 - b.w * k) / 2, oy = (848 - b.h * k) / 2;
-    const big = list.map((st) => st.map(([x, y]) => [ox + (x - b.x0) * k, oy + (y - b.y0) * k]));
-    // writing it takes about two thirds; never closer than 2 units, or Gartic drops the point
-    const length = big.reduce((n, st) => n + st.slice(1).reduce((m, q, i) => m + Math.hypot(q[0] - st[i][0], q[1] - st[i][1]), 0), 0);
-    const per = Math.max(1, styled([[[0, 0], [1, 1]]], 12, '#ffffff', 10).length);
-    const step = Math.max(2, (length * per) / (want * 0.65));
-    const items = styled(big.map((st) => resample(st, step)), 12, '#ffffff', 10);
-    // the hold: a black line on the black page, back and forth along the top, away from the signature
-    let left = want - steps(items);
+    let items = [];
+    if (has()) {
+      const list = strokes(), b = bounds(list);
+      const top = named ? H * 0.36 : 0, room = named ? H * 0.54 : H;
+      const k = Math.min(W * 0.6 / b.w, (named ? room * 0.9 : H * 0.5) / b.h);
+      const ox = (W - b.w * k) / 2, oy = top + (room - b.h * k) / 2;
+      const big = list.map((st) => st.map(([x, y]) => [ox + (x - b.x0) * k, oy + (y - b.y0) * k]));
+      // writing it takes about two thirds; never closer than 2 units, or Gartic drops the point
+      const length = big.reduce((n, st) => n + st.slice(1).reduce((m, q, i) => m + Math.hypot(q[0] - st[i][0], q[1] - st[i][1]), 0), 0);
+      const per = Math.max(1, styled([[[0, 0], [1, 1]]], 12, '#ffffff', 10).length);
+      const step = Math.max(2, (length * per) / (want * 0.65));
+      items = styled(big.map((st) => resample(st, step)), 12, '#ffffff', 10);
+    }
+    // the hold: a black line on the black page, back and forth along the top, away from the rest
+    let left = want - steps(items) - (named ? 100 : 0);
     const holds = [];
     for (let row = 0; left > 0; row++) {
       const pts = [];
       const y = 18 + (row % 4) * 12;
-      for (let x = 30; x <= 1486 && pts.length < 400 && left > 0; x += 12) { pts.push([row % 2 ? 1516 - x : x, y + ((pts.length % 2) * 6)]); left--; }
+      for (let x = 30; x <= 1486 && pts.length < 400 && left > 0; x += 12) { pts.push([row % 2 ? W - x : x, y + ((pts.length % 2) * 6)]); left--; }
       if (pts.length > 1) holds.push({ color: '#000000', op: 10, size: 6, pts });
       else break;
     }
     return [...items, ...holds];
   }
 
+  // a pen line in Gartic's form: first point, then steps, whole units, no empty steps
+  function penPiece(it) {
+    const r = it.pts.map(([x, y]) => [Math.round(x), Math.round(y)]);
+    const out = [1, 0, [it.color, it.size, it.op], r[0][0], r[0][1]];
+    for (let i = 1; i < r.length; i++) { const dx = r[i][0] - r[i - 1][0], dy = r[i][1] - r[i - 1][1]; if (dx || dy) out.push(dx, dy); }
+    if (out.length === 5) out.push(0, 0);
+    return out;
+  }
+
+  // black page, your name, your signature, the hold, white page: one undo
   function intro() {
-    if (!has() || !ps.pen) return;
-    const p = ps.pen.paper();
-    if (!p) return;
+    if (!canIntro() || !ps.pen || !ps.pen.paper()) return;
     const turn = ps.socket.turn();
     introTurn = turn ? turn.turnNum : null;
-    const items = introItems();
-    const pts = toScreen(items.map((it) => it.pts));
-    const r = p.rect, out = 4; // overshoot so no edge line is left
-    const page = (color) => ({ tool: 'rec', color, op: 10, size: 4, pts: [[r.left - out, r.top - out], [r.right + out, r.bottom + out]] });
-    ps.log.info('signature', 'Drawing the intro (' + steps(items) + ' steps of the replay)');
-    ps.pen.drawAction([page('#000000'), ...items.map((it, i) => ({ tool: 'pen', color: it.color, op: it.op, size: it.size, pts: pts[i] })), page('#ffffff')]);
+    const words = nameText();
+    const text = words ? textPiece(words, has() ? H * 0.2 : H * 0.5, has() ? 84 : 120) : null;
+    const items = introItems(!!text);
+    const page = (colour) => [6, 0, [colour, 4, 10], -4, -4, W + 4, H + 4];
+    ps.log.info('signature', 'Drawing the intro (' + (steps(items) + (text ? 100 : 0)) + ' steps of the replay' + (text ? ', with your name' : '') + ')');
+    ps.pen.sendPieces([page('#000000'), ...(text ? [text] : []), ...items.map(penPiece), page('#ffffff')]);
   }
 
   // once per drawing: the turn, or (when it isn't known) each time the draw screen comes up;
@@ -227,7 +273,7 @@
 
   // Gartic can keep the draw screen across turns, so a new turn triggers it too
   function maybeIntro() {
-    if (!s.get('introMine') || !has() || ps.classic()) return;
+    if (!s.get('introMine') || !canIntro() || ps.classic()) return;
     setTimeout(() => {
       const turn = ps.socket.turn();
       // only once the turn is known: the screen can show up before it, and then it would come twice
@@ -238,7 +284,7 @@
   ps.on('turn', maybeIntro);
 
   ps.signature = {
-    PAD, WIDTH, LINE, STYLES, INTRO_STEPS, has, strokes, place, styled, sign, intro, introItems,
+    PAD, WIDTH, LINE, STYLES, INTRO_STEPS, has, strokes, place, styled, sign, intro, introItems, textPiece, nameText,
     linesToSend: () => styled(strokes(), LINE[s.get('signSize')], '#1a1a1a', 10).length,
   };
 })();

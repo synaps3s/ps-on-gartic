@@ -69,7 +69,8 @@
     chatVotes: true,
     chatPhrases: true,
     creatorFolded: false,
-    introLength: 'medium',      // how much of the album's replay it takes: 'short', 'medium', 'long'
+    introLength: 'medium',
+    introName: true,            // "Drawn by <you>" in the intro      // how much of the album's replay it takes: 'short', 'medium', 'long'
     introReplay: false,         // features/album-intro.js
     hideLogo: true,
     studioLobby: true,          // interface/lobby-screen.js

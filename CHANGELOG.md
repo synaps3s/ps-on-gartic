@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.27.2 (2026-11-29)
+
+- The intro before your drawing says who drew it in writing: "Drawn by" and your Gartic name above your signature (or alone, if you have no signature), then a white page covers it all like a new canvas. In everyone's album, even without Ps On Gartic. Your name too, in Settings › Signature, turns it off
+
 ## 0.27.1 (2026-11-29)
 
 - Theme editor: the link field makes room for its Use button, which no longer spills out of the box; the note on the picture sits inside the Picture section; the sections have room between them
