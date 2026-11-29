@@ -161,7 +161,7 @@
           el('button', { class: 'btn line small', onclick: () => pickFile.click() }, icon('picture'), ps.t('theme.fx.file')),
           el('button', { class: 'btn line small' + (linkFor === slot ? ' on' : ''), onclick: () => { linkFor = linkFor === slot ? null : slot; refresh(); } }, icon('link'), ps.t('theme.fx.link')),
           ref ? el('button', { class: 'btn line small danger', 'aria-label': ps.t('theme.picture.remove'), title: ps.t('theme.picture.remove'), onclick: () => setFx(slot, null) }, icon('trash')) : null))];
-      if (linkFor === slot) rows.push(el('div', { class: 'row fx-link' }, el('span', { class: 'inline' }, linkBox, el('button', { class: 'btn line', onclick: useFxLink }, ps.t('theme.picture.use')))));
+      if (linkFor === slot) rows.push(el('div', { class: 'row fx-link' }, el('span', { class: 'inline link-use' }, linkBox, el('button', { class: 'btn line', onclick: useFxLink }, ps.t('theme.picture.use')))));
       if (ref) {
         rows.push(el('div', { class: 'row fx-more' }, el('span', { class: 'inline wrap' },
           el('span', { class: 'muted' }, ps.t('theme.fx.strength')),
@@ -194,13 +194,13 @@
           f.row(ps.t('theme.shadow'), ps.t('theme.shadow.note'), yesNo(st.shadow, (v) => setStyle({ shadow: v }))),
           f.row(ps.t('theme.font'), null, seg(st.font, FX().FONTS.map((k) => [k, ps.t('theme.font.' + k), { fontFamily: FONT_LOOK[k] }]), (v) => setStyle({ font: v })))),
 
-        el('div', { class: 'theme-rule' }, icon('check'), ps.t('theme.rule')),
         f.group(ps.t('theme.picture'),
+          el('div', { class: 'theme-rule' }, icon('check'), ps.t('theme.rule')),
           f.row(ps.t('theme.picture.from'), ps.t(bg ? (bg.link ? 'theme.picture.isLink' : bg.kind === 'video' ? 'theme.fx.isVideo' : 'theme.picture.isFile') : 'theme.picture.none'),
             el('span', { class: 'inline wrap' }, file,
               el('button', { class: 'btn line', onclick: () => file.click() }, icon('picture'), ps.t('theme.picture.file')),
               bg ? el('button', { class: 'btn line danger', onclick: () => T().dropPicture(theme.id) }, ps.t('theme.picture.remove')) : null)),
-          f.row(ps.t('theme.picture.link'), ps.t('theme.picture.link.note'), el('span', { class: 'inline' }, link, el('button', { class: 'btn line', onclick: useLink }, icon('link'), ps.t('theme.picture.use')))),
+          f.row(ps.t('theme.picture.link'), ps.t('theme.picture.link.note'), el('span', { class: 'inline link-use' }, link, el('button', { class: 'btn line', onclick: useLink }, icon('link'), ps.t('theme.picture.use')))),
           bg ? [
             f.row(ps.t('theme.where'), ps.t('theme.where.note'), seg(bg.where, [['desk', ps.t('theme.where.desk')], ['all', ps.t('theme.where.all')]], (v) => setBg({ where: v }))),
             f.row(ps.t('theme.fit'), null, seg(bg.fit, [['fill', ps.t('theme.fit.fill')], ['fit', ps.t('theme.fit.fit')], ...(bg.kind === 'video' ? [] : [['tile', ps.t('theme.fit.tile')]])], (v) => setBg({ fit: v }))),

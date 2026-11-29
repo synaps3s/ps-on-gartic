@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.27.1 (2026-11-29)
+
+- Theme editor: the link field makes room for its Use button, which no longer spills out of the box; the note on the picture sits inside the Picture section; the sections have room between them
+
 ## 0.27.0 (2026-11-29)
 
 - For creators playing on stream: Settings › Creator reads your Twitch chat (only reads it, as an anonymous viewer: no account, nothing written) and brings it into the game, with a small panel on your screen, so on the stream
