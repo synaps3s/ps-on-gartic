@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.27.3 (2026-11-29)
+
+- Intro and Signature by hand: two buttons in the top bar, next to Done, send the intro or put the signature in the corner right now, even with the automatic ones off in Settings › Signature. The intro only on an empty paper (its white page would cover your drawing), each once per drawing; when one can't, it says why
+- The bar under the paper fits narrow screens: when it's short of room, Grid, Reference, Classic and This game keep only their icons (the name shows on hover), and nothing at its end is cut off
+
 ## 0.27.2 (2026-11-29)
 
 - The intro before your drawing says who drew it in writing: "Drawn by" and your Gartic name above your signature (or alone, if you have no signature), then a white page covers it all like a new canvas. In everyone's album, even without Ps On Gartic. Your name too, in Settings › Signature, turns it off

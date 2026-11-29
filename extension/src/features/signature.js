@@ -283,7 +283,29 @@
   ps.on('screen', (screen) => { if (screen === 'draw') maybeIntro(); });
   ps.on('turn', maybeIntro);
 
+  // ----- by hand, from the bar under the paper -----
+
+  // the intro covers the paper in white: only before anything is drawn
+  const blank = () => ps.inject.count() === 0 && !(ps.layers && ps.layers.waiting()) && !(ps.pen && ps.pen.linesWaiting());
+  function introNow() {
+    const turn = ps.socket.turn();
+    if (!canIntro()) return { ok: false, why: 'sign.now.introNothing' };
+    if (turn && introTurn === turn.turnNum) return { ok: false, why: 'sign.now.introDone' };
+    if (ps.gartic.handedIn()) return { ok: false, why: 'sign.now.handedIn' };
+    if (!blank()) return { ok: false, why: 'sign.now.introNotBlank' };
+    return { ok: true, why: 'sign.now.intro.note' };
+  }
+  function signNow() {
+    if (!has()) return { ok: false, why: 'sign.now.signNothing' };
+    if (signedTurn === drawingKey()) return { ok: false, why: 'sign.now.signDone' };
+    if (ps.gartic.handedIn()) return { ok: false, why: 'sign.now.handedIn' };
+    return { ok: true, why: s.get('signEvery') ? 'sign.now.sign.auto' : 'sign.now.sign.note' };
+  }
+
   ps.signature = {
+    introNow, signNow,
+    introByHand() { if (introNow().ok) intro(); },
+    signByHand() { if (signNow().ok) sign(); },
     PAD, WIDTH, LINE, STYLES, INTRO_STEPS, has, strokes, place, styled, sign, intro, introItems, textPiece, nameText,
     linesToSend: () => styled(strokes(), LINE[s.get('signSize')], '#1a1a1a', 10).length,
   };

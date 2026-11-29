@@ -4,6 +4,7 @@
   const SVG = 'http://www.w3.org/2000/svg';
   const RING = 2 * Math.PI * 12;
 
+  let introBtn = null, signBtn = null;
   let bar = null, promptBox = null, clock = null, ring = null, themeButton = null, howTo = null, doneButton = null;
 
   function showHowTo() {
@@ -81,6 +82,10 @@
       el('div', { class: 'divider' }),
       themeButton = ps.themes.button(),
       el('button', { class: 'btn square', title: ps.t('settings.title'), 'aria-label': ps.t('settings.title'), onclick: () => ps.settingsWindow.open() }, icon('settings')),
+      el('div', { class: 'divider' }),
+      // the intro and the signature by hand (features/signature.js), when you want them now
+      introBtn = el('button', { class: 'btn square', 'aria-label': ps.t('sign.now.intro'), onclick: () => { ps.signature.introByHand(); update(); } }, icon('intro')),
+      signBtn = el('button', { class: 'btn square', 'aria-label': ps.t('sign.now.sign'), onclick: () => { ps.signature.signByHand(); update(); } }, icon('sign')),
       doneButton = el('button', { class: 'btn main', onclick: () => ps.controls.done() }, icon('check'), el('span', null, ps.t('bar.done'))));
     update();
     return bar;
@@ -128,6 +133,11 @@
     // no countdown: the time gone by since the round began, counting up
     const gone = t ? null : ps.gartic.elapsed();
     if (t) ring.lastChild.setAttribute('stroke-dasharray', ((t.left / t.total) * RING).toFixed(1) + ' ' + RING.toFixed(1));
+    for (const [b, st, name] of [[introBtn, ps.signature.introNow(), 'sign.now.intro'], [signBtn, ps.signature.signNow(), 'sign.now.sign']]) {
+      b.disabled = !st.ok;
+      const title = ps.t(name) + ': ' + ps.t(st.why);
+      if (b.title !== title) b.title = title;
+    }
     const r = readyNow();
     const count = r && r.of > 1 ? el('span', { class: 'ready-count', title: ps.t('bar.ready.note') }, icon('check'), el('b', null, r.n + '/' + r.of)) : '';
     clock.replaceChildren(

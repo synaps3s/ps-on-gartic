@@ -256,6 +256,8 @@ window.PsOnGartic.icons = {
     <path class="s" d="M14 14h2.6v2.6H14zM17.9 17.9h2.6v2.6h-2.6zM14 17.9h2.6v2.6H14zM17.9 14h2.6v2.6h-2.6z"/>`,
   ticket: `<path class="ls" stroke-width="2" stroke-linejoin="round" d="M3.5 7.5a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v2.6a2 2 0 0 0 0 3.8v2.6a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-2.6a2 2 0 0 0 0-3.8z"/><path class="lt" stroke-width="1.8" stroke-dasharray="1.6 1.8" d="M9 7.5v9"/>`,
   crown: `<path class="s" d="M3 8.2 7.6 12 12 5.4l4.4 6.6L21 8.2l-1.9 9.3H4.9z"/><rect class="s" x="4.9" y="18.6" width="14.2" height="2" rx=".8"/>`,
+  // a black page with a name line and a signature: the intro before your drawing
+  intro: `<rect class="s" x="2.5" y="4" width="19" height="16" rx="2"/><path style="fill:var(--bar)" d="M7 7.6h10v2H7z"/><path fill="none" stroke="var(--bar)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M6.4 16.2c1.3-2.6 2.2-3.2 2.7-2.2s.2 2.4 1.2 1.6 1.4-2.3 2.3-1.7.4 1.8 1.4 1.5 1.5-.9 3.6-.9"/>`,
   // a speech bubble with a play sign: the stream's chat (Settings › Creator)
   stream: `<path class="ls" stroke-width="2" stroke-linejoin="round" d="M4.6 4h14.8a1.6 1.6 0 0 1 1.6 1.6v9.8a1.6 1.6 0 0 1-1.6 1.6H11l-4.6 3.6V17H4.6A1.6 1.6 0 0 1 3 15.4V5.6A1.6 1.6 0 0 1 4.6 4z"/><path class="s" d="M10.2 7.6v5.8a.6.6 0 0 0 .9.5l4.6-2.9a.6.6 0 0 0 0-1l-4.6-2.9a.6.6 0 0 0-.9.5z"/>`,
   // the drawing before, the one after (the big view of a kept drawing)

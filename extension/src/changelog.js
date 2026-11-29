@@ -2,6 +2,14 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.27.3',
+    date: '2026-11-29',
+    changes: [
+      'Intro and Signature by hand: two buttons in the top bar, next to Done, send the intro or put the signature in the corner right now, even with the automatic ones off in Settings › Signature. The intro only on an empty paper (its white page would cover your drawing), each once per drawing; when one can\'t, it says why',
+      'The bar under the paper fits narrow screens: when it\'s short of room, Grid, Reference, Classic and This game keep only their icons (the name shows on hover), and nothing at its end is cut off',
+    ],
+  },
+  {
     version: '0.27.2',
     date: '2026-11-29',
     changes: [

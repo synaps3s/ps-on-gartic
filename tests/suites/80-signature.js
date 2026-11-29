@@ -167,3 +167,37 @@ module.exports['the intro comes on a first turn too: Gartic\'s connection is hea
   const v = await g.ps(() => __sent.map(([, d]) => d).filter((d) => d.startsWith('42[2,7,')).map((d) => JSON.parse(d.slice(2))[2].v));
   t.ok(v.length >= 3 && v[0][0] === 6 && v[0][2][0] === '#000000', 'the intro drawn: ' + v.length + ' pieces');
 };
+
+// by hand from the bar under the paper, when the automatic ones are off
+module.exports['by hand: the intro only on an empty paper and once, the signature once, each saying why when it can\'t'] = async (t) => {
+  const { open } = require('../lib');
+  const g = t.page(await open({ storage: settings({ introMine: false, signEvery: false }) }));
+  await g.ps(() => {
+    const props = { data: [], setData(fn) { props.data = fn(props.data); }, emit(d, v) { const w = new EventTarget(); Object.setPrototypeOf(w, WebSocket.prototype); Object.defineProperty(w, 'readyState', { value: 1 }); w.send('42[2,7,' + JSON.stringify({ t: 0, d, v }) + ']'); } };
+    document.querySelector('.drawingContainer canvas').__reactFiber$test = { memoizedProps: props, return: null };
+    window.__props = props;
+  });
+  await g.page.waitForTimeout(400);
+  const intro = g.page.locator('header.bar button[aria-label="Intro"]');
+  const sign = g.page.locator('header.bar button[aria-label="Signature"]');
+  t.eq([await intro.isEnabled(), await sign.isEnabled()], [true, true], 'both ready on a new paper');
+  // something on the paper: no intro over it
+  await g.ps(() => { __props.data = [[1, 1, ['#000', 4, 10], 10, 10, 5, 5]]; });
+  await g.page.waitForTimeout(400);
+  t.eq(await intro.isEnabled(), false, 'not on a drawn paper');
+  t.ok((await intro.getAttribute('title')).includes('only on an empty paper'), 'and says why');
+  await g.ps(() => { __props.data = []; });
+  await g.page.waitForTimeout(400);
+  await intro.click();
+  await g.page.waitForTimeout(3500);
+  const kinds = await g.ps(() => __sent.map(([, d]) => d).filter((d) => d.startsWith('42[2,7,')).map((d) => JSON.parse(d.slice(2))[2].v[0]));
+  t.eq([kinds[0], kinds[kinds.length - 1]], [6, 6], 'the intro went: black page to white page');
+  const before = kinds.length;
+  await sign.click();
+  await g.page.waitForTimeout(1500);
+  const after = await g.ps(() => __sent.filter(([, d]) => d.startsWith('42[2,7,')).length);
+  t.ok(after > before, 'the signature went');
+  await g.page.waitForTimeout(300);
+  t.eq(await sign.isEnabled(), false, 'once per drawing');
+  t.ok((await sign.getAttribute('title')).includes('already in this drawing'), 'says so');
+};

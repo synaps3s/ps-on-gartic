@@ -470,6 +470,9 @@ window.PsOnGartic.styles = {
       position: absolute; bottom: 0; height: calc(var(--s) * 46px); display: flex; align-items: center; gap: 4px;
       padding: 0 10px; background: var(--bar); border-top: 1px solid var(--line); white-space: nowrap; overflow: hidden;
     }
+    /* a narrow bar: the buttons keep only their icons (the name is on hover) */
+    .paperbar:not(.lb-under) { container-type: inline-size; }
+    @container (max-width: 1000px) { .paperbar .lbl { display: none; } }
     .paperbar .btn { color: var(--text); opacity: .86; }
     .paperbar .btn:hover, .paperbar .btn.on { opacity: 1; }
     .paperbar .btn.small { opacity: 1; }

@@ -25,9 +25,9 @@
       el('button', { class: 'btn square', 'aria-label': ps.t('paper.undo'), title: ps.t('paper.undo'), onclick: () => ps.controls.undo() }, icon('undo')),
       el('button', { class: 'btn square', 'aria-label': ps.t('paper.redo'), title: ps.t('paper.redo'), onclick: () => ps.controls.redo() }, icon('redo')),
       el('div', { class: 'sep' }),
-      el('button', { class: 'btn' + (s.get('grid') ? ' on' : ''), 'aria-pressed': String(!!s.get('grid')), onclick: () => s.set('grid', !s.get('grid')) }, icon('grid'), ps.t('paper.grid')),
+      el('button', { class: 'btn' + (s.get('grid') ? ' on' : ''), 'aria-pressed': String(!!s.get('grid')), title: ps.t('paper.grid'), onclick: () => s.set('grid', !s.get('grid')) }, icon('grid'), el('span', { class: 'lbl' }, ps.t('paper.grid'))),
       el('button', { class: 'btn small', title: ps.t('paper.gridSize'), onclick: () => { s.set('gridStep', (s.get('gridStep') + 1) % 3); s.set('grid', true); } }, GRID_NAMES[s.get('gridStep')]),
-      el('button', { class: 'btn' + (ref.open ? ' on' : ''), 'aria-pressed': String(!!ref.open), onclick: () => s.set('reference', { ...ref, open: !ref.open }) }, icon('picture'), ps.t('paper.reference')),
+      el('button', { class: 'btn' + (ref.open ? ' on' : ''), 'aria-pressed': String(!!ref.open), title: ps.t('paper.reference'), onclick: () => s.set('reference', { ...ref, open: !ref.open }) }, icon('picture'), el('span', { class: 'lbl' }, ps.t('paper.reference'))),
       el('div', { class: 'sep' }),
       zoomOut = el('button', { class: 'btn square', title: ps.t('zoom.out'), 'aria-label': ps.t('zoom.out'), onclick: () => ps.zoom.zoomOut() }, icon('zoomOut')),
       zoomLevel = el('button', { class: 'btn small zoom-level', title: ps.t('zoom.whole'), onclick: () => ps.zoom.whole() }),
@@ -39,8 +39,8 @@
       turnLevel = el('button', { class: 'btn small zoom-level', title: ps.t('turn.straight'), onclick: () => ps.rotate.reset() }),
       el('button', { class: 'btn square', title: ps.t('turn.right'), 'aria-label': ps.t('turn.right'), onclick: () => ps.rotate.by(15) }, icon('turnRight')),
       el('div', { class: 'sep' }),
-      el('button', { class: 'btn', title: ps.t('corner.classic.note'), onclick: () => s.set('mode', 'classic') }, icon('classic'), ps.t('corner.classic')),
-      kept = el('button', { class: 'btn', title: ps.t('keep.note'), onclick: () => ps.gallery.open() }, icon('album'), ps.t('keep.button', { n: ps.keep.all().length })),
+      el('button', { class: 'btn', title: ps.t('corner.classic.note'), onclick: () => s.set('mode', 'classic') }, icon('classic'), el('span', { class: 'lbl' }, ps.t('corner.classic'))),
+      kept = el('button', { class: 'btn', title: ps.t('keep.note'), onclick: () => ps.gallery.open() }, icon('album'), el('span', { class: 'lbl' }, ps.t('keep.button', { n: ps.keep.all().length }))),
       sending);
     showZoom();
     showTurn();
