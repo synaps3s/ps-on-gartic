@@ -199,3 +199,27 @@ module.exports = {
 // for other suites (not tests: not enumerable)
 Object.defineProperty(module.exports, 'fakeBook', { value: fakeBook, enumerable: false });
 Object.defineProperty(module.exports, 'LINE', { value: LINE, enumerable: false });
+
+module.exports['stream: the chat votes the album\'s drawings by number, the ranking shows the winners'] = async (t) => {
+  const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ creator: true, twitchChannel: 'mychannel' }) } }));
+  await book(g);
+  await g.ps((line) => {
+    const ws = new WebSocket('ws://127.0.0.1:9/garticphone.com/socket.io/?EIO=4');
+    const hear = (p) => ws.dispatchEvent(new MessageEvent('message', { data: '42[2,9,' + JSON.stringify(p) + ']' }));
+    hear({ id: 0, user: { id: 1, nick: 'sad' }, type: 1, data: [line] });
+    hear({ id: 1, user: { id: 2, nick: 'esprit' }, type: 1, data: [line, line] });
+    hear({ id: 2, user: { id: 3, nick: 'bot' }, type: 1, data: [line] });
+  }, LINE);
+  await g.page.waitForTimeout(600);
+  t.ok((await g.page.locator('.cr-dock').innerText()).includes('#3'), 'the drawing on show has a number');
+  await g.ps(() => {
+    const say = (login, text) => window.postMessage({ psOnGarticBridge: true, psTwitchChat: { login, name: login, text } }, '/');
+    say('a', '2'); say('b', '#2'); say('c', '!vota 3'); say('d', '7'); say('e', 'bello il 2'); say('a', '3'); say('f', '2');
+  });
+  await g.page.waitForTimeout(700);
+  const res = await g.ps(() => PsOnGartic.creator.results().map((d) => [d.n, d.by, d.votes]));
+  t.eq(res, [[2, 'esprit', 2], [3, 'bot', 2]], 'one vote each, the last one counts, only numbers that exist');
+  await g.page.click('.cr-dock button:has-text("Ranking")');
+  t.eq(await g.page.locator('.window .cr-place').count(), 2, 'the ranking, with the drawings');
+  t.ok((await g.page.locator('.window .cr-place.first').innerText()).includes('esprit'), 'the winner first (a tie: the earlier drawing)');
+};

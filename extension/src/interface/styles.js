@@ -135,6 +135,34 @@ window.PsOnGartic.styles = {
     .cd-bar { width: min(320px, 40%); height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; }
     .cd-bar i { display: block; height: 100%; width: 0; background: var(--text); }
     .theme-gartic .cd-num { font-family: "Black", "Ps Atkinson", sans-serif; color: #5cffb6; text-shadow: 0 4px 0 #201255; }
+    /* creator panel (interface/creator-dock.js): over the screens, under the windows */
+    .cr-dock { position: absolute; right: 16px; bottom: calc(var(--s) * 70px); z-index: 18; width: min(340px, calc(100vw - 32px)); max-height: min(520px, calc(100vh - 120px)); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 18px 40px -12px rgba(0,0,0,.7); overflow: hidden; }
+    .cr-dock.folded { width: auto; }
+    .cr-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; background: var(--bar); border-bottom: 1px solid var(--line); }
+    .cr-dock.folded .cr-head { border-bottom: 0; }
+    .cr-head b { flex: 1; font-size: calc(var(--s) * 14px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cr-dot { width: 9px; height: 9px; border-radius: 5px; background: #8a8a8a; flex: none; }
+    .cr-dot.joined { background: #3fbf6f; box-shadow: 0 0 0 3px rgba(63,191,111,.25); }
+    .cr-dot.connecting, .cr-dot.lost { background: #d9a400; }
+    .cr-body { padding: 10px 12px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .cr-note { margin: 0; color: var(--muted); font-size: calc(var(--s) * 13px); }
+    .cr-big { display: flex; align-items: baseline; gap: 10px; }
+    .cr-big b { font-size: calc(var(--s) * 40px); line-height: 1; font-variant-numeric: tabular-nums; }
+    .cr-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+    .cr-list li { display: flex; align-items: center; gap: 8px; min-height: calc(var(--s) * 30px); }
+    .cr-list li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .cr-list small { color: var(--muted); }
+    .cr-n { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 2.2em; }
+    .cr-bar { height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; flex: none; width: 70px; }
+    .cr-bar i { display: block; height: 100%; background: var(--text); }
+    .cr-ranking { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+    .cr-place { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bar); }
+    .cr-place canvas { width: 100%; aspect-ratio: 1516 / 848; background: #fff; border-radius: 2px; display: block; }
+    .cr-place.first { box-shadow: 0 0 0 2px #d9a400; }
+    .lb-player.verified { box-shadow: inset 3px 0 0 #3fbf6f; }
+    .lb-tag.verified { color: #6fdc97; border-color: rgba(63, 191, 111, .6); }
+    .lb-player.unverified { background: rgba(229, 72, 77, .13); box-shadow: inset 3px 0 0 #e5484d; }
+    .lb-tag.unverified { color: #ff8f93; border-color: rgba(229, 72, 77, .6); }
     .health { position: absolute; right: 16px; bottom: calc(var(--s) * 60px); z-index: 30; width: min(420px, calc(100vw - 32px)); padding: 12px 14px; border-radius: 8px; background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: 0 0 0 2px #d9a400, 0 18px 40px -12px rgba(0,0,0,.7); }
     .health-head { display: flex; align-items: center; gap: 8px; }
     .health-head b { flex: 1; font-size: calc(var(--s) * 15px); }
@@ -503,6 +531,9 @@ window.PsOnGartic.styles = {
     .lb-nick { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .lb-player.free .lb-nick { color: var(--faint); font-weight: 400; }
     .lb-tag { font-size: calc(var(--s) * 12.5px); color: var(--muted); border: 1px solid var(--soft); border-radius: 4px; padding: 1px 6px; }
+    /* as Gartic marks them: the moderator blocked something of theirs */
+    .lb-player.blocked { background: rgba(229, 72, 77, .13); box-shadow: inset 3px 0 0 #e5484d; }
+    .lb-tag.blocked { color: #ff8f93; border-color: rgba(229, 72, 77, .6); }
     .lb-crown { display: flex; }
     .lb-kick { color: var(--faint); }
     .al-tile.held { background: transparent; border: 1.5px solid currentColor; }
@@ -839,7 +870,7 @@ window.PsOnGartic.styles = {
     .float-size { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; border: 0; padding: 0; background: transparent; color: #fff; cursor: nwse-resize; touch-action: none; text-shadow: 0 0 2px rgba(0,0,0,.6); }
 
     /* windows */
-    .shade { position: absolute; inset: 0; background: var(--shade); display: flex; align-items: center; justify-content: center; }
+    .shade { position: absolute; inset: 0; z-index: 40; background: var(--shade); display: flex; align-items: center; justify-content: center; }
     .window { width: min(820px, calc(100vw - 40px)); max-height: calc(100vh - 60px); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 24px 60px -12px rgba(0,0,0,.6); overflow: hidden; }
     .window-head { display: flex; align-items: center; gap: 10px; height: calc(var(--s) * 52px); padding: 0 8px 0 18px; background: var(--bar); border-bottom: 1px solid var(--line); flex: none; }
     .window-head > svg.icon { color: var(--muted); }

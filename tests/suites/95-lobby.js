@@ -339,6 +339,47 @@ module.exports = {
     t.eq(await g.ps(() => window.__kicked), 'esprit', 'Gartic\'s own kick, which asks first');
   },
 
+  'a player Gartic marks in red (the moderator blocked something of theirs) is red in our list too': async (t) => {
+    const g = t.page(await clean());
+    await setup(g);
+    await g.ps(() => {
+      const row = document.createElement('div');
+      row.className = 'user-container';
+      row.innerHTML = '<div class="user alert"><div class="avatar"><span></span></div><span><p class="nick">rossa</p></span></div>';
+      document.querySelector('.lobby .players').prepend(row);
+    });
+    await g.page.waitForTimeout(800);
+    t.eq(await g.page.locator('.lobby-screen .lb-player.blocked:has-text("rossa") .lb-tag.blocked').innerText(), 'Blocked', 'red, and says why');
+    t.eq(await g.page.locator('.lobby-screen .lb-player.blocked').count(), 1, 'only that one');
+  },
+
+  'stream: players who wrote the word in the Twitch chat turn green, the others red': async (t) => {
+    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ examplesAdded: ['ex-domain-expansion'], creator: true, twitchChannel: 'mychannel', verifyOn: true, verifyWord: 'Ananas' }) } }));
+    await setup(g);
+    await g.ps(() => {
+      for (const nick of ['Kura_Pika', 'teo']) {
+        const row = document.createElement('div');
+        row.className = 'user-container';
+        row.innerHTML = '<div class="user"><div class="avatar"><span></span></div><span><p class="nick">' + nick + '</p></span></div>';
+        document.querySelector('.lobby .players').prepend(row);
+      }
+    });
+    await g.page.waitForTimeout(800);
+    t.eq(await g.page.locator('.lobby-screen .lb-player.unverified').count(), 2, 'both red to start with');
+    t.eq(await g.page.locator('.lobby-screen .lb-player:has-text("sad").unverified').count(), 0, 'never the host (the streamer)');
+    t.ok((await g.page.locator('.cr-dock').innerText()).includes('0/2'), 'the panel: nobody yet');
+    await g.ps(() => {
+      const say = (login, name, text) => window.postMessage({ psOnGarticBridge: true, psTwitchChat: { login, name, text } }, '/');
+      say('kura_pika', 'Kura_Pika', 'ok ho letto, ANANAS!');
+      say('someone', 'Someone', 'pineapple');
+    });
+    await g.page.waitForTimeout(800);
+    t.eq(await g.page.locator('.lobby-screen .lb-player.verified:has-text("Kura") .lb-tag.verified').count(), 1, 'the one who wrote it: green');
+    t.eq(await g.page.locator('.lobby-screen .lb-player.unverified:has-text("teo")').count(), 1, 'the other one still red');
+    const dock = await g.page.locator('.cr-dock').innerText();
+    t.ok(dock.includes('1/2') && dock.includes('teo'), 'the panel says who is missing: ' + dock.replace(/\n/g, ' | '));
+  },
+
   'the length of the game: Gartic writes "undefined" when the time is Infinite, and that isn\'t shown': async (t) => {
     const g = t.page(await open());
     const res = await g.ps(() => {

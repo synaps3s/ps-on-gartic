@@ -56,7 +56,7 @@
       write: typeof d.write === 'string' ? d.write : '',
       suggestion: which === 'start' && typeof d.sentence === 'string' ? d.sentence : '',
       drawing: which === 'write' && prev && Array.isArray(prev.data) ? prev.data : null,
-      users: users.map((u) => ({ id: u.id, nick: u.nick, avatar: avatar(u.avatar), host: !!u.owner, away: !!u.away, ready: !!u.ready, points: u.points || 0, change: u.change || 0 })),
+      users: users.map((u) => ({ id: u.id, nick: u.nick, avatar: avatar(u.avatar), host: !!u.owner, away: !!u.away, ready: !!u.ready, blocked: !!u.alert, points: u.points || 0, change: u.change || 0 })),
       ready: !!(users.find((u) => u.id === me) || {}).ready,
       readyCount: playing.filter((u) => u.ready).length,
       playingCount: playing.length,

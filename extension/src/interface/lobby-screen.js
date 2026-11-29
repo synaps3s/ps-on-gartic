@@ -123,17 +123,25 @@
 
   // ----- draw -----
 
+  // the stream's word, written in chat (features/creator.js): null when not in use, never for you or the host
+  const seen = (u) => (u.empty || u.you || u.host || !ps.creator ? null : ps.creator.isVerified(u.nick));
+
   function drawPlayers() {
     const list = L().players();
-    const key = JSON.stringify(list);
+    const key = JSON.stringify([list, list.map(seen)]);
     if (key === keys.players) return;
     keys.players = key;
     const taken = list.filter((x) => !x.empty);
     const cap = L().capacity();
     p.count.textContent = ps.t('lobby.count', { n: taken.length, max: cap ? cap.value : list.length });
-    const rows = list.slice(0, Math.max(taken.length + 4, 6)).map((u) => el('div', { class: 'lb-player' + (u.empty ? ' free' : '') },
+    const rows = list.slice(0, Math.max(taken.length + 4, 6)).map((u) => el('div', { class: 'lb-player' + (u.empty ? ' free' : '') + (u.blocked ? ' blocked' : '') + (seen(u) === true ? ' verified' : seen(u) === false ? ' unverified' : '') },
       el('span', { class: 'lb-avatar', style: u.avatar ? { backgroundImage: 'url("' + u.avatar + '")' } : null }),
       el('span', { class: 'lb-nick' }, u.empty ? ps.t('lobby.free') : ps.words.nick(u.nick)),
+      u.blocked ? el('span', { class: 'lb-tag blocked', title: ps.t('player.blocked.note') }, ps.t('player.blocked')) : null,
+      seen(u) === true ? el('span', { class: 'lb-tag verified', title: ps.t('creator.verified.note') }, ps.t('creator.verified')) : null,
+      seen(u) === false ? (ps.creator.sameName(u.nick)
+        ? el('span', { class: 'lb-tag unverified', title: ps.t('creator.sameName.note') }, ps.t('creator.sameName'))
+        : el('span', { class: 'lb-tag unverified', title: ps.t('creator.unverified.note', { word: ps.settings.get('verifyWord') }) }, ps.t('creator.unverified'))) : null,
       u.you ? el('span', { class: 'lb-tag' }, ps.t('lobby.you')) : null,
       u.host ? el('span', { class: 'lb-crown', title: ps.t('lobby.host') }, icon('crown')) : null,
       u.canKick && !u.you ? el('button', { class: 'btn square small lb-kick', title: ps.t('lobby.kick', { name: u.nick }), 'aria-label': ps.t('lobby.kick', { name: u.nick }), onclick: () => u.kick() }, icon('close')) : null));

@@ -271,10 +271,11 @@
       else if (i === st.bookNum) status = st.ended ? ps.t('album.player.nowDone') : ps.t('album.player.now', { n: st.pages.length, of: st.total });
       else if (i === st.bookNum + 1) status = ps.t('album.player.next');
       else status = ps.t('album.player.later');
-      return el('div', { class: 'lb-player' + (!st.choosing && i === st.bookNum ? ' now' : '') },
+      return el('div', { class: 'lb-player' + (!st.choosing && i === st.bookNum ? ' now' : '') + (u.blocked ? ' blocked' : '') },
         avatarOf(u),
         el('span', { class: 'al-who' }, el('b', null, ps.words.nick(u.nick)), el('small', null, status)),
         u.away ? el('span', { class: 'lb-tag', title: ps.t('album.away.note') }, ps.t('album.away')) : null,
+        u.blocked ? el('span', { class: 'lb-tag blocked', title: ps.t('player.blocked.note') }, ps.t('player.blocked')) : null,
         u.id === st.me ? el('span', { class: 'lb-tag' }, ps.t('lobby.you')) : null,
         u.host ? el('span', { class: 'lb-crown', title: ps.t('lobby.host') }, icon('crown')) : null);
     });

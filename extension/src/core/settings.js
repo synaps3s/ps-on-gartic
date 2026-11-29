@@ -61,6 +61,14 @@
     signColour: 'auto',         // 'auto', 'black', 'white', 'pen'
     signStyle: 'pen',           // features/signature.js STYLES
     introMine: false,           // signature intro at turn start
+    // features/creator.js: the stream's Twitch chat
+    creator: false,
+    twitchChannel: '',
+    verifyOn: false,
+    verifyWord: '',
+    chatVotes: true,
+    chatPhrases: true,
+    creatorFolded: false,
     introLength: 'medium',      // how much of the album's replay it takes: 'short', 'medium', 'long'
     introReplay: false,         // features/album-intro.js
     hideLogo: true,

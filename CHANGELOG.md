@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.27.0 (2026-11-29)
+
+- For creators playing on stream: Settings › Creator reads your Twitch chat (only reads it, as an anonymous viewer: no account, nothing written) and brings it into the game, with a small panel on your screen, so on the stream
+- Did they read the rules? Players write a word of your choice in chat: in the lobby they turn green, the others stay red. The word goes to the player who had that name when it was written, so someone joining later with the same name stays red, and two players with the same name are both flagged
+- The chat votes: each drawing of the album gets a number, the chat writes the number of the best one, and Ranking shows the favourites big
+- Phrases from the chat: !frase (or !phrase) and an idea; in the first sentence you pick one and it goes in the field
+- A player Gartic marks in red (the moderator blocked something of theirs) is red in Ps On Gartic's lists too: lobby, writing and album
+- Translating the prompt for the first time: while Chrome downloads the language you see how far it has got, the text is translated as soon as the language is there even if Chrome never says so, and if Chrome refuses it says Not translated with Try again (before, it could stay in English with no word why)
+- After a click inside a window, Esc closes it again
+
 ## 0.26.0 (2026-11-29)
 
 - How many have finished: the top bar shows how many players have pressed Done, out of everyone playing (away players don't count), like the writing screens do

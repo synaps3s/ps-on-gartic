@@ -133,3 +133,24 @@ module.exports = {
     t.eq(await g.page.locator('.turn-screen').isVisible(), false, 'nor ours for the turns');
   },
 };
+
+module.exports['stream: ideas from the chat (!frase) for the first sentence, one click puts it in the field'] = async (t) => {
+  const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ creator: true, twitchChannel: 'mychannel' }) } }));
+  await turn(g, { page: 'start' });
+  t.ok((await g.page.locator('.cr-dock').innerText()).includes('!frase'), 'the panel says how');
+  await g.ps(() => {
+    const say = (login, text) => window.postMessage({ psOnGarticBridge: true, psTwitchChat: { login, name: login, text } }, '/');
+    say('ann', '!frase un gatto che guida una moto');
+    say('bob', 'ciao a tutti');
+    say('cy', '!phrase a whale in a bathtub');
+    say('ann', '!frase un pinguino al mare');
+  });
+  await g.page.waitForTimeout(700);
+  const items = await g.page.locator('.cr-dock .cr-list li').allInnerTexts();
+  t.eq(items.length, 2, 'one idea per person, the last one: ' + items.join(' | '));
+  t.ok(items[0].includes('pinguino') && items[1].includes('whale'), 'newest first');
+  await g.page.click('.cr-dock .cr-list li:has-text("whale") button:has-text("Use")');
+  await g.page.waitForTimeout(300);
+  t.eq(await g.ps(() => __data.write), 'a whale in a bathtub', 'in Gartic\'s field');
+  t.eq(await g.page.locator('.cr-dock .cr-list li').count(), 1, 'and off the list');
+};

@@ -30,8 +30,15 @@
     if (p.status === 'needs-download') {
       extra.push(el('button', { class: 'btn line small', onclick: () => ps.translate.download() },
         icon('translate'), ps.t('prompt.download', { from: p.from.toUpperCase() })));
-    } else if (p.status === 'downloading' || p.status === 'working') {
+    } else if (p.status === 'downloading') {
+      extra.push(el('span', { class: 'muted' }, ps.t('prompt.downloading', { n: p.progress || 0 })));
+    } else if (p.status === 'working') {
       extra.push(el('span', { class: 'muted' }, ps.t('prompt.translating')));
+    } else if (p.status === 'failed') {
+      extra.push(el('span', { class: 'muted', title: ps.t('prompt.failed.note') }, ps.t('prompt.failed')),
+        el('button', { class: 'btn line small', onclick: () => ps.translate.retry() }, icon('translate'), ps.t('prompt.retry')));
+    } else if (p.status === 'unavailable' && p.from) {
+      extra.push(el('span', { class: 'muted', title: ps.t('prompt.unavailable.note') }, ps.t('prompt.unavailable', { from: p.from.toUpperCase() })));
     } else if (p.status === 'done') {
       extra.push(el('button', {
         class: 'btn small' + (ps.settings.get('showOriginal') ? ' on' : ''),

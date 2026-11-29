@@ -23,6 +23,7 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 - **Effects:** glass, neon, outline, shadow, rainbow and 8-bit, all made of Gartic's own lines.
 - **Special tools:** Curve (drag a line, drag again to bend it), Copy and paste (drag a box, click where the copy goes), Ghosts (see-through copies of a character behind it), and Symmetry, from left and right to a kaleidoscope.
 - **Colouring fast:** a bucket that closes small gaps in your lines instead of leaking out, a Lasso fill (draw a loop, its inside fills), a Gradient from one colour to another or to clear, and Shapes: triangle, diamond, star, polygon, heart and arrow, outlined or filled. They all work on waiting layers too.
+- **For streamers:** your Twitch chat joins the game (Settings › Creator). Players write a word in chat to show they read the rules and turn green in the lobby, the chat votes the album's best drawings, and sends ideas for the first sentence with !frase. The chat is only read, never written to.
 - **Keep every drawing.** Yours, the ones you describe and the whole album are kept while you play, under "This game", to see big, save as PNG or copy. Gartic doesn't let you save the drawing you're describing; this does. A whole album can be saved as a video or a GIF, each page replayed on Gartic's violet desk.
 - **Your signature,** written once and added to every drawing as real pen lines, so in the album everyone sees it being written by hand, with the pen style you pick (marker, brush, nib, outline, shadow, glow). And an intro if you like: a black page with your signature before each of your drawings, or before every drawing of the album on your screen only.
 - **Brushes that paint,** in a list to scroll like in Photoshop: soft round, airbrush, marker, pencil, chalk, charcoal, wax crayon, watercolour, ink nib, paint, glow, dry brush, hatching, cross-hatching, a dot screen, and the special ones from Big Canvas (glass, neon, outline, shadow, rainbow, 8-bit). Gartic has only hard lines, but its bucket fill is any patch of one colour at any opacity: each stroke becomes a few of those patches laid over each other, so the edge comes out soft, and everyone sees exactly what you painted. They follow the symmetry too.
@@ -156,12 +157,12 @@ Everything is plain JavaScript that Chrome runs as it is: nothing is compiled or
 
 | Folder | What's in it |
 |---|---|
-| `bridge.js` | The only file on Chrome's side: tells the rest where the fonts are |
+| `bridge.js` | The only file on Chrome's side: tells the rest where the fonts are, asks GitHub for the latest version, and reads the Twitch chat for Settings › Creator |
 | `core/` | The basics: settings, the log, the words of the interface |
 | `locales/` | The words in each language: English, Italian and Spanish |
 | `gartic/` | Everything that knows about Gartic: where its buttons are, its connection to the server, the paper size |
 | `pen/` | The pen: pressure, smoothing, tapered ends, effects, symmetry, curve, copy, ghosts and undo. It comes from my other extension, Gartic Big Canvas |
-| `features/` | Translation, layers, modes, palettes, the word filter, the signature, the hidden logo, the tab icon, the drawings kept during the game |
+| `features/` | Translation, layers, modes, palettes, the word filter, the signature, the hidden logo, the tab icon, the drawings kept during the game, the stream's chat |
 | `interface/` | What you see: the bars, the panels, the lobby, the album, the other pages, the moderator's page, themes, the reference, the grid, the icons |
 | `interface/settings/` | One file for each section of the settings |
 | `changelog.js` | What changed in each version |

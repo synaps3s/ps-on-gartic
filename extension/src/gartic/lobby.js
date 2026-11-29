@@ -161,6 +161,8 @@
         avatar: picture($('.avatar span', u)) || picture($('.avatar', u)),
         host: !!$('.iconOwner', u),
         you: u.classList.contains('highlight'),
+        // Gartic's red row: the moderator blocked something of theirs this round
+        blocked: u.classList.contains('alert'),
         // Gartic's row gives the host onKick: its "Kick?" popup, then event 14 with the player's id
         canKick: !!kickOf(u),
         kick: () => { const k = kickOf(u); if (k) k.onKick(); return !!k; },

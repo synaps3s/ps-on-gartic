@@ -4,7 +4,7 @@
 (() => {
   const ps = window.PsOnGartic;
 
-  const prompt = { original: '', translated: '', from: '', status: 'none' };
+  const prompt = { original: '', translated: '', from: '', status: 'none', progress: 0, error: '' };
   const translators = {};
   let pending = null;
 
@@ -78,7 +78,7 @@
   }
 
   async function run(original) {
-    update({ original, translated: '', from: '', status: 'working' });
+    update({ original, translated: '', from: '', status: 'working', error: '' });
     if (!original || !ps.settings.get('translate')) { update({ status: 'off' }); return; }
     const r = await text(original);
     if (r.status === 'needs-download') pending = r;
@@ -86,25 +86,55 @@
     update({ from: r.from || '', translated: r.translated || '', status: r.status });
   }
 
-  // must run from a click; which: a text() result (default: the prompt's)
+  // must run from a click; which: a text() result (default: the prompt's). Chrome's create()
+  // resolves once the language is downloaded, but it can also hang or refuse (no click, no
+  // room): the download is watched, and when the language is there the current text is done again
   async function download(which) {
     const need = which || pending;
     if (!need || !need.pair) return;
-    if (!which) { pending = null; update({ status: 'downloading' }); }
-    try {
-      translators[need.key] = await Translator.create({
-        ...need.pair,
-        monitor(m) { m.addEventListener('downloadprogress', (e) => ps.log.info('translate', 'Downloading ' + need.key + ': ' + Math.round(e.loaded * 100) + '%')); },
-      });
+    const own = !which;
+    if (own) { pending = null; update({ status: 'downloading', progress: 0, error: '' }); }
+    let done = false;
+    const ready = async () => {
+      if (done) return;
+      done = true;
+      clearInterval(watch);
       ps.log.info('translate', 'Language pack ' + need.key + ' ready');
-      if (!which) await run(need.text);
+      if (own) await run(prompt.original || need.text);
+    };
+    // every few seconds: is it there yet?
+    const watch = setInterval(async () => {
+      try {
+        if ((await Translator.availability(need.pair)) !== 'available' || done) return;
+        if (!translators[need.key]) translators[need.key] = await Translator.create(need.pair);
+        ready();
+      } catch (_) {}
+    }, 3000);
+    try {
+      const t = await Translator.create({
+        ...need.pair,
+        monitor(m) {
+          m.addEventListener('downloadprogress', (e) => {
+            const pc = Math.round(e.loaded * 100);
+            ps.log.info('translate', 'Downloading ' + need.key + ': ' + pc + '%');
+            if (own && prompt.status === 'downloading') update({ progress: pc });
+          });
+        },
+      });
+      if (!translators[need.key]) translators[need.key] = t;
+      await ready();
     } catch (e) {
+      clearInterval(watch);
+      if (done) return;
       ps.log.error('translate', 'Could not download ' + need.key, e);
-      if (!which) update({ status: 'failed' });
+      if (own) {
+        pending = need;
+        update({ status: 'failed', error: e && e.name === 'NotAllowedError' ? 'click' : 'download' });
+      }
     }
   }
 
-  ps.translate = { current: () => ({ ...prompt }), run, text, download, guess };
+  ps.translate = { current: () => ({ ...prompt }), run, text, download, guess, retry: () => (pending ? download() : run(prompt.original)) };
 
   // the previous player's text arrives with the turn
   ps.on('turn', (turn) => {

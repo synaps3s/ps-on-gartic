@@ -20,7 +20,11 @@
     const refresh = () => {
       const scrolled = [content, ...content.querySelectorAll('.settings-body, .settings-nav, .log')]
         .map((e) => [e === content ? null : '.' + e.classList[0], e.scrollTop]);
+      const root = content.getRootNode();
+      const had = !!(root.activeElement && content.contains(root.activeElement));
       content.replaceChildren(...[].concat(body(refresh)));
+      // the button that had the focus is gone: the window keeps it, so Esc still closes it
+      if (had && !content.contains(root.activeElement) && content.parentNode) content.parentNode.focus({ preventScroll: true });
       for (const [sel, top] of scrolled) {
         const e = sel ? content.querySelector(sel) : content;
         if (e && top) e.scrollTop = top;

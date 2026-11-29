@@ -43,6 +43,56 @@ module.exports = {
     t.eq(await g.page.locator('header.bar .prompt-main').innerText(), 'IT: a dog playing the piano', 'translated after the click');
   },
 
+  'Chrome\'s download never answers: the percentage shows, and once the language is there it translates anyway': async (t) => {
+    const before = { content: '(' + (() => {
+      let state = 'downloadable';
+      Object.defineProperty(window, 'Translator', { configurable: true, value: {
+        availability: async () => state,
+        create: (o) => {
+          if (state === 'available') return Promise.resolve({ translate: async (s) => 'IT: ' + s });
+          // reports some progress, then never resolves; the language turns up a little later
+          const ev = new Event('downloadprogress'); ev.loaded = 0.4;
+          const m = new EventTarget(); if (o && o.monitor) o.monitor(m);
+          setTimeout(() => m.dispatchEvent(ev), 100);
+          setTimeout(() => { state = 'available'; }, 1500);
+          return new Promise(() => {});
+        },
+      } });
+    }).toString() + ')()' };
+    const g = t.page(await open({ before, storage: { 'ps-on-gartic:settings': JSON.stringify({ translateTo: 'it' }) } }));
+    await turn(g, 'a dog playing the piano');
+    await until(g, () => g.page.locator('header.bar .prompt button').count());
+    await g.page.click('header.bar .prompt button');
+    await until(g, async () => (await g.page.locator('header.bar .prompt').innerText()).includes('40%'));
+    t.ok((await g.page.locator('header.bar .prompt').innerText()).includes('40%'), 'how far it has got');
+    await until(g, async () => (await g.page.locator('header.bar .prompt-main').innerText()).startsWith('IT:'), 8000);
+    t.eq(await g.page.locator('header.bar .prompt-main').innerText(), 'IT: a dog playing the piano', 'translated without Chrome\'s answer');
+  },
+
+  'Chrome refuses the download: it says so, and Try again works': async (t) => {
+    const before = { content: '(' + (() => {
+      let tries = 0, state = 'downloadable';
+      Object.defineProperty(window, 'Translator', { configurable: true, value: {
+        availability: async () => state,
+        create: async () => {
+          tries++;
+          if (tries === 1) { const e = new Error('no'); e.name = 'NotAllowedError'; throw e; }
+          state = 'available';
+          return { translate: async (s) => 'IT: ' + s };
+        },
+      } });
+    }).toString() + ')()' };
+    const g = t.page(await open({ before, storage: { 'ps-on-gartic:settings': JSON.stringify({ translateTo: 'it' }) } }));
+    await turn(g, 'a dog playing the piano');
+    await until(g, () => g.page.locator('header.bar .prompt button').count());
+    await g.page.click('header.bar .prompt button');
+    await until(g, async () => (await g.page.locator('header.bar .prompt').innerText()).includes('Not translated'));
+    t.ok((await g.page.locator('header.bar .prompt').innerText()).includes('Not translated'), 'says it didn\'t work');
+    await g.page.click('header.bar .prompt button:has-text("Try again")');
+    await until(g, async () => (await g.page.locator('header.bar .prompt-main').innerText()).startsWith('IT:'));
+    t.eq(await g.page.locator('header.bar .prompt-main').innerText(), 'IT: a dog playing the piano', 'the second time it does');
+  },
+
   'reference: only a window to look at, to move, resize and close': async (t) => {
     const g = t.page(await open());
     t.eq(await g.page.locator('.float').isVisible(), false, 'closed at first');

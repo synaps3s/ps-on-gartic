@@ -38,7 +38,7 @@
       me: d.user ? d.user.id : null,
       bookNum: d.bookNum,
       author: d.bookAuthor || null,
-      users: users.map((u) => ({ id: u.id, nick: u.nick, avatar: avatar(u.avatar), host: !!u.owner, away: !!u.away, points: u.points || 0 })),
+      users: users.map((u) => ({ id: u.id, nick: u.nick, avatar: avatar(u.avatar), host: !!u.owner, away: !!u.away, blocked: !!u.alert, points: u.points || 0 })),
       viewers: (d.users || []).filter((u) => u.viewer).map((u) => ({ id: u.id, nick: u.nick, avatar: avatar(u.avatar) })),
       automatic: d.bookAutomatic !== false && d.bookAutomatic !== 0,
       voice: !!d.bookVoice,

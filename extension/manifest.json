@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_name__",
   "description": "__MSG_description__",
-  "version": "0.26.0",
+  "version": "0.27.0",
   "default_locale": "en",
   "icons": {
     "16": "icons/icon16.png",
@@ -68,6 +68,7 @@
         "src/features/album-intro.js",
         "src/features/modes.js",
         "src/features/health.js",
+        "src/features/creator.js",
 
         "src/interface/icons.js",
         "src/interface/logo.js",
@@ -95,6 +96,7 @@
         "src/interface/turn-screen.js",
         "src/interface/mod-screen.js",
         "src/interface/popups.js",
+        "src/interface/creator-dock.js",
         "src/interface/settings-window.js",
         "src/interface/settings/look.js",
         "src/interface/settings/pen.js",
@@ -102,6 +104,7 @@
         "src/interface/settings/layout.js",
         "src/interface/settings/tools.js",
         "src/interface/settings/gartic.js",
+        "src/interface/settings/creator.js",
         "src/interface/settings/words.js",
         "src/interface/settings/translation.js",
         "src/interface/settings/language.js",

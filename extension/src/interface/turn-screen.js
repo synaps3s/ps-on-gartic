@@ -220,9 +220,10 @@
     p.players.replaceChildren(...list.map((u) => {
       const status = scores ? (u.change > 0 ? ps.t('turns.round.plus', { n: u.change }) : ps.t('turns.round.none'))
         : u.away ? ps.t('turns.status.away') : check ? ps.t('turns.status.waitCheck') : u.ready ? ps.t('turns.status.ready') : ps.t(st.page === 'write' ? 'turns.status.describing' : 'turns.status.writing');
-      return el('div', { class: 'lb-player' + (u.away && !scores ? ' late' : '') },
+      return el('div', { class: 'lb-player' + (u.away && !scores ? ' late' : '') + (u.blocked ? ' blocked' : '') },
         avatarOf(u),
         el('span', { class: 'al-who' }, el('b', null, ps.words.nick(u.nick)), el('small', { class: !scores && !check && u.ready && !u.away ? 'tu-yes' : null }, !scores && !check && u.ready && !u.away ? icon('check') : null, status)),
+        u.blocked ? el('span', { class: 'lb-tag blocked', title: ps.t('player.blocked.note') }, ps.t('player.blocked')) : null,
         u.id === st.me ? el('span', { class: 'lb-tag' }, ps.t('lobby.you')) : null,
         u.host ? el('span', { class: 'lb-crown', title: ps.t('lobby.host') }, icon('crown')) : null,
         scores ? el('span', { class: 'tu-pts', title: ps.t('turns.allRounds') }, String(u.points)) : null);

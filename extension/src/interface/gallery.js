@@ -17,8 +17,7 @@
     if (!list.length) return;
     let at = Math.max(0, Math.min(list.length - 1, i));
     let win = null;
-    // built again on each step: the window keeps the keys (Esc, arrows) once its button is gone
-    const go = (d) => { at = (at + d + list.length) % list.length; win.refresh(); win.shade.querySelector('.window').focus(); };
+    const go = (d) => { at = (at + d + list.length) % list.length; win.refresh(); };
     const body = () => {
       const k = list[at], more = list.length > 1;
       const said = el('span', { class: 'muted' });
