@@ -223,3 +223,21 @@ module.exports['stream: the chat votes the album\'s drawings by number, the rank
   t.eq(await g.page.locator('.window .cr-place').count(), 2, 'the ranking, with the drawings');
   t.ok((await g.page.locator('.window .cr-place.first').innerText()).includes('esprit'), 'the winner first (a tie: the earlier drawing)');
 };
+
+module.exports['another extension\'s buttons on Gartic\'s album page: Gartic\'s album takes you there, and back'] = async (t) => {
+  const g = t.page(await open());
+  await book(g);
+  await g.page.waitForTimeout(500);
+  const button = g.page.locator('.album-screen .al-opts button:has-text("Gartic\'s album")');
+  t.eq(await button.isVisible(), false, 'not there while no extension has put anything on Gartic\'s page');
+  await g.ps(() => { const row = document.createElement('div'); row.setAttribute('data-gp-bulk-row', ''); document.querySelector('.book').append(row); });
+  await g.page.waitForTimeout(500);
+  t.eq(await button.isVisible(), true, 'there once one has');
+  await button.click();
+  await g.page.waitForTimeout(500);
+  t.eq(await g.ps(() => document.documentElement.classList.contains('ps-album')), false, 'Gartic\'s album page shows');
+  t.eq(await g.page.locator('.album-screen').isVisible(), false, 'ours out of the way');
+  await g.page.click('.album-back');
+  await g.page.waitForTimeout(500);
+  t.eq([await g.ps(() => document.documentElement.classList.contains('ps-album')), await g.page.locator('.album-screen').isVisible(), await g.page.locator('.album-back').isVisible()], [true, true, false], 'and ours back');
+};

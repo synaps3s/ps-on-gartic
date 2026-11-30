@@ -259,17 +259,8 @@
   const drawingKey = () => { const turn = ps.socket.turn(); return turn ? 'turn-' + turn.turnNum : 'screen-' + screenCount; };
   const wanted = () => s.get('signEvery') && has() && !ps.classic() && !ps.gartic.handedIn() && signedTurn !== drawingKey();
   const done = ps.controls.done;
+  // Gartic's own button too (Classic): features/confirm-done.js
   ps.controls.done = () => { if (wanted()) sign(); done(); };
-
-  // Gartic's own Done button (Classic mode)
-  document.addEventListener('click', (e) => {
-    if (!e.isTrusted || !wanted()) return;
-    const b = ps.gartic.doneButton();
-    if (!b || !(e.target === b || b.contains(e.target))) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    ps.controls.done();
-  }, true);
 
   // Gartic can keep the draw screen across turns, so a new turn triggers it too
   function maybeIntro() {
@@ -303,7 +294,7 @@
   }
 
   ps.signature = {
-    introNow, signNow,
+    introNow, signNow, due: wanted,
     introByHand() { if (introNow().ok) intro(); },
     signByHand() { if (signNow().ok) sign(); },
     PAD, WIDTH, LINE, STYLES, INTRO_STEPS, has, strokes, place, styled, sign, intro, introItems, textPiece, nameText,

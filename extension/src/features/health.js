@@ -26,6 +26,7 @@
     { id: 'draw.paper', when: drawing, ok: () => !!ps.gartic.core() && !!ps.gartic.canvas(), fix: 'classic' },
     { id: 'draw.tools', when: drawing, fix: 'classic',
       ok: () => !!ps.gartic.toolButton('pen') && !!ps.gartic.toolButton('ers') && ps.gartic.sizeButtons().length >= 5 && !!ps.gartic.colourInput() && !!ps.gartic.opacityInput() },
+    { id: 'draw.done', when: drawing, ok: () => !!ps.gartic.doneButton(), fix: 'classic' },
     { id: 'draw.pen', when: drawing, ok: () => !ps.pen.broken(), fix: 'classic' },
     { id: 'draw.pieces', when: () => drawing() && react(ps.gartic.canvas()), ok: () => ps.inject.ready() },
     { id: 'draw.clock', when: () => drawing() && react($('.draw .time')), ok: () => !!ps.lobby.propsOf($('.draw .time'), (x) => 'timeStarted' in x && 'elapsedTime' in x, 6) },

@@ -372,7 +372,7 @@
 
   window.addEventListener('keydown', (e) => {
     const t = e.composedPath ? e.composedPath()[0] : e.target;
-    if (!e.isTrusted || !ps.gartic.book() || (t && (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'INPUT'))) return;
+    if (!e.isTrusted || !ps.gartic.book() || ps.elsewhere(e) || (t && (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'INPUT'))) return;
     const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     if (ps.classic()) return;
     // V and the other tool keys: core/keys.js
@@ -484,17 +484,8 @@
   }), 1000);
 
   const done = ps.controls.done;
+  // Gartic's own button too (Classic): features/confirm-done.js
   ps.controls.done = () => { if (waitingPieces()) send(null, 'Done'); done(); };
-
-  // Gartic's own Done button (Classic mode)
-  document.addEventListener('click', (e) => {
-    if (!e.isTrusted || !waitingPieces()) return;
-    const b = ps.gartic.doneButton();
-    if (!b || !(e.target === b || b.contains(e.target))) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    ps.controls.done();
-  }, true);
 
   // the eraser works on Drawing, and Gartic's own bucket (ours, features/fill.js, fills waiting layers too)
   ps.on('gartic-changed', () => {

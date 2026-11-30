@@ -5,20 +5,7 @@
   const RING = 2 * Math.PI * 12;
 
   let introBtn = null, signBtn = null;
-  let bar = null, promptBox = null, clock = null, ring = null, themeButton = null, howTo = null, doneButton = null;
-
-  function showHowTo() {
-    const m = ps.modes.active();
-    if (!m) return;
-    ps.windows.show({
-      title: m.name, iconName: 'album',
-      body: () => [el('div', { class: 'lb-view' },
-        el('div', null, m.gif ? el('div', { class: 'lb-gif', style: { backgroundImage: 'url("' + m.gif + '")' } }) : null,
-          m.link ? el('p', null, el('a', { class: 'lb-link', href: m.link, target: '_blank', rel: 'noopener' }, m.link)) : null),
-        ps.lobbyScreen.howToPlay(m, (ps.modes.current() || { index: -1 }).index)),
-        el('div', { class: 'lb-actions' }, ps.lobbyScreen.copyForChat(m))],
-    });
-  }
+  let bar = null, promptBox = null, clock = null, ring = null, themeButton = null, doneButton = null;
 
   function promptContent() {
     const p = ps.translate.current();
@@ -78,7 +65,6 @@
       el('div', { class: 'divider' }),
       promptBox,
       clock,
-      howTo = el('button', { class: 'btn line small howto hidden', onclick: showHowTo }, icon('album'), el('span')),
       el('div', { class: 'divider' }),
       themeButton = ps.themes.button(),
       el('button', { class: 'btn square', title: ps.t('settings.title'), 'aria-label': ps.t('settings.title'), onclick: () => ps.settingsWindow.open() }, icon('settings')),
@@ -105,13 +91,6 @@
   function update() {
     if (!bar) return;
     promptBox.replaceChildren(...promptContent());
-    const m = ps.modes.active();
-    howTo.classList.toggle('hidden', !m);
-    if (m) {
-      const step = ps.modes.current();
-      howTo.lastChild.textContent = step ? ps.t('mode.step', { n: step.n, text: step.text }) : ps.t('mode.howTo', { name: m.name });
-      howTo.title = step ? m.name + ': ' + step.text : '';
-    }
 
     // handed in: pressing again takes it back, as Gartic's own button says
     if (doneButton) {
@@ -152,7 +131,7 @@
   ps.on('prompt', update);
   ps.on('turn', update);
   ps.on('ready', update);
-  ps.on('settings', (k) => { if (['showOriginal', 'translateTo', 'theme', 'activeMode', 'modes', '*'].includes(k) || k.startsWith('words')) update(); });
+  ps.on('settings', (k) => { if (['showOriginal', 'translateTo', 'theme', '*'].includes(k) || k.startsWith('words')) update(); });
 
-  ps.topBar = { build, update, howTo: showHowTo, height: () => (bar ? bar.offsetHeight : 0) };
+  ps.topBar = { build, update, height: () => (bar ? bar.offsetHeight : 0) };
 })();

@@ -1,5 +1,10 @@
 // Done asks first: for the host Done starts the clock for everyone, and it's easy to press by
 // mistake. Settings › Gartic: only when you're the host (from the lobby), always, or never.
+//
+// Every press of Done passes here, ours and Gartic's own button (Classic), and other extensions
+// get it first: an extension that asks "are you sure?" on Gartic's button (listening on document)
+// sees a press of it before we act. If it asks, we don't, and its yes comes back here as a click
+// on the button: only then the waiting layers and the signature go (layers.js, signature.js).
 
 (() => {
   const ps = window.PsOnGartic;
@@ -32,21 +37,40 @@
     });
   }
 
+  // Gartic's button pressed for a moment and stopped before Gartic: if the press never gets this
+  // far, another extension took it to ask
+  let probing = false, reached = false;
+  function othersAsk() {
+    const b = ps.gartic.doneButton();
+    if (!b || b.disabled) return false;
+    probing = true;
+    reached = false;
+    try { b.click(); } finally { probing = false; }
+    return !reached;
+  }
+
+  // layers → signature → Gartic's button. checked: the others already had this press;
+  // asked: one of them asked, and this is its yes
   const done = ps.controls.done;
-  ps.controls.done = () => {
-    const go = () => done();
-    if (wanted()) ask(go); else go();
+  ps.controls.done = (o = {}) => {
+    if (!o.checked && othersAsk()) { ps.log.info('done', 'Another extension asks first'); return; }
+    if (!o.asked && wanted()) ask(() => done()); else done();
   };
 
-  // Gartic's own Done button (Classic mode); our clicks on it aren't trusted and pass
-  document.addEventListener('click', (e) => {
-    if (!e.isTrusted || !wanted()) return;
+  const onDone = (e) => {
     const b = ps.gartic.doneButton();
-    if (!b || !(e.target === b || b.contains(e.target))) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    ps.controls.done();
+    return !!b && (e.target === b || b.contains(e.target));
+  };
+  const stop = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+  // on the root element: after the listeners on document (other extensions'), before Gartic's page
+  document.documentElement.addEventListener('click', (e) => {
+    if (!onDone(e) || ps.controls.pressing()) return;
+    if (probing) { reached = true; stop(e); return; }
+    // after this click is over: a button doesn't take a click() while its own click() runs
+    if (!e.isTrusted) { stop(e); setTimeout(() => ps.controls.done({ checked: true, asked: true }), 0); return; }
+    // a real click on Gartic's own button (Classic): ours only when something of ours is due
+    if (wanted() || ps.signature.due() || ps.layers.waiting()) { stop(e); setTimeout(() => ps.controls.done({ checked: true }), 0); }
   }, true);
 
-  ps.doneGuard = { host, wanted };
+  ps.doneGuard = { host, wanted, othersAsk };
 })();

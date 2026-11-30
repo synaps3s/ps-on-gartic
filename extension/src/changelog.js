@@ -2,6 +2,25 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.28.0',
+    date: '2026-11-30',
+    changes: [
+      'Your modes are gone: the lobby keeps Gartic\'s games and all their rules in view, as before. Modes saved until now are removed',
+      'Other Gartic extensions work alongside: Gartic\'s lobby under ours is see-through instead of hidden, so the ones that set up a room by reading it find their way again. Mouse and keyboard still can\'t reach it',
+      'A rule changed in our lobby is changed in Gartic\'s own menu too, so anything reading the menu sees the rule that\'s really set',
+      'Done and the other extensions: one that asks "are you sure?" on Gartic\'s Done asks first, and then ours doesn\'t ask again. The waiting layers and the signature go only after its yes, so saying no leaves the drawing as it was',
+      'Keys pressed in another extension\'s window are its own: typing a name there, or pressing Esc, no longer switches tools, undoes a line or puts an album page on stream',
+      'Other extensions\' buttons over our screens are moved where they cover nothing: Garticverse\'s gear and its menu, and NataDeGallery\'s version badge, at the end of the bar under the top one (Garticverse\'s gear used to sit on Done), Garticverse\'s naming card on the desk above the bottom bar',
+      'Other extensions\' columns get their own side of the screen, like Garticverse\'s Twitch chat or a side panel while it\'s open: our bars, panels, pages and the paper make room for them',
+      'On our album, when Garticverse has put its buttons on Gartic\'s album page, Gartic\'s album takes you there, and a button brings ours back',
+      'Saving a drawing or the album can\'t be taken by another extension that\'s waiting for Gartic\'s own file',
+      'Pictures another extension puts on Gartic\'s games show in our lobby too, but only Gartic\'s own are kept',
+      'Garticverse\'s animated backgrounds rest while our screens are over them, where they can\'t be seen anyway',
+      'Installed from the Chrome Web Store, it\'s Chrome that keeps it up to date: the lobby no longer offers the zip of a newer version, and Settings › About says so',
+      'Done is found in two ways, by its place and by Gartic\'s own data, and if Gartic ever changes it, a notice says so (Debug › What works too) with Classic one click away',
+    ],
+  },
+  {
     version: '0.27.3',
     date: '2026-11-29',
     changes: [

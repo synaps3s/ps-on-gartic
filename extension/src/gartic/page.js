@@ -4,6 +4,10 @@
   const ps = window.PsOnGartic;
   const $ = (s) => document.querySelector(s);
 
+  // Gartic's Done (chunk 69, module 4560) gets emit and setPopup from its store, plus onChange and event
+  const isDone = (x) => typeof x.emit === 'function' && typeof x.setPopup === 'function' && 'onChange' in x && 'event' in x;
+  const doneByProps = () => (ps.lobby ? [...document.querySelectorAll('#content button')].find((b) => ps.lobby.propsOf(b, isDone, 8)) || null : null);
+
   ps.gartic = {
     // Gartic units, whatever the size on screen
     PAPER: { w: 1516, h: 848 },
@@ -32,9 +36,11 @@
     swatches: () => [...document.querySelectorAll('.draw .colors .color')],
     colourInput: () => $('.draw .colors input[type=color]'),
     opacityInput: () => $('.draw .bxopacity input[type=range]') || $('.draw .options input[type=range]'),
-    doneButton: () => $('.draw .bottom .content-button button') || $('.content-button button'),
+    // by its class, else by its React props, so one change on Gartic's side doesn't lose it
+    doneButton: () => $('.draw .bottom .content-button button') || $('.content-button button') || doneByProps(),
     // after Done the paper is handed in: Gartic marks it 'ready' and locks it till you press again
     handedIn: () => !!$('.draw .drawingContainer.ready'),
+    doneByProps,
     stepText: () => (($('.draw .step > p') || {}).textContent || '').trim(),
     timeText: () => (($('.draw .time p') || {}).textContent || '').trim(),
     // The turn's countdown, from the props of Gartic's clock (chunk 69). Its <p> is not the time

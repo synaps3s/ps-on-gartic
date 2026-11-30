@@ -49,7 +49,7 @@
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (ps.classic() || typing(origin(e)) || !ps.gartic || !ps.gartic.book() || ps.gartic.screen() !== 'draw' || !ps.toolsPanel) return;
+    if (ps.classic() || typing(origin(e)) || ps.elsewhere(e) || !ps.gartic || !ps.gartic.book() || ps.gartic.screen() !== 'draw' || !ps.toolsPanel) return;
     // Shift + [ and ] turn the paper, Shift + 0 puts it straight (gartic/rotate.js)
     if (e.shiftKey && ['BracketLeft', 'BracketRight', 'Digit0'].includes(e.code) && ps.rotate) {
       e.preventDefault();

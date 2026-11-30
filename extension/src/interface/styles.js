@@ -33,7 +33,9 @@ window.PsOnGartic.styles = {
     html.ps-on.ps-no-logo .draw .core.watermark { background-image: none !important; }
     html:not(.ps-on) .ps-pen-layer { display: none !important; }
     html.ps-on .draw .colors, html.ps-on .draw .tools, html.ps-on .draw .bottom,
-    html.ps-on .draw .step, html.ps-on .draw .time { visibility: hidden !important; }
+    html.ps-on .draw .step { visibility: hidden !important; }
+    /* still "visible" to other extensions that place things by Gartic's clock */
+    html.ps-on .draw .time { opacity: 0 !important; pointer-events: none !important; }
     html.ps-on .draw .core { border-radius: 0 !important; }
     /* Gartic's side column (z-index 999) sat over the bigger paper */
     html.ps-on:has(.draw) #__next > .side { display: none !important; }
@@ -48,8 +50,11 @@ window.PsOnGartic.styles = {
     html.ps-on .fade-enter .draw .book, html.ps-on .fade-enter .draw .core, html.ps-on .fade-enter .draw .header { opacity: 1 !important; transform: none !important; }
     html.ps-on .fade-exit:not(:has(.draw)), html.ps-on .fade-enter:not(:has(.draw)):not(.popup-wrapper) { visibility: hidden !important; }
 
-    /* lobby: Gartic's stays underneath, its popups still show */
+    /* lobby: Gartic's stays underneath, its popups still show. Its own page is see-through rather
+       than hidden, so its text can still be read (innerText skips hidden text): other extensions
+       find their way in it by text. Mouse and keyboard can't reach it (inert, lobby-screen.js). */
     html.ps-lobby #content { visibility: hidden !important; }
+    html.ps-lobby #content .lobby { visibility: visible !important; opacity: 0 !important; pointer-events: none !important; }
     html.ps-lobby #content .popup-wrapper { visibility: visible !important; }
     html.ps-lobby #__next > .side { display: none !important; }
     html.ps-album #content { visibility: hidden !important; }
@@ -59,6 +64,25 @@ window.PsOnGartic.styles = {
     html.ps-mod #__next { visibility: hidden !important; }
     html.ps-turns #content .popup-wrapper { visibility: visible !important; }
     html.ps-turns #__next > .side { display: none !important; }
+
+    /* Other extensions' pieces over our screens, placed where they cover nothing of ours (positions
+       from interface/layout.js). At the end of our second bar: Garticverse's gear, its menu under it,
+       NataDeGallery's version badge. Garticverse's naming card on the desk, above our bottom bar. */
+    :is(html.ps-on, html.ps-lobby, html.ps-album, html.ps-turns) #natadegallery-installed-indicator {
+      top: var(--ps-badge-top, 70px) !important; right: var(--ps-badge-right, 12px) !important; left: auto !important; bottom: auto !important;
+    }
+    :is(html.ps-on, html.ps-lobby, html.ps-album, html.ps-turns) button.gp-icon-btn {
+      top: var(--ps-gear-top, 62px) !important; right: var(--ps-gear-right, 12px) !important; left: auto !important; bottom: auto !important;
+    }
+    :is(html.ps-on, html.ps-lobby, html.ps-album, html.ps-turns) .gp-panel.gp-gear-menu {
+      top: var(--ps-gear-menu-top, 112px) !important; right: var(--ps-gear-right, 12px) !important;
+    }
+    :is(html.ps-lobby, html.ps-album, html.ps-turns) .gp-panel.gp-naming {
+      left: var(--ps-naming-left, 316px) !important; bottom: var(--ps-naming-bottom, 62px) !important;
+    }
+    /* its animated backgrounds can't be seen under our screens: still, while they're on */
+    :is(html.ps-on, html.ps-lobby, html.ps-album, html.ps-turns) #gv-fx { display: none !important; }
+    :is(html.ps-on, html.ps-lobby, html.ps-album, html.ps-turns) body { animation: none !important; }
 
     /* popups and countdown redrawn by interface/popups.js */
     html .popup-wrapper[data-ps-studio], html.ps-lobby #content .popup-wrapper[data-ps-studio], html.ps-album #content .popup-wrapper[data-ps-studio], html.ps-turns #content .popup-wrapper[data-ps-studio] { visibility: hidden !important; }
@@ -124,7 +148,7 @@ window.PsOnGartic.styles = {
     .pop-body p { margin: 0 0 10px; font-size: calc(var(--s) * 14.5px); line-height: 1.45; color: var(--text); }
     .pop-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 18px 16px; }
     .pop-actions .btn { min-width: calc(var(--s) * 110px); justify-content: center; }
-    .countdown { position: absolute; inset: 0; display: grid; grid-template-rows: calc(var(--s) * 58px) minmax(0, 1fr); background: var(--bar); }
+    .countdown { position: absolute; inset: 0 var(--room-r, 0px) 0 var(--room-l, 0px); display: grid; grid-template-rows: calc(var(--s) * 58px) minmax(0, 1fr); background: var(--bar); }
     .countdown > .bar { position: static; }
     .cd-desk { background: var(--desk); display: flex; align-items: center; justify-content: center; padding: 40px; }
     /* a message, not a drawing: in the theme's colours (the paper stays white only for drawings and sentences) */
@@ -136,7 +160,7 @@ window.PsOnGartic.styles = {
     .cd-bar i { display: block; height: 100%; width: 0; background: var(--text); }
     .theme-gartic .cd-num { font-family: "Black", "Ps Atkinson", sans-serif; color: #5cffb6; text-shadow: 0 4px 0 #201255; }
     /* creator panel (interface/creator-dock.js): over the screens, under the windows */
-    .cr-dock { position: absolute; right: 16px; bottom: calc(var(--s) * 70px); z-index: 18; width: min(340px, calc(100vw - 32px)); max-height: min(520px, calc(100vh - 120px)); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 18px 40px -12px rgba(0,0,0,.7); overflow: hidden; }
+    .cr-dock { position: absolute; right: calc(var(--room-r, 0px) + 16px); bottom: calc(var(--s) * 70px); z-index: 18; width: min(340px, calc(100vw - 32px)); max-height: min(520px, calc(100vh - 120px)); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 18px 40px -12px rgba(0,0,0,.7); overflow: hidden; }
     .cr-dock.folded { width: auto; }
     .cr-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; background: var(--bar); border-bottom: 1px solid var(--line); }
     .cr-dock.folded .cr-head { border-bottom: 0; }
@@ -163,7 +187,7 @@ window.PsOnGartic.styles = {
     .lb-tag.verified { color: #6fdc97; border-color: rgba(63, 191, 111, .6); }
     .lb-player.unverified { background: rgba(229, 72, 77, .13); box-shadow: inset 3px 0 0 #e5484d; }
     .lb-tag.unverified { color: #ff8f93; border-color: rgba(229, 72, 77, .6); }
-    .health { position: absolute; right: 16px; bottom: calc(var(--s) * 60px); z-index: 30; width: min(420px, calc(100vw - 32px)); padding: 12px 14px; border-radius: 8px; background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: 0 0 0 2px #d9a400, 0 18px 40px -12px rgba(0,0,0,.7); }
+    .health { position: absolute; right: calc(var(--room-r, 0px) + 16px); bottom: calc(var(--s) * 60px); z-index: 30; width: min(420px, calc(100vw - 32px)); padding: 12px 14px; border-radius: 8px; background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: 0 0 0 2px #d9a400, 0 18px 40px -12px rgba(0,0,0,.7); }
     .health-head { display: flex; align-items: center; gap: 8px; }
     .health-head b { flex: 1; font-size: calc(var(--s) * 15px); }
     .health ul { margin: 8px 0 0; padding-left: 18px; font-size: calc(var(--s) * 13.5px); }
@@ -220,7 +244,7 @@ window.PsOnGartic.styles = {
 
     /* top bar */
     .bar {
-      position: absolute; left: 0; right: 0; top: 0; height: calc(var(--s) * 58px);
+      position: absolute; left: var(--room-l, 0px); right: var(--room-r, 0px); top: 0; height: calc(var(--s) * 58px);
       display: flex; align-items: center; gap: calc(var(--s) * 16px); padding: 0 12px 0 14px;
       background: var(--bar); border-bottom: 1px solid var(--line); white-space: nowrap;
     }
@@ -248,8 +272,8 @@ window.PsOnGartic.styles = {
 
     /* options bar */
     .opts {
-      position: absolute; left: 0; right: 0; top: calc(var(--s) * 58px); height: calc(var(--s) * 50px);
-      display: flex; align-items: center; padding: 0 12px 0 9px; white-space: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+      position: absolute; left: var(--room-l, 0px); right: var(--room-r, 0px); top: calc(var(--s) * 58px); height: calc(var(--s) * 50px);
+      display: flex; align-items: center; padding: 0 calc(12px + var(--guest-end, 0px)) 0 9px; white-space: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
       background: var(--bar); border-bottom: 1px solid var(--line);
     }
     .cur { width: calc(var(--s) * 40px); display: flex; justify-content: center; flex: none; }
@@ -340,8 +364,8 @@ window.PsOnGartic.styles = {
     .tools, .side { position: absolute; top: calc(var(--s) * 108px); bottom: 0; display: flex; flex-direction: column; background: var(--bar); overflow-y: auto; overflow-x: hidden; isolation: isolate; }
     /* isolation: the picked swatch (z-index 1) stayed above the windows */
     .tools { width: calc(var(--s) * 58px); align-items: center; gap: 2px; padding: 8px 0 6px; }
-    .tools.at-left { left: 0; border-right: 1px solid var(--line); }
-    .tools.at-right { right: 0; border-left: 1px solid var(--line); }
+    .tools.at-left { left: var(--room-l, 0px); border-right: 1px solid var(--line); }
+    .tools.at-right { right: var(--room-r, 0px); border-left: 1px solid var(--line); }
     .tools hr { width: calc(var(--s) * 30px); border: 0; height: 1px; background: var(--soft); margin: 6px 0; flex: none; }
     .tool { width: calc(var(--s) * 44px); height: calc(var(--s) * 42px); border: 0; border-radius: var(--r-tool, 6px); padding: 0; background: transparent; display: flex; align-items: center; justify-content: center; color: var(--text); flex: none; opacity: .86; }
     .tool svg.icon { width: calc(var(--s) * 24px); height: calc(var(--s) * 24px); }
@@ -361,8 +385,8 @@ window.PsOnGartic.styles = {
     .tools.compact .colour-now { display: none; }
     .colours { position: absolute; top: calc(var(--s) * 108px); bottom: 0; width: calc(var(--s) * 86px); display: flex; flex-direction: column; align-items: center; gap: 6px;
       padding: 8px 0 6px; background: var(--bar); overflow-y: auto; overflow-x: hidden; isolation: isolate; scrollbar-width: none; }
-    .colours.at-left { left: 0; border-right: 1px solid var(--line); }
-    .colours.at-right { right: 0; border-left: 1px solid var(--line); }
+    .colours.at-left { left: var(--room-l, 0px); border-right: 1px solid var(--line); }
+    .colours.at-right { right: var(--room-r, 0px); border-left: 1px solid var(--line); }
     .cc-head { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
     .cc-now { width: calc(var(--s) * 68px); height: calc(var(--s) * 30px); border: 0; padding: 0; border-radius: var(--r-tool, 6px); box-shadow: 0 0 0 1px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.18); }
     .cc-swatches { display: grid; grid-template-columns: repeat(2, calc(var(--s) * 32px)); gap: 4px; flex: none; padding: 3px; }
@@ -378,16 +402,16 @@ window.PsOnGartic.styles = {
 
     .tab { position: absolute; top: calc(var(--s) * 108px); bottom: 0; width: 22px; padding: 0; border: 0; background: var(--bar); color: var(--faint); display: flex; align-items: center; justify-content: center; }
     .tab:hover { color: var(--text); }
-    .tab.at-left { left: 0; border-right: 1px solid var(--line); }
-    .tab.at-right { right: 0; border-left: 1px solid var(--line); }
+    .tab.at-left { left: var(--room-l, 0px); border-right: 1px solid var(--line); }
+    .tab.at-right { right: var(--room-r, 0px); border-left: 1px solid var(--line); }
     .tab svg.icon { width: 16px; height: 16px; }
     .handle { position: absolute; top: calc(var(--s) * 108px); bottom: 0; width: 8px; cursor: col-resize; border: 0; padding: 0; background: transparent; touch-action: none; }
     .handle:hover, .handle.dragging { background: var(--faint); opacity: .4; }
 
     /* side panels */
     .side { background: var(--panel); }
-    .side.at-right { right: 0; border-left: 1px solid var(--line); }
-    .side.at-left { left: 0; border-right: 1px solid var(--line); }
+    .side.at-right { right: var(--room-r, 0px); border-left: 1px solid var(--line); }
+    .side.at-left { left: var(--room-l, 0px); border-right: 1px solid var(--line); }
     section { padding: 0 14px 14px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; }
     h2 { margin: 0; height: calc(var(--s) * 40px); display: flex; align-items: center; gap: 8px; font-size: calc(var(--s) * 14px); font-weight: 700; flex: none; }
     h2 .aside { margin-left: auto; display: flex; align-items: center; gap: 8px; font-weight: 400; color: var(--muted); }
@@ -489,12 +513,13 @@ window.PsOnGartic.styles = {
     .meter i { width: calc(var(--s) * 7px); height: calc(var(--s) * 16px); border-radius: 1.5px; background: var(--soft); }
     .meter i.used { background: var(--text); }
 
-    .corner {
+    .corner, .album-back {
       position: absolute; display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px 0 10px;
       border: 0; border-radius: 6px; font-size: 14px; font-weight: 600; background: rgba(44, 44, 44, .9); color: #f1f1f1;
     }
-    .corner:hover { background: rgba(44, 44, 44, 1); }
-    .corner svg.icon { width: 18px; height: 18px; }
+    .corner:hover, .album-back:hover { background: rgba(44, 44, 44, 1); }
+    .corner svg.icon, .album-back svg.icon { width: 18px; height: 18px; }
+    .album-back { left: 50%; bottom: 8px; transform: translateX(-50%); }
 
     /* gallery */
     .keeper {
@@ -514,7 +539,7 @@ window.PsOnGartic.styles = {
 
     /* lobby */
     .lobby-screen, .album-screen, .turn-screen, .mod-screen {
-      position: absolute; inset: 0; display: grid; background: var(--bar);
+      position: absolute; inset: 0 var(--room-r, 0px) 0 var(--room-l, 0px); display: grid; background: var(--bar);
       grid-template-columns: calc(var(--s) * 300px) minmax(0, 1fr) calc(var(--s) * 344px);
       grid-template-rows: calc(var(--s) * 58px) calc(var(--s) * 50px) minmax(0, 1fr) calc(var(--s) * 46px);
       grid-template-areas: "top top top" "opts opts opts" "left desk right" "under under under";
@@ -579,17 +604,8 @@ window.PsOnGartic.styles = {
     .lb-kick:hover { color: var(--text); }
     .lb-more { padding: 12px 14px; font-size: calc(var(--s) * 13.5px); color: var(--faint); }
     .lb-desk { grid-area: desk; background: var(--desk); overflow: auto; padding: 22px 24px 28px; }
-    .lb-deskbar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-    .lb-tabs { display: flex; gap: 2px; padding: 2px; width: calc(var(--s) * 380px); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
-    .lb-tabs button { flex: 1; height: calc(var(--s) * 32px); border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-size: calc(var(--s) * 14.5px); }
-    .lb-tabs button.on { background: var(--on); color: var(--text); font-weight: 600; }
-    .lb-tabs .count { color: var(--faint); font-weight: 400; }
-    .lb-search { flex: 1; max-width: 420px; display: flex; align-items: center; gap: 8px; height: calc(var(--s) * 38px); padding: 0 6px 0 12px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); color: var(--faint); }
-    .lb-search:focus-within { border-color: var(--faint); }
-    .lb-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; outline: none; }
-    .lb-search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
-    .lb-search .clear { width: 28px; height: 28px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); display: flex; align-items: center; justify-content: center; padding: 0; }
-    .lb-search .clear:hover { background: var(--hover); color: var(--text); }
+    .lb-head { height: auto; margin: 0 0 6px; font-size: calc(var(--s) * 17px); color: #f2f2f2; }
+    .light .lb-head { color: #161616; }
     .lb-note { margin: 0 0 12px; color: #e6e6e6; font-size: calc(var(--s) * 14px); }
     .light .lb-note { color: #222; }
     .lb-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--s) * 220px), 1fr)); grid-auto-rows: 1fr; gap: 12px; }
@@ -598,20 +614,12 @@ window.PsOnGartic.styles = {
     .lb-tile:disabled { cursor: default; }
     .lb-tile img, .lb-tile .lb-pic { width: calc(var(--s) * 80px); height: calc(var(--s) * 80px); display: block; }
     .lb-tile b { max-width: 100%; font-size: calc(var(--s) * 18px); font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
-    .lb-tile > span, .lb-words > span { font-size: calc(var(--s) * 14.5px); color: var(--muted); line-height: 1.4; }
+    .lb-tile > span { font-size: calc(var(--s) * 14.5px); color: var(--muted); line-height: 1.4; }
     .lb-tile > span:not([class]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-    .lb-words > span:not([class]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
     .lb-tile.on { box-shadow: inset 0 0 0 2px var(--text); }
     .lb-check { position: absolute; top: 12px; right: 12px; width: 26px; height: 26px; border-radius: 50%; background: var(--text); color: var(--panel); display: none !important; align-items: center; justify-content: center; }
     .lb-tile.on .lb-check { display: flex !important; }
     .lb-check svg.icon { width: 16px; height: 16px; }
-    .lb-tile.cover { padding: 0; overflow: hidden; }
-    .lb-cover { width: 100%; height: calc(var(--s) * 130px); background: var(--field) center / cover no-repeat; flex: none; }
-    .lb-words { padding: 10px 16px 16px; display: flex; flex-direction: column; gap: 6px; }
-    .lb-tile.add { align-items: center; justify-content: center; text-align: center; border: 1.5px dashed var(--faint); background: transparent; box-shadow: none; }
-    .lb-plus { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--panel); color: var(--text); }
-    .lb-tags { display: flex; gap: 6px; flex-wrap: wrap; }
-    .lb-tags i { font-style: normal; font-size: calc(var(--s) * 12px); color: var(--muted); border: 1px solid var(--soft); border-radius: 4px; padding: 1px 6px; }
     .lb-right { grid-area: right; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
     .lb-rules-head { padding: 0 14px 12px; border-bottom: 1px solid var(--line); }
     .lb-rules-note { margin: -4px 0 0; font-size: calc(var(--s) * 13px); color: var(--muted); }
@@ -624,33 +632,6 @@ window.PsOnGartic.styles = {
     .lb-rule .pick { width: 100%; justify-content: space-between; margin-top: 4px; }
     .lb-under { grid-area: under; position: static; }
     .lb-status { flex: 1; text-align: center; color: var(--muted); font-size: calc(var(--s) * 14px); overflow: hidden; text-overflow: ellipsis; }
-    .lb-view { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 22px; }
-    .lb-view h3 { margin: 16px 0 8px; font-size: calc(var(--s) * 14px); }
-    .lb-gif { width: 100%; aspect-ratio: 16 / 9; border-radius: 6px; background: var(--field) center / contain no-repeat; box-shadow: 0 0 0 1px rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; color: var(--faint); font-size: calc(var(--s) * 14px); margin-top: 8px; }
-    .lb-facts { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: calc(var(--s) * 14px); }
-    .lb-facts dt { color: var(--muted); }
-    .lb-facts dd { margin: 0; font-weight: 600; }
-    .lb-explain { white-space: pre-wrap; margin: 0; line-height: 1.5; }
-    .lb-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-    .lb-steps li { display: grid; grid-template-columns: calc(var(--s) * 62px) 1fr auto; gap: 8px; line-height: 1.45; padding: 4px 6px; margin: 0 -6px; border-radius: 6px; }
-    .lb-steps li b { color: var(--muted); font-size: calc(var(--s) * 13.5px); padding-top: 1px; }
-    .lb-steps li.now { background: var(--on); }
-    .lb-steps li.now b { color: var(--text); }
-    .lb-steps li em { font-style: normal; font-weight: 700; font-size: calc(var(--s) * 12px); padding: 1px 6px; border-radius: 3px; background: var(--text); color: var(--on-strong); align-self: start; }
-    .lb-after { margin: 8px 0 0; color: var(--muted); font-size: calc(var(--s) * 13px); }
-    .lb-step-rows { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
-    .lb-step-row { display: grid; grid-template-columns: calc(var(--s) * 62px) minmax(0, 1fr) auto; gap: 6px; align-items: start; }
-    .lb-step-row > span { color: var(--muted); font-weight: 600; font-size: calc(var(--s) * 13.5px); padding-top: 9px; }
-    .lb-step-row textarea { field-sizing: content; min-height: 0; resize: none; font: inherit; font-size: calc(var(--s) * 14px); line-height: 1.45; color: var(--text); background: var(--field); border: 1px solid var(--soft); border-radius: 6px; padding: 7px 10px; }
-    .lb-after-pick { display: flex; align-items: center; gap: 10px; margin-top: 8px; color: var(--muted); font-size: calc(var(--s) * 13.5px); }
-    .lb-after-pick .seg button { flex: none; }
-    .bar .howto { max-width: calc(var(--s) * 360px); min-width: 0; }
-    .bar .howto span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .lb-link { color: var(--text); word-break: break-all; }
-    .lb-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
-    .lb-field > b { font-size: calc(var(--s) * 14px); }
-    .lb-field > small { color: var(--muted); font-size: calc(var(--s) * 12.5px); }
-    .lb-field .pick { width: 100%; justify-content: space-between; }
     .lb-textarea { min-height: 150px; resize: vertical; font: inherit; font-size: calc(var(--s) * 14px); line-height: 1.45; color: var(--text); background: var(--field); border: 1px solid var(--soft); border-radius: 6px; padding: 8px 10px; }
     .lb-actions { display: flex; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
     .lb-actions .grow { flex: 1; }
@@ -804,9 +785,6 @@ window.PsOnGartic.styles = {
     .tu-check-bar i { display: block; height: 100%; background: #1b1b1b; border-radius: 3px; transform-origin: left; transition: transform 1s linear; }
     .tu-check small { color: #5e5e5e; font-size: calc(var(--s) * 13.5px); }
     .tu-steps li.now { background: var(--on); color: var(--text); font-weight: 600; }
-    .tu-mode { margin: 0 0 10px; padding: 10px 12px; border-radius: 6px; background: var(--field); border: 1px solid var(--soft); }
-    .tu-mode b { display: block; font-size: calc(var(--s) * 14.5px); line-height: 1.4; }
-    .tu-mode p { margin: 3px 0 8px; font-size: calc(var(--s) * 13px); color: var(--muted); }
     .tu-desk { overflow: auto; }
     .tu-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
     .tu-place { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 12px 16px; border-radius: 8px; background: var(--panel); color: var(--text); text-align: center; box-shadow: 0 1px 0 rgba(0,0,0,.25); min-width: 0; }

@@ -172,7 +172,7 @@
     ps.ui.frame().append(layer);
     setInterval(ps.safe('popups', tick), 120);
     window.addEventListener('keydown', (e) => {
-      if (!popWrapper || e.key !== 'Escape') return;
+      if (!popWrapper || e.key !== 'Escape' || ps.elsewhere(e)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       close();

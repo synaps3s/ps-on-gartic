@@ -20,10 +20,11 @@
       return l && typeof l.tag === 'string' ? l : null;
     } catch (_) { return null; }
   }
-  // the newer version, if there is one
+  const fromStore = () => document.documentElement.dataset.psOnGarticStore === '1';
+  // the newer version, if there is one (from the Web Store, Chrome brings it by itself)
   function available() {
     const l = latest();
-    return s.get('updateCheck') && l && newer(l.tag, ps.version) ? { version: l.tag.replace(/^v/, ''), notes: l.notes || '' } : null;
+    return !fromStore() && s.get('updateCheck') && l && newer(l.tag, ps.version) ? { version: l.tag.replace(/^v/, ''), notes: l.notes || '' } : null;
   }
 
   // the release's "- " lines, as plain text
@@ -69,6 +70,7 @@
 
   // for Settings › About
   function status() {
+    if (fromStore()) return { text: ps.t('update.store'), action: null };
     if (!s.get('updateCheck')) return { text: ps.t('update.off'), action: null };
     const a = available();
     if (a) return { text: ps.t('update.there', { version: a.version }), action: show };
@@ -80,5 +82,5 @@
   ps.on('settings', (k) => { if (k === 'updateCheck' || k === '*') refresh(); });
   ps.on('language', () => setTimeout(refresh, 0));
 
-  ps.updates = { pill, show, status, available, newer, PAGE };
+  ps.updates = { pill, show, status, available, newer, fromStore, PAGE };
 })();

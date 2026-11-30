@@ -114,6 +114,21 @@
     const m = el && getComputedStyle(el).backgroundImage.match(/url\("?(.*?)"?\)/);
     return m ? m[1] : '';
   };
+  // Gartic's own picture, from its inline style: another extension may show its own over it
+  const ownPicture = (el) => {
+    const m = el && (el.style.backgroundImage || '').match(/url\("?(.*?)"?\)/);
+    return m ? m[1] : picture(el);
+  };
+
+  // Gartic's <select> takes its value only when it's created: a change made from its props left
+  // it showing the old one, to anyone reading the page. So the change goes through it, as a pick.
+  function pickIn(native, v) {
+    if (!native || native.disabled || !Object.keys(native).some((k) => k.startsWith('__reactProps$'))) return false;
+    if (![...native.options].some((o) => o.value === v)) return false;
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(native, v);
+    native.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
 
   function select(control) {
     const p = propsOf(control, isSelect);
@@ -122,7 +137,7 @@
       value: p.value,
       options: p.options.map(([value, name]) => ({ value, name: nice(name) })),
       locked: !!p.others,
-      set: (v) => p.onChange(String(v)),
+      set: (v) => { if (!pickIn($('select', control), String(v))) p.onChange(String(v)); },
     };
   }
 
@@ -208,7 +223,7 @@
     games: () => $$('.lobby .game').map((g, i) => {
       const p = propsOf(g, (x) => 'value' in x && typeof x.onClick === 'function') || {};
       return {
-        i, mode: p.value, name: text($('h4', g)), about: text($('p', g)), picture: picture($('figure', g)),
+        i, mode: p.value, name: text($('h4', g)), about: text($('p', g)), picture: ownPicture($('figure', g)), shown: picture($('figure', g)),
         on: g.classList.contains('checked'),
         pick: () => (p.onClick ? p.onClick(p.value) : g.click()),
         // the game's gear: Custom with its rules
@@ -300,6 +315,50 @@
       navigator.clipboard.writeText(location.origin + '/' + path() + '/' + s.data.invite).catch(() => {});
       s.emit(37);
       return true;
+    },
+
+    // rules that aren't the game's own; canvas and moderation aren't part of a game
+    differs(mode, rules) {
+      const own = presetRules(mode);
+      if (!own) return true;
+      return Object.keys(own).some((k) => k in (rules || {}) && String(own[k]) !== String(rules[k]));
+    },
+
+    // leaving custom rules opens Gartic's "Discard?": confirmed
+    async pickGame(mode) {
+      if (L.mode() === mode && L.tab() === 'presets') return true;
+      L.showTab('presets');
+      const game = await until(() => L.games().find((x) => x.mode === mode));
+      if (!game) { ps.log.warn('lobby', 'Gartic\'s games did not show up'); return false; }
+      if (L.mode() !== mode) {
+        game.pick();
+        if (await until(() => L.popup(), 800)) { L.confirm(); await until(() => !L.popup(), 2000); }
+      }
+      const ok = !!(await until(() => L.mode() === mode));
+      if (!ok) ps.log.warn('lobby', 'Gartic did not take game ' + mode);
+      return ok;
+    },
+
+    // a game's gear opens Custom with that game's rules, then each rule is changed there
+    async customize(mode, rules) {
+      if (L.tab() !== 'custom' || !L.rules().length) {
+        const games = L.games();
+        const game = games.find((x) => x.mode === mode) || games.find((x) => x.on);
+        if (game && game.customize) game.customize(); else L.showTab('custom');
+      }
+      if (!(await until(() => L.rules().length))) { ps.log.warn('lobby', 'The rules did not show up'); return false; }
+      const same = (a, b) => String(a) === String(b);
+      for (const [key, value] of Object.entries(rules || {})) {
+        if (same(L.values()[key], value)) continue;
+        const rule = L.rules().find((r) => r.key === key);
+        if (!rule || rule.locked || !rule.options.some((o) => same(o.value, value))) continue;
+        rule.set(value);
+        await until(() => same(L.values()[key], value), 1500);
+      }
+      const now = L.values();
+      const wrong = Object.keys(rules || {}).filter((k) => k in now && !same(now[k], rules[k]));
+      if (wrong.length) ps.log.warn('lobby', 'Gartic did not take: ' + wrong.map((k) => k + ' ' + rules[k] + ' (is ' + now[k] + ')').join(', '));
+      return !wrong.length;
     },
   };
 })();

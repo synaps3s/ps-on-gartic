@@ -70,7 +70,8 @@
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = name.endsWith('.png') ? name : 'gartic-' + stamp() + '-' + name + '.png';
-      document.body.append(a);
+      // inside our own frame: listeners on the page (another extension waiting for Gartic's file) don't see it
+      (ps.ui.frame() || document.body).append(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);

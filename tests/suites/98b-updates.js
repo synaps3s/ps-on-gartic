@@ -7,7 +7,7 @@ const { fakeLobby } = require('./95-lobby');
 
 const latest = (tag) => ({ 'ps-on-gartic:latest': JSON.stringify({ tag, notes: 'What changed:\n\n- **A big thing**\n- Another one\n\nTo install...', at: Date.now() }) });
 const lobby = async (storage) => {
-  const g = await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ examplesAdded: ['ex-domain-expansion'] }), ...storage } });
+  const g = await open({ storage });
   await g.ps((f) => new Function('return ' + f)()(), fakeLobby.toString());
   await g.page.waitForTimeout(2500);
   return g;
@@ -39,7 +39,7 @@ module.exports = {
     t.ok((await g.page.locator('.window').innerText()).includes('This is the latest'), 'About: the latest');
     await g.ps(() => PsOnGartic.settingsWindow.close && PsOnGartic.settingsWindow.close());
 
-    const h = t.page(await lobby({ ...latest('v9.1.0'), 'ps-on-gartic:settings': JSON.stringify({ examplesAdded: ['ex-domain-expansion'], updateCheck: false }) }));
+    const h = t.page(await lobby({ ...latest('v9.1.0'), 'ps-on-gartic:settings': JSON.stringify({ updateCheck: false }) }));
     t.ok(!(await pill(h).isVisible()), 'check off: nothing');
   },
 
@@ -50,16 +50,32 @@ module.exports = {
       localStorage.removeItem('ps-on-gartic:latest');
       const asked = [];
       const fakeFetch = (url) => { asked.push(url); return Promise.resolve({ ok: true, json: () => Promise.resolve({ tag_name: 'v1.2.3', body: '- x', author: { login: 'someone' } }) }); };
-      const run = () => new Function('chrome', 'fetch', code)({ runtime: { getURL: () => '' } }, fakeFetch);
-      run();
+      const run = (manifest) => new Function('chrome', 'fetch', code)({ runtime: { getURL: () => '', getManifest: () => manifest } }, fakeFetch);
+      run({});
       await new Promise((r) => setTimeout(r, 50));
-      run();
+      run({});
       await new Promise((r) => setTimeout(r, 50));
       const kept = JSON.parse(localStorage.getItem('ps-on-gartic:latest'));
-      return { asked, kept: Object.keys(kept), tag: kept.tag };
+      // from the Web Store Chrome adds update_url: GitHub isn't asked, the page is marked
+      localStorage.removeItem('ps-on-gartic:latest');
+      run({ update_url: 'https://clients2.google.com/service/update2/crx' });
+      await new Promise((r) => setTimeout(r, 50));
+      return { asked, kept: Object.keys(kept), tag: kept.tag, store: [document.documentElement.dataset.psOnGarticStore, localStorage.getItem('ps-on-gartic:latest')] };
     }, src);
     t.eq(got.asked, ['https://api.github.com/repos/synaps3s/ps-on-gartic/releases/latest'], 'asked once');
     t.eq(got.kept, ['tag', 'notes', 'at'], 'only these kept');
     t.eq(got.tag, 'v1.2.3', 'the version');
+    t.eq(got.store, ['1', null], 'from the Web Store: not asked, the page marked');
   },
+};
+
+// from the Chrome Web Store src/bridge.js marks the page: Chrome updates it, no button for the zip
+module.exports['installed from the Chrome Web Store: no zip to download, About says Chrome updates it'] = async (t) => {
+  const g = t.page(await lobby(latest('v9.1.0')));
+  await g.ps(() => { document.documentElement.dataset.psOnGarticStore = '1'; PsOnGartic.emit('settings', 'updateCheck'); });
+  await g.page.waitForTimeout(300);
+  t.ok(!(await pill(g).isVisible()), 'no button, even with a newer release on GitHub');
+  await g.ps(() => PsOnGartic.settingsWindow.open('about'));
+  await g.page.waitForTimeout(300);
+  t.ok((await g.page.locator('.window').innerText()).includes('Chrome keeps it up to date'), 'About: Chrome updates it');
 };

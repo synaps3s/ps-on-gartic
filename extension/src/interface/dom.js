@@ -127,7 +127,7 @@
     const path = e.composedPath();
     if (openList && !path.includes(openList.list) && !path.includes(openList.button)) closeList();
   }, true);
-  document.addEventListener('keydown', (e) => { if (openList && e.key === 'Escape') { e.stopPropagation(); closeList(); } }, true);
+  document.addEventListener('keydown', (e) => { if (openList && e.key === 'Escape' && !ps.elsewhere(e)) { e.stopPropagation(); closeList(); } }, true);
 
   // Gartic's sound button, with its icon showing whether the sound is on (null: can't tell)
   function soundButton(press, isOn) {

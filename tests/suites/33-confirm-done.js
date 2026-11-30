@@ -123,3 +123,164 @@ module.exports['the bar says how many have pressed Done, out of the players'] = 
   await hear('42[2,11,' + JSON.stringify({ turnNum: 1, screen: 5, previous: null }) + ']');
   t.eq(await shown(), '0/4', 'a new turn starts from nobody');
 };
+
+// Another extension that asks before Done, the way they do: on document, Gartic's button by its
+// text, a window of its own, and its yes presses the button again
+const otherAsks = (g) => g.ps(() => {
+  let allow = false;
+  window.__otherAsked = 0;
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button');
+    if (!b || allow || e.defaultPrevented || b.textContent.trim() !== 'Done') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    window.__otherAsked++;
+    const box = document.createElement('div');
+    box.id = 'other-ask';
+    box.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(0,0,0,.6)';
+    box.innerHTML = '<button class="no">Cancel</button><button class="yes">Confirm</button>';
+    box.querySelector('.no').onclick = () => box.remove();
+    box.querySelector('.yes').onclick = () => { box.remove(); allow = true; b.click(); setTimeout(() => { allow = false; }, 0); };
+    document.body.append(box);
+  }, true);
+});
+const otherBox = (g) => g.page.locator('#other-ask').count();
+
+module.exports['another extension that asks before Done asks first: ours doesn\'t ask again, and its no leaves the drawing as it was'] = async (t) => {
+  const g = t.page(await open({ storage: settings({ signature: [[[10, 10], [40, 40], [80, 10]]], signEvery: true }), before: asHost }));
+  await doneButton(g);
+  await otherAsks(g);
+  await pressDone(g);
+  t.eq([await otherBox(g), await g.page.locator('.window').count()], [1, 0], 'its question, not ours');
+  t.eq([await pressed(g), await g.ps(() => __g.data.length)], [0, 0], 'nothing gone yet, not even the signature');
+  await g.page.click('#other-ask .no');
+  await g.page.waitForTimeout(600);
+  t.eq([await pressed(g), await g.ps(() => __g.data.length)], [0, 0], 'its no: still drawing, unsigned');
+  await pressDone(g);
+  await g.page.click('#other-ask .yes');
+  await g.page.waitForTimeout(2500);
+  t.eq(await pressed(g), 1, 'its yes: done');
+  t.ok(await g.ps(() => __g.data.length) >= 1, 'signed, after the yes');
+  t.eq([await g.ps(() => window.__otherAsked), await g.page.locator('.window').count(), await otherBox(g)], [2, 0, 0], 'asked once each time, ours never');
+};
+
+module.exports['Gartic\'s own Done (Classic): the other extension has it first, ours asks only when it doesn\'t'] = async (t) => {
+  const g = t.page(await open({ storage: settings({ mode: 'classic', confirmDone: 'always' }) }));
+  await doneButton(g);
+  await otherAsks(g);
+  await g.page.click('.draw .bottom .content-button button');
+  await g.page.waitForTimeout(300);
+  t.eq([await otherBox(g), await g.page.locator('.window').count()], [1, 0], 'its question, not ours');
+  await g.page.click('#other-ask .yes');
+  await g.page.waitForTimeout(600);
+  t.eq(await pressed(g), 1, 'done after its yes');
+
+  const h = t.page(await open({ storage: settings({ mode: 'classic', confirmDone: 'always' }) }));
+  await doneButton(h);
+  await h.page.click('.draw .bottom .content-button button');
+  await h.page.waitForTimeout(300);
+  t.ok(await h.page.locator('.window:has-text("Finished?")').isVisible(), 'alone: ours asks');
+  t.eq(await pressed(h), 0, 'and Gartic hasn\'t had the click');
+  await h.page.click('.window .done-actions .btn.main');
+  await h.page.waitForTimeout(600);
+  t.eq(await pressed(h), 1, 'done');
+};
+
+module.exports['Esc in another extension\'s window stays there'] = async (t) => {
+  const g = t.page(await open({ storage: settings() }));
+  await g.ps(() => {
+    PsOnGartic.pen.setMode('lasso');
+    const box = document.createElement('div');
+    box.innerHTML = '<button id="other-cancel">Cancel</button>';
+    box.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.__otherEsc = true; });
+    document.body.append(box);
+    box.querySelector('button').focus();
+  });
+  await g.page.keyboard.press('Escape');
+  t.eq(await g.ps(() => [window.__otherEsc === true, PsOnGartic.pen.mode()]), [true, 'lasso'], 'its window got it, the lasso stays');
+  await g.ps(() => document.activeElement.blur());
+  await g.page.keyboard.press('Escape');
+  t.eq(await g.ps(() => PsOnGartic.pen.mode()), 'draw', 'Esc anywhere else: the lasso goes, as before');
+};
+
+module.exports['Done is found by Gartic\'s own data when its class is gone'] = async (t) => {
+  const g = t.page(await open({ storage: settings() }));
+  const same = await g.ps(() => {
+    const b = document.createElement('button');
+    b.textContent = 'Done';
+    // Gartic's Done (chunk 69, module 4560): emit and setPopup from its store, onChange, event
+    b.__reactFiber$x = { memoizedProps: { children: 'Done' }, return: { memoizedProps: { type: 'small' }, return: { memoizedProps: { emit() {}, setPopup() {}, onChange() {}, event: undefined, disabled: false }, return: null } } };
+    document.querySelector('.draw').append(b);
+    return PsOnGartic.gartic.doneButton() === b;
+  });
+  t.ok(same, 'the same button, without its class');
+};
+
+// another extension's window in a closed shadow root: from outside, only its host can be seen
+module.exports['typing in another extension\'s window (closed shadow root) doesn\'t switch tools'] = async (t) => {
+  const g = t.page(await open({ storage: settings() }));
+  await g.ps(() => {
+    const host = document.createElement('other-editor');
+    const root = host.attachShadow({ mode: 'closed' });
+    root.innerHTML = '<input id="name">';
+    // as Garticverse's panels: their keys stop at the host, Gartic's own shortcuts never see them
+    host.addEventListener('keydown', (e) => e.stopPropagation());
+    document.documentElement.append(host);
+    window.__otherInput = root.querySelector('input');
+    window.__otherInput.focus();
+  });
+  const before = await g.ps(() => PsOnGartic.gartic.selectedTool());
+  await g.page.keyboard.type('elbe');
+  t.eq(await g.ps(() => [window.__otherInput.value, PsOnGartic.gartic.selectedTool()]), ['elbe', before], 'the letters in its field, our tool as it was');
+};
+
+// Garticverse's gear (top right, over everything) and a column of another extension (its Twitch chat)
+module.exports['another extension\'s gear and a column of its own: the gear at the end of our second bar, the column with its own side'] = async (t) => {
+  const g = t.page(await open({ storage: settings() }));
+  await g.ps(() => {
+    const gear = document.createElement('button');
+    gear.className = 'gp-gartic gp-icon-btn';
+    Object.assign(gear.style, { position: 'fixed', top: '12px', right: '12px', zIndex: '2147483647', width: '42px', height: '42px' });
+    document.body.append(gear);
+    const chat = document.createElement('iframe');
+    chat.id = 'gp-chat';
+    chat.style.cssText = 'position:fixed;top:0;right:0;width:320px;height:100vh;border:0;z-index:2147483000;';
+    document.body.append(chat);
+  });
+  await g.page.waitForTimeout(900);
+  const r = await g.ps(() => {
+    const sr = document.querySelector('ps-on-gartic').shadowRoot;
+    const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
+    const gear = box(document.querySelector('.gp-icon-btn')), done = box(sr.querySelector('header.bar .btn.main')), opts = box(sr.querySelector('.opts'));
+    const side = box(sr.querySelector('.side')), paper = PsOnGartic.fit.paperRect();
+    const W = document.documentElement.clientWidth;
+    return {
+      gearInBar: gear.t >= opts.t && gear.b <= opts.b && gear.r <= opts.r,
+      gearOffDone: gear.b <= done.t || gear.t >= done.b || gear.r <= done.l || gear.l >= done.r,
+      sideBeforeChat: Math.round(side.r) <= W - 320,
+      paperBeforeChat: paper.right <= W - 320,
+      barBeforeChat: Math.round(opts.r) <= W - 320,
+    };
+  });
+  t.eq(r, { gearInBar: true, gearOffDone: true, sideBeforeChat: true, paperBeforeChat: true, barBeforeChat: true }, 'everything in its place');
+};
+
+// any extension's column, like a side panel that slides in and out on the left
+module.exports['another extension\'s side panel, open: ours makes room; slid away: the room comes back'] = async (t) => {
+  const g = t.page(await open({ storage: settings() }));
+  await g.ps(() => {
+    const panel = document.createElement('div');
+    panel.id = 'other-panel';
+    panel.style.cssText = 'position:fixed;top:0;left:0;width:440px;height:100vh;background:#111;z-index:2147483647;';
+    document.body.append(panel);
+  });
+  await g.page.waitForTimeout(900);
+  const at = () => g.ps(() => {
+    const sr = document.querySelector('ps-on-gartic').shadowRoot;
+    return [Math.round(sr.querySelector('.tools').getBoundingClientRect().left), Math.round(sr.querySelector('header.bar').getBoundingClientRect().left), Math.round(PsOnGartic.fit.paperRect().left) >= 440];
+  });
+  t.eq(await at(), [440, 440, true], 'tools, bar and paper start after it');
+  await g.ps(() => { document.getElementById('other-panel').style.transform = 'translateX(-100%)'; });
+  await g.page.waitForTimeout(900);
+  t.eq((await at()).slice(0, 2), [0, 0], 'gone: everything back to the edge');
+};

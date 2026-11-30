@@ -2375,7 +2375,7 @@
 
   window.addEventListener('keydown', (e) => {
     if (!e.isTrusted) return;
-    if (typing(origin(e))) return;
+    if (typing(origin(e)) || ps.elsewhere(e)) return;
 
     const classic = ps.classic();
     if (e.altKey && e.code === 'KeyP' && !classic) { e.preventDefault(); e.stopImmediatePropagation(); S.pressure = !S.pressure; saveAll(); apply(); return; }

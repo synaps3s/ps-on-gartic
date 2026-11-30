@@ -7,6 +7,8 @@ document.documentElement.dataset.psOnGarticBase = chrome.runtime.getURL('');
 (() => {
   const LATEST = 'ps-on-gartic:latest';
   const EVERY = 6 * 60 * 60 * 1000;
+  // from the Chrome Web Store (Chrome adds update_url to its manifest): Chrome updates it, GitHub isn't asked
+  if (chrome.runtime.getManifest().update_url) { document.documentElement.dataset.psOnGarticStore = '1'; return; }
   try {
     const settings = JSON.parse(localStorage.getItem('ps-on-gartic:settings') || '{}');
     if (settings.updateCheck === false) return;

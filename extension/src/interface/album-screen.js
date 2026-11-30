@@ -116,13 +116,16 @@
     // video, GIF, or Gartic's own file (features/album-movie.js)
     p.gif = el('button', { class: 'btn line', onclick: () => ps.albumMovie.open() }, icon('save'), el('span'));
     p.flash = el('span', { class: 'muted' });
+    // other extensions' buttons (Garticverse's) sit on Gartic's own album page: a way there and back
+    p.garticPage = el('button', { class: 'btn line hidden', title: ps.t('album.garticPage.note'), onclick: () => { garticPage = true; tick(); } }, icon('album'), ps.t('album.garticPage'));
+    p.back = el('button', { class: 'album-back hidden', title: ps.t('album.backToOurs.note'), onclick: () => { garticPage = false; tick(); } }, icon('album'), ps.t('album.backToOurs'));
     const opts = el('div', { class: 'opts lb-opts al-opts' },
       el('span', { class: 'opt-label' }, ps.t('album.replay')), p.pause, p.replay, p.bar,
       el('span', { class: 'opt-label' }, ps.t('album.speed')), p.speed,
       el('div', { class: 'sep' }),
       el('span', { class: 'opt-label' }, ps.t('album.thisDrawing')), p.savePage, p.copyPage,
       el('div', { class: 'sep' }),
-      el('span', { class: 'opt-label' }, ps.t('album.thisAlbum')), p.gif, p.flash);
+      el('span', { class: 'opt-label' }, ps.t('album.thisAlbum')), p.gif, p.garticPage, p.flash);
 
     p.count = el('span', { class: 'aside' });
     p.players = el('div', { class: 'lb-players' });
@@ -760,11 +763,17 @@
     privateWindow.draw();
   }
 
+  let garticPage = false;
   const on = () => !!(s.get('studioAlbum') && B().here() && B().state());
+  const guestButtons = () => !!document.querySelector('[data-gp-bulk-row]');
 
   function tick() {
     if (!root) return;
-    const there = on();
+    if (!p.back.isConnected) ps.ui.frame().append(p.back);
+    if (garticPage && !B().here()) garticPage = false;
+    p.back.classList.toggle('hidden', !(garticPage && on()));
+    p.garticPage.classList.toggle('hidden', !guestButtons());
+    const there = on() && !garticPage;
     document.documentElement.classList.toggle('ps-album', there);
     const visible = there && !ps.popups.foreign();
     const was = !root.classList.contains('hidden');
@@ -782,7 +791,7 @@
   });
   // Space puts the next page on stream
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'Space' || !st || !st.gated || !st.queue.length || !root || root.classList.contains('hidden')) return;
+    if (e.code !== 'Space' || !st || !st.gated || !st.queue.length || !root || root.classList.contains('hidden') || ps.elsewhere(e)) return;
     const t = e.composedPath ? e.composedPath()[0] : e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName))) return;
     e.preventDefault();

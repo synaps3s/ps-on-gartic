@@ -31,7 +31,7 @@
 
   // real keys and wheel: count them the way Gartic does
   window.addEventListener('keydown', (e) => {
-    if (!e.isTrusted || !ps.gartic.book()) return;
+    if (!e.isTrusted || !ps.gartic.book() || ps.elsewhere(e)) return;
     const t = e.composedPath ? e.composedPath()[0] : e.target;
     if (t && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type === 'text'))) return;
     if (e.keyCode === 187 || e.keyCode === 107) { zoom = Math.min(MAX, zoom + STEP); changed(); }
@@ -59,7 +59,7 @@
 
   // Gartic resets zoom each turn
   ps.on('turn', () => { zoom = 1; hand = false; changed(); });
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && hand) setHand(false); }, true);
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && hand && !ps.elsewhere(e)) setHand(false); }, true);
 
   ps.zoom = { zoomIn, zoomOut, whole, setHand, level: () => zoom, hand: () => hand };
 })();

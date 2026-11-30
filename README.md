@@ -6,7 +6,7 @@ A Chrome extension I made for [Gartic Phone](https://garticphone.com). It puts a
 
 It doesn't change the game. Nobody else needs it to see your drawings, and it can't do anything a player couldn't do by hand.
 
-**Website:** [synaps3s.github.io/ps-on-gartic](https://synaps3s.github.io/ps-on-gartic/)
+**Chrome Web Store:** [Ps On Gartic](https://chromewebstore.google.com/detail/mceomipillfgiefohglglpphpiimdema) · **Website:** [synaps3s.github.io/ps-on-gartic](https://synaps3s.github.io/ps-on-gartic/)
 
 [What it does](#what-it-does) · [Settings](#settings) · [How to install](#how-to-install) · [How I built it](#how-i-built-it-and-why) · [Debug](#debug) · [What's inside](#whats-inside) · [What's next](#whats-next) · [Credits](#credits)
 
@@ -41,9 +41,7 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 - **A real lobby:** the players, Gartic's games as tiles, every rule of the game in view and changeable, invites and Start, built like the drawing screen over Gartic's own lobby.
 - **The albums, done properly:** the page large on the desk and replayed the way Gartic does, every page of the album in a strip to look back at, the players in album order, the drawings of the game to save, and only the choices this game has, over Gartic's own album page.
 - **Gartic's popups and its countdown,** drawn like the rest: the questions and warnings as our own windows (our buttons press Gartic's), and 3, 2, 1 on the white paper before the game.
-- **Your modes:** save a game with its rules and an explanation of how to play it (plus tags, a GIF and a link, like the custom modes on NataDeGallery), find it again with the search, and start with it in one click. While you play it, its explanation is one click away.
 - **Every page of the game in the same style:** the first sentence, the one where you describe a drawing, and the scores, built over Gartic's own pages.
-- **Modes turn by turn:** a mode's explanation can say what to do in each turn, and the top bar tells you the one for the turn you're on.
 - **Your animation as it grows:** playing Animation on your own, a panel plays every frame so far, at the speed you like, with the previous frame faintly under the paper if you want it.
 - **Moderation:** the host can kick players from the lobby, and Gartic's moderation rule gets a proper window with the moderator's link. The moderator's page (mod.garticphone.com) is redrawn too: block a drawing or a sentence for everyone before it shows up.
 - **Streamer mode:** the album waits for you. Each page, the first one too, shows up first in a small window only you see, and goes on screen when you press "Show it", or you skip it.
@@ -84,9 +82,11 @@ The gear in the top bar opens the settings, one section at a time:
 
 ## How to install
 
-It isn't on the Chrome Web Store yet, so it goes in by hand. It takes a minute, and updating later is just as quick.
+The easiest way is the [Chrome Web Store](https://chromewebstore.google.com/detail/mceomipillfgiefohglglpphpiimdema): press **Add to Chrome**, then open Gartic Phone, or reload it if it was already open. Chrome keeps it up to date by itself.
 
-### The first time
+It can also go in by hand, from the zip of the latest version. It takes a minute, and updating later is just as quick.
+
+### By hand, the first time
 
 1. **Make a folder that will stay where it is**, for example `Documents/Ps On Gartic`. Chrome loads the extension from this folder every time it starts, so don't delete it or move it later.
 2. Download [`ps-on-gartic.zip`](https://github.com/synaps3s/ps-on-gartic/releases/latest/download/ps-on-gartic.zip) (it's always the latest version, also under **Assets** in the [latest release](https://github.com/synaps3s/ps-on-gartic/releases/latest)) and unzip it.
@@ -95,22 +95,24 @@ It isn't on the Chrome Web Store yet, so it goes in by hand. It takes a minute, 
 5. Click **Load unpacked** and pick your folder.
 6. Open Gartic Phone, or reload it if it was already open.
 
-### To update
+### By hand, to update
 
 1. Download [`ps-on-gartic.zip`](https://github.com/synaps3s/ps-on-gartic/releases/latest/download/ps-on-gartic.zip) again and unzip it.
 2. Copy everything inside it into **the same folder** as before, replacing the files that are already there.
 3. In `chrome://extensions`, press the **round arrow** on Ps On Gartic.
 4. Reload Gartic Phone.
 
-When a new version is out, a button in the lobby says so and has the download. There's no need to remove the extension. The version you have is under Settings › About, and what changed in each one is under Settings › What's new and in the [Releases](https://github.com/synaps3s/ps-on-gartic/releases).
+Installed by hand, when a new version is out, a button in the lobby says so and has the download. There's no need to remove the extension. The version you have is under Settings › About, and what changed in each one is under Settings › What's new and in the [Releases](https://github.com/synaps3s/ps-on-gartic/releases).
 
 ### Your settings stay
 
-Your settings, modes, themes, palettes, signature and word lists aren't kept in the extension's folder: Chrome keeps them with Gartic Phone's site data. Updating doesn't touch them, and neither does removing and adding the extension again. They only go if you clear Gartic's site data or your browsing data, or move to another browser or computer.
+Your settings, themes, palettes, signature and word lists aren't kept in the extension's folder: Chrome keeps them with Gartic Phone's site data. Updating doesn't touch them, and neither does removing and adding the extension again. They only go if you clear Gartic's site data or your browsing data, or move to another browser or computer.
 
 ### Good to know
 
 If you also use my other extension, Gartic Big Canvas, turn it off: both try to resize the paper and they get in each other's way.
+
+Other Gartic extensions can stay on. Gartic's own pages are still there under mine, and the extensions that read them or add an "are you sure?" to Done keep working: when one of them asks before Done, mine doesn't ask again. Their buttons are moved where they don't cover mine, a column of theirs (a Twitch chat, a side panel) gets its own side of the screen, and the keys you press in their windows stay theirs.
 
 ## How I built it, and why
 
@@ -162,7 +164,7 @@ Everything is plain JavaScript that Chrome runs as it is: nothing is compiled or
 | `locales/` | The words in each language: English, Italian and Spanish |
 | `gartic/` | Everything that knows about Gartic: where its buttons are, its connection to the server, the paper size |
 | `pen/` | The pen: pressure, smoothing, tapered ends, effects, symmetry, curve, copy, ghosts and undo. It comes from my other extension, Gartic Big Canvas |
-| `features/` | Translation, layers, modes, palettes, the word filter, the signature, the hidden logo, the tab icon, the drawings kept during the game, the stream's chat |
+| `features/` | Translation, layers, palettes, the word filter, the signature, the hidden logo, the tab icon, the drawings kept during the game, the stream's chat |
 | `interface/` | What you see: the bars, the panels, the lobby, the album, the other pages, the moderator's page, themes, the reference, the grid, the icons |
 | `interface/settings/` | One file for each section of the settings |
 | `changelog.js` | What changed in each version |

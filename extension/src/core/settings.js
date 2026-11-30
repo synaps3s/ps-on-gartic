@@ -93,9 +93,6 @@
     wordsModAuto: true,         // moderator's page: blocked as they arrive
     wordsWarn: true,
     studioPopups: true,         // interface/popups.js
-    modes: [],                  // features/modes.js
-    examplesAdded: [],          // example modes already seeded
-    activeMode: null,
     tabIcon: true,
     translate: true,
     translateTo: (navigator.language || 'en').slice(0, 2).toLowerCase(),
@@ -107,8 +104,9 @@
   };
 
   let values = { ...defaults };
+  let saved = {};
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    saved = JSON.parse(localStorage.getItem(KEY) || '{}');
     for (const k of Object.keys(defaults)) if (k in saved) values[k] = saved[k];
   } catch (e) {
     ps.log.warn('settings', 'Could not read saved settings, using the defaults', e);
@@ -122,6 +120,8 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(values)); } catch (e) { ps.log.warn('settings', 'Could not save settings', e); }
   }
+  // saved modes are gone since 0.28.0, from the saved settings too
+  if (['modes', 'examplesAdded', 'activeMode'].some((k) => k in saved)) save();
 
   ps.settings = {
     get: (k) => values[k],

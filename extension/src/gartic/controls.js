@@ -105,7 +105,17 @@
     done() {
       const b = g.doneButton();
       if (!b) { ps.log.warn('controls', 'Could not find the Done button'); return; }
-      afterLines(() => { if (b.isConnected) b.click(); ps.log.info('controls', 'Done'); });
+      afterLines(() => { if (b.isConnected) press(b); ps.log.info('controls', 'Done'); });
     },
+    pressing: () => pressing,
   };
+
+  // The last press, after every question (features/confirm-done.js): it goes to Gartic marked as
+  // handled, so other extensions' "are you sure?" don't ask again (they skip handled clicks).
+  let pressing = false;
+  function press(b) {
+    pressing = true;
+    try { b.click(); } finally { pressing = false; }
+  }
+  window.addEventListener('click', (e) => { if (pressing) e.preventDefault(); }, true);
 })();

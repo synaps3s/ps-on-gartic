@@ -1,4 +1,4 @@
-// Lobby screen: players, games, rules, modes
+// Lobby screen: players, games, rules
 
 const { open } = require('../lib');
 
@@ -9,7 +9,9 @@ const { open } = require('../lib');
 //   - picking a game over custom rules asks "Discard?"
 //   - rules: 5 lists + 4 switches, each row with its icon
 //   - elements point at fiber A, which is current only every other render
-const fakeLobby = () => {
+//   - real: Gartic's own English names and values, its <select> (value read only when it's
+//     created, changes come back through 'change') and its radio switches
+const fakeLobby = (o = {}) => {
   document.querySelector('.draw') && document.querySelector('.draw').remove();
   // four of Gartic's games, in its order, with its numbers and rules
   const PRESETS = [{ mode: 1, visible: 1, speed: 2, turns: 3, first: 1, score: 2, animate: 2, keep: 2 }, { mode: 8, speed: 5, first: 3 }, { mode: 20, speed: 7, turns: 6, first: 9 }, { mode: 3, visible: 2, speed: 3 }];
@@ -17,6 +19,19 @@ const fakeLobby = () => {
   const ROWS = [['TIME', 'speed', 'ic_time', 10, 'select'], ['TASK FLOW', 'first', 'ic_interaction', 12, 'select'], ['TURNS', 'turns', 'ic_turn', 19, 'select'], ['KEEP DRAWING', 'keep', 'ic_keep', 4, 'select'],
     ['SCOREBOARD', 'score', 'ic_placar', 2, 'switch'], ['SECRECY', 'visible', 'ic_visibility', 2, 'switch'], ['ANIMATION', 'animate', 'ic_configanimation', 2, 'switch'],
     ['CANVAS FORMAT', 'shape', 'ic_square', 3, 'select'], ['MODERATION', 'mod', 'ic_moderation', 2, 'switch']];
+  // pages/lobby and lobby.json (en): value, name; the switches' radio names
+  const REAL = {
+    speed: [[1, 'SLOW'], [2, 'NORMAL'], [3, 'FAST'], [4, 'DYNAMIC'], [5, 'REGRESSIVE'], [6, 'INFINITE'], [7, 'HOST\'S DECISION'], [8, 'PROGRESSIVE'], [9, 'FASTER FIRST TURN'], [10, 'SLOWER FIRST TURN']],
+    first: [[1, 'WRITING, DRAWING'], [2, 'DRAWING, WRITING'], [3, 'ONLY DRAWINGS'], [4, 'WRITING ONLY AT THE BEGINNING AND THE END'], [5, 'WRITING ONLY AT THE BEGINNING'], [6, 'WRITING ONLY AT THE END'],
+      [7, 'SINGLE SENTENCE'], [8, 'SINGLE DRAWING'], [9, 'SOLO DRAWING'], [10, 'DRAWINGS WITH A BACKGROUND'], [11, 'DRAWINGS WITH A BACKGROUND, NO PREVIEW'], [12, 'ONLY WRITING']],
+    turns: [[1, 'FEW'], [2, 'MOST'], [3, 'ALL'], [12, 'ALL +1'], [4, '200%'], [5, '300%'], [6, 'SINGLE TURN'], [10, '2 TURNS'], [11, '3 TURNS'], [17, '4 TURNS'], [7, '5 TURNS'],
+      [13, '6 TURNS'], [14, '7 TURNS'], [15, '8 TURNS'], [16, '9 TURNS'], [8, '10 TURNS'], [18, '15 TURNS'], [9, '20 TURNS'], [19, '30 TURNS']],
+    keep: [[1, 'ALL DRAWINGS'], [2, 'DISABLED'], [3, 'ONLY THE PREVIOUS DRAWING'], [4, 'CONNECTED BY THE TOP']],
+    score: [[1, 'ON'], [2, 'OFF']], visible: [[1, 'OFF'], [2, 'ON']], animate: [[1, 'ON'], [2, 'OFF']],
+    shape: [[1, 'NORMAL'], [2, 'WIDE'], [3, 'SQUARE']], mod: [[1, 'ON'], [2, 'OFF']],
+  };
+  const RADIO = { score: 'score', visible: 'visibility', animate: 'animate', mod: 'moderation' };
+  const optionsOf = (key, n) => (o.real ? REAL[key] : Array.from({ length: n }, (_, k) => [k + 1, 'CHOICE ' + (k + 1)]));
   const calls = window.__calls = [];
   const config = { tab: 1, mode: 1, maxUsers: 14, speed: 2, first: 1, turns: 3, keep: 2, score: 2, visible: 1, animate: 2, shape: 1, mod: 2 };
   window.__lobby = config;
@@ -88,11 +103,23 @@ const fakeLobby = () => {
         fiber(g, [() => ({ className: 'game' }), () => ({ value: n, checked: n === config.mode, onClick: pick, onConfig: () => { setConfig({ tab: 2 }); emit(18, { tab: 2 }); calls.push(['gear']); } })]);
       });
     } else {
-      data.innerHTML = '<div class="config"><div class="listconf">' + ROWS.map(([title, , ico, , kind]) => `<div class="label"><div class="legend"><i class="${ico}"></i><span><h5 class="${ico}">${title}</h5><p>About ${title.toLowerCase()}</p></span></div><section>${kind === 'select' ? '<label class="select"><select></select></label>' : '<div class="switch"><input type="radio"><label>A</label><input type="radio"><label>B</label></div>'}</section></div>`).join('')
+      const control = (key, n, kind) => {
+        if (!o.real) return kind === 'select' ? '<label class="select"><select></select></label>' : '<div class="switch"><input type="radio"><label>A</label><input type="radio"><label>B</label></div>';
+        const list = optionsOf(key, n);
+        if (kind === 'select') return `<label class="select"><select name="${key}">${list.map(([v, name]) => `<option value="${v}">${name}</option>`).join('')}</select></label>`;
+        return '<div class="switch">' + list.map(([v, name], k) => `<input type="radio" id="${RADIO[key]}_${k}" value="${v}" name="${RADIO[key]}"><label for="${RADIO[key]}_${k}">${name}</label>`).join('') + '</div>';
+      };
+      data.innerHTML = '<div class="config"><div class="listconf">' + ROWS.map(([title, key, ico, n, kind]) => `<div class="label"><div class="legend"><i class="${ico}"></i><span><h5 class="${ico}">${title}</h5><p>About ${title.toLowerCase()}</p></span></div><section>${control(key, n, kind)}</section></div>`).join('')
         + '</div><div class="estimatedTime"><span><p>ESTIMATED DURATION: 8 MINUTES</p></span></div></div>';
       data.querySelectorAll('.listconf > .label').forEach((row, i) => {
-        const [, key, , n] = ROWS[i];
-        fiber(row.querySelector('section > *'), [() => ({}), () => ({ others: false, value: config[key], options: Array.from({ length: n }, (_, k) => [k + 1, 'CHOICE ' + (k + 1)]), onChange: (v) => rule(key, v) })]);
+        const [, key, , n, kind] = ROWS[i];
+        const box = row.querySelector('section > *');
+        fiber(box, [() => ({}), () => ({ others: false, value: config[key], options: optionsOf(key, n), onChange: (v) => rule(key, v) })]);
+        if (!o.real) return;
+        // like React: a select gets its value once, radios follow the store; both answer 'change'
+        const sel = box.querySelector('select');
+        if (sel) { sel.value = String(config[key]); sel.__reactProps$x = {}; sel.addEventListener('change', () => rule(key, sel.value)); }
+        box.querySelectorAll('input[type=radio]').forEach((r) => r.addEventListener('change', () => { if (r.checked) rule(key, r.value); }));
       });
     }
   }
@@ -100,6 +127,7 @@ const fakeLobby = () => {
     if (mounted !== config.tab) mount();
     tabs.forEach((t, i) => t.classList.toggle('active', i === config.tab - 1));
     data.querySelectorAll('.game').forEach((g, i) => g.classList.toggle('checked', PRESETS[i].mode === config.mode));
+    data.querySelectorAll('.listconf > .label').forEach((row, i) => row.querySelectorAll('input[type=radio]').forEach((r) => { r.checked = r.value === String(config[ROWS[i][1]]); }));
     commit();
   }
   tabs.forEach((t, i) => t.addEventListener('click', () => { setConfig({ tab: i + 1 }); emit(27, i + 1); }));
@@ -109,9 +137,8 @@ const fakeLobby = () => {
   paint();
 };
 
-// example modes already seeded (and deleted)
-const clean = () => open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ examplesAdded: ['ex-domain-expansion'] }) } });
-const setup = async (g) => { await g.ps((f) => new Function('return ' + f)()(), fakeLobby.toString()); await g.page.waitForTimeout(2500); };
+const clean = () => open();
+const setup = async (g, o = {}) => { await g.ps(([f, opts]) => new Function('return ' + f)()(opts), [fakeLobby.toString(), o]); await g.page.waitForTimeout(2500); };
 const last = (g, what) => g.ps((w) => [...__calls].reverse().find((c) => c[0] === w) || null, what);
 const rulesOf = (c) => ({ speed: c.speed, first: c.first, turns: c.turns, keep: c.keep, score: c.score, visible: c.visible, animate: c.animate, shape: c.shape, mod: c.mod });
 const choose = async (g, rule, choice) => {
@@ -173,153 +200,64 @@ module.exports = {
     t.eq(await g.page.locator('.lobby-screen .lb-tile').count(), 4, 'the games, after changing language');
   },
 
-  'your modes start the game they were made on, with their own rules': async (t) => {
+  'Gartic\'s lobby under ours: out of sight and out of reach, but its text reads as on screen': async (t) => {
     const g = t.page(await clean());
-    await setup(g);
-    // 'Big art': plain Masterpiece
+    await setup(g, { real: true });
+    const r = await g.ps(() => {
+      const lobby = document.querySelector('.lobby');
+      const tab = lobby.querySelectorAll('.options-tab-item')[1];
+      const b = tab.getBoundingClientRect();
+      const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      return { text: tab.innerText.trim(), inert: lobby.inert, opacity: getComputedStyle(lobby).opacity, onGartic: !!(hit && hit.closest && hit.closest('.lobby')) };
+    });
+    t.eq(r.text, 'CUSTOM SETTINGS', 'its text, for extensions that find their way by it');
+    t.eq([r.inert, r.opacity, r.onGartic], [true, '0', false], 'see-through, and neither mouse nor keyboard reach it');
+    await g.ps(() => PsOnGartic.settings.set('studioLobby', false));
+    await g.page.waitForTimeout(500);
+    t.eq(await g.ps(() => [document.querySelector('.lobby').inert, getComputedStyle(document.querySelector('.lobby')).opacity]), [false, '1'], 'our lobby off: Gartic\'s as it comes');
+  },
+
+  'a rule changed in our lobby is changed in Gartic\'s own menu too': async (t) => {
+    const g = t.page(await clean());
+    await setup(g, { real: true });
     await g.page.click('.lobby-screen .lb-tile:has-text("Masterpiece")');
-    await g.page.waitForTimeout(600);
-    await g.page.click('.lobby-screen .lb-tabs button:has-text("Your modes")');
-    await g.page.click('.lobby-screen .lb-tile.add');
-    await g.page.locator('.window input.text').first().fill('Big art');
-    await g.page.click('.window button:has-text("Save mode")');
-    // 'Slow art': Masterpiece, slowest time, wide canvas
-    await g.page.click('.lobby-screen .lb-tabs button:has-text("Gartic")');
-    await choose(g, 'Time', 'Choice 1');
-    await choose(g, 'Canvas format', 'Choice 2');
-    await g.page.click('.lobby-screen .lb-tabs button:has-text("Your modes")');
-    await g.page.click('.lobby-screen .lb-tile.add');
-    await g.page.locator('.window input.text').first().fill('Slow art');
-    t.eq(await g.page.locator('.window .lb-step-row').count(), 1, 'one line per turn of the rules: Masterpiece is a single turn');
-    await g.page.locator('.window .lb-step-row textarea').fill('Draw an item');
-    await g.page.click('.window button:has-text("Add a turn")');
-    await g.page.locator('.window .lb-step-row textarea').nth(1).fill('Draw a portal');
-    await g.page.click('.window .lb-after-pick button:has-text("Start over")');
-    await g.page.locator('.window textarea.lb-textarea').fill('Example: a teddy bear');
-    await g.page.click('.window button:has-text("Save mode")');
-    t.eq(await g.ps(() => { const m = PsOnGartic.settings.get('modes')[1]; return [m.v, m.steps, m.after, m.explain]; }), [3, ['Draw an item', 'Draw a portal'], 'loop', 'Example: a teddy bear'], 'the turns, what comes after them, and the notes');
-    const modes = await g.ps(() => PsOnGartic.settings.get('modes').map((m) => [m.name, m.mode, m.rules.speed, m.rules.turns, m.rules.shape]));
-    t.eq(modes, [['Big art', 20, 7, 6, 1], ['Slow art', 20, 1, 6, 2]], 'saved with their game and every rule');
-    // back to Normal, through "Discard?"
-    await g.page.click('.lobby-screen .lb-tabs button:has-text("Gartic")');
-    await g.page.click('.lobby-screen .lb-tile:has-text("Normal")');
-    await g.page.waitForTimeout(1500);
-    t.eq(await g.ps(() => [__lobby.mode, __lobby.tab]), [1, 1], 'Normal now');
-    await g.page.click('.lobby-screen .lb-tabs button:has-text("Your modes")');
-    await g.page.fill('.lobby-screen .lb-search input', 'slow');
-    await g.page.click('.lobby-screen .lb-tile.cover:not(.hidden)');
-    t.ok((await g.page.locator('.window').innerText()).includes('Draw an item'), 'the summary shows the turns');
-    await g.page.click('.window button:has-text("Start with this mode")');
-    await g.page.waitForTimeout(3500);
-    const slow = await last(g, 'start');
-    t.eq([slow[1], slow[2], rulesOf(slow[3])], [2, 0, { speed: 1, first: 9, turns: 6, keep: 2, score: 2, visible: 1, animate: 2, shape: 2, mod: 2 }], 'started as Masterpiece with the slow clock and wide canvas');
-    t.ok((await g.ps(() => __calls.map((c) => c[0]))).includes('gear'), 'through Masterpiece\'s gear, keeping its rules');
-    await g.page.fill('.lobby-screen .lb-search input', 'big');
-    await g.page.click('.lobby-screen .lb-tile.cover:not(.hidden)');
-    await g.page.click('.window button:has-text("Start with this mode")');
-    await g.page.waitForTimeout(3500);
-    const big = await last(g, 'start');
-    // canvas isn't part of a game: mode stays 20, not custom
-    t.eq([big[2], rulesOf(big[3])], [20, { speed: 7, first: 9, turns: 6, keep: 2, score: 2, visible: 1, animate: 2, shape: 1, mod: 2 }], 'started as Masterpiece itself, canvas back to its own');
+    await g.page.waitForTimeout(800);
+    await choose(g, 'Time', 'Fast');
+    t.eq(await g.ps(() => [__lobby.speed, document.querySelector('.lobby select[name=speed]').value]), [3, '3'], 'the rule and the menu agree');
+    await choose(g, 'Turns', '5 turns');
+    t.eq(await g.ps(() => [__lobby.turns, document.querySelector('.lobby select[name=turns]').value]), [7, '7'], 'every time');
+    await choose(g, 'Secrecy', 'On');
+    t.eq(await g.ps(() => [__lobby.visible, document.querySelector('.lobby input[name=visibility]:checked').value]), [2, '2'], 'a switch too');
   },
 
-  'the mode in use follows the rules you change, and Start plays them': async (t) => {
+  'another extension setting the rules through Gartic\'s own lobby, by their names: ours follows': async (t) => {
     const g = t.page(await clean());
-    await setup(g);
-    await g.page.click('.lobby-screen .lb-tabs button:has-text("Your modes")');
-    await g.page.click('.lobby-screen .lb-tile.add');
-    await g.page.locator('.window input.text').first().fill('test');
-    await g.page.click('.window button:has-text("Save mode")');
-    await g.page.click('.lobby-screen .lb-tile.cover');
-    await g.page.click('.window button:has-text("Use these rules")');
-    await g.page.waitForTimeout(1500);
-    await choose(g, 'Turns', 'Choice 5');
-    await choose(g, 'Animation', 'Choice 1');
-    const m = await g.ps(() => PsOnGartic.settings.get('modes')[0]);
-    t.eq([m.rules.turns, m.rules.animate], [5, 1], 'kept in the mode, nothing else to press');
-    await g.page.click('.lobby-screen .lb-tabs button:has-text("Gartic")');
-    await g.page.click('.lobby-screen .lb-tile:has-text("Knock-off")');
-    await g.page.waitForTimeout(1500);
-    await g.page.click('.lobby-screen .lb-tabs button:has-text("Your modes")');
-    await g.page.click('.lobby-screen .lb-tile.cover');
-    await g.page.click('.window button:has-text("Start with this mode")');
-    await g.page.waitForTimeout(3500);
-    const s = await last(g, 'start');
-    t.eq([s[1], s[3].turns, s[3].animate, s[3].speed], [2, 5, 1, 2], 'Normal with 5 turns and no animation');
-  },
-
-  'modes saved by older versions start as they should': async (t) => {
-    const old = [
-      // 0.8.0: list position, Normal's rules, Italian names
-      { id: 'old1', name: 'tes', game: 'Capolavoro', gameIndex: 2, rules: { speed: 2, first: 1, turns: 3 }, ruleNames: { Tempo: 'Normale' }, tags: [] },
-      // 0.8.2: rules by position, canvas stored as 'score'
-      { id: 'old2', name: 'wide', mode: 1, custom: true, rules: { speed: 2, first: 1, turns: 5, keep: 2, score: 2 }, ruleNames: { Tempo: 'Normale' }, tags: [] },
-    ];
-    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ modes: old, examplesAdded: ['ex-domain-expansion'] }) } }));
-    await setup(g);
-    await g.page.click('.lobby-screen .lb-tabs button:has-text("Your modes")');
-    t.ok((await g.page.locator('.lobby-screen .lb-tile.cover').first().innerText()).includes('Masterpiece'), 'named the way Gartic names it now');
-    await g.page.locator('.lobby-screen .lb-tile.cover').first().click();
-    await g.page.click('.window button:has-text("Start with this mode")');
-    await g.page.waitForTimeout(3500);
-    t.eq((await last(g, 'start')).slice(1, 3), [1, 20], 'Masterpiece itself, not Normal');
-    await g.page.locator('.lobby-screen .lb-tile.cover').nth(1).click();
-    await g.page.click('.window button:has-text("Start with this mode")');
-    await g.page.waitForTimeout(3500);
-    const s = await last(g, 'start');
-    t.eq([s[1], s[3].turns, s[3].shape, s[3].score], [2, 5, 2, 2], 'Normal with 5 turns and the wide canvas, the scoreboard untouched');
-  },
-
-  'the example that comes with it: Domain Expansion, as NataDeGallery has it': async (t) => {
-    const g = t.page(await open());
-    await setup(g);
-    await g.page.click('.lobby-screen .lb-tabs button:has-text("Your modes")');
-    t.eq(await g.page.locator('.lobby-screen .lb-tile.cover').count(), 1, 'there, the first time');
-    await g.page.click('.lobby-screen .lb-tile.cover');
-    const box = await g.page.locator('.window').innerText();
-    t.ok(box.includes('Made by Rottenappleee') && box.includes('natadegallery?mode=domain-expansion'), 'with its credit and its page');
-    t.ok(box.includes('Turn 2') && box.includes('Draw the domain of the OC you got'), 'and what to do in each turn, from its old explanation');
-    // Twitch: 500 chars per message
-    t.ok(await g.page.locator('.window button:has-text("Copy for chat")').isVisible(), 'a button to copy it for the chat');
-    const parts = await g.ps(() => PsOnGartic.modes.chatParts(PsOnGartic.modes.byId('ex-domain-expansion')));
-    t.eq(parts.length, 1, 'one message (454 characters)');
-    t.ok(parts[0].startsWith('Domain Expansion: Turn 1: ') && parts[0].endsWith('(mode by Rottenappleee)') && !parts[0].includes('\n'), 'one line, with the credit');
-    const long = await g.ps(() => PsOnGartic.modes.chatParts({ name: 'Long', explain: Array.from({ length: 12 }, (_, i) => 'Turn ' + (i + 1) + ': draw something with plenty of detail in it').join('\n') }));
-    t.ok(long.length === 2 && long.every((p) => p.length <= 500) && long[0].endsWith('(1/2)') && long[1].endsWith('(2/2)'), 'a longer one in numbered parts of 500 at most');
-    t.ok(parts.join(' ').includes('Turn 1: Draw your OC (in a fight pose or a normal pose). | Turn 2: Draw the domain'), 'the turns split by a bar');
-    await g.page.click('.window button:has-text("Start with this mode")');
-    await g.page.waitForTimeout(3500);
-    const s = await last(g, 'start');
-    t.eq([s[1], s[2], { speed: s[3].speed, first: s[3].first, turns: s[3].turns, keep: s[3].keep, visible: s[3].visible, animate: s[3].animate }],
-      [2, 0, { speed: 7, first: 3, turns: 10, keep: 1, visible: 1, animate: 2 }], 'host\'s decision, 2 turns, only drawings, all drawings kept, no secrecy, no animation');
-    await g.page.click('.lobby-screen .lb-tile.cover');
-    await g.page.click('.window button:has-text("Delete")');
-    await g.page.reload();
-    await setup(g);
-    await g.page.click('.lobby-screen .lb-tabs button:has-text("Your modes")');
-    t.eq(await g.page.locator('.lobby-screen .lb-tile.cover').count(), 0, 'deleted for good');
-  },
-
-  'old explanations become turns, and the drawing screen says what this turn asks for': async (t) => {
-    const g = t.page(await open());
-    const split = await g.ps(() => PsOnGartic.modes.splitExplain('1st turn: draw an item.\n2nd turn: a portal\ngoing on here\n\nExample: a bear.'));
-    t.eq(split, { steps: ['Draw an item.', 'A portal going on here'], explain: 'Example: a bear.' }, 'numbered turns, a line that goes on, the rest as notes');
-    await g.ps(() => PsOnGartic.settings.set('activeMode', 'ex-domain-expansion'));
-    const atTurn = (n) => g.ps(async (turnNum) => {
-      const ws = new EventTarget();
-      Object.setPrototypeOf(ws, WebSocket.prototype);
-      Object.defineProperty(ws, 'readyState', { value: 1 });
-      ws.send('42[2,5]');
-      ws.dispatchEvent(new MessageEvent('message', { data: '42[2,11,' + JSON.stringify({ turnNum, screen: 5, previous: null }) + ']' }));
-      await new Promise((r) => setTimeout(r, 300));
-      const sr = [...document.querySelectorAll('*')].map((e) => e.shadowRoot).find(Boolean);
-      return sr.querySelector('.bar .howto').lastChild.textContent;
-    }, n);
-    t.ok((await atTurn(0)).startsWith('Turn 1: Draw your OC'), 'turn 1');
-    t.ok((await atTurn(1)).startsWith('Turn 2: Draw the domain'), 'turn 2');
-    t.ok((await atTurn(3)).startsWith('Turn 4: Draw the domain'), 'more turns than lines: the last one goes on');
-    await g.page.click('.bar .howto');
-    t.eq(await g.page.locator('.window .lb-steps li.now b').innerText(), 'Turn 2', 'the window marks the line in use');
+    await setup(g, { real: true });
+    // the way such extensions do it: the tab by its text, the menus by their options, the switches by their labels
+    const found = await g.ps(async () => {
+      const tab = [...document.querySelectorAll('button, div, span, label')].find((el) => (el.innerText || '').trim().toUpperCase() === 'CUSTOM SETTINGS');
+      if (!tab) return false;
+      tab.click();
+      await new Promise((r) => setTimeout(r, 350));
+      const menus = [...document.querySelectorAll('select')];
+      const pick = (name) => {
+        const sel = menus.find((x) => [...x.options].some((y) => y.text === name));
+        const opt = [...sel.options].find((y) => y.text === name);
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, opt.value);
+        sel.dispatchEvent(new Event('input', { bubbles: true }));
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      pick('DYNAMIC');
+      pick('ONLY DRAWINGS');
+      const radio = document.querySelector('input[type=radio][name=visibility][value="2"]');
+      document.querySelector('label[for="' + radio.id + '"]').click();
+      return true;
+    });
+    t.ok(found, 'Gartic\'s Custom tab found by its text');
+    await g.page.waitForTimeout(800);
+    t.eq(await g.ps(() => [__lobby.tab, __lobby.mode, __lobby.speed, __lobby.first, __lobby.visible]), [2, 0, 4, 3, 2], 'Gartic took all three');
+    t.ok((await shown(g, 'Time')).includes('Dynamic') && (await shown(g, 'Task flow')).includes('Only drawings'), 'our lobby shows them');
+    t.ok((await g.page.locator('.lobby-screen .lb-title b').innerText()).includes('with your changes'), 'and says the rules are changed');
   },
 
   'the host removes a player from their row, through Gartic\'s own Kick?': async (t) => {
@@ -354,7 +292,7 @@ module.exports = {
   },
 
   'stream: players who wrote the word in the Twitch chat turn green, the others red': async (t) => {
-    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ examplesAdded: ['ex-domain-expansion'], creator: true, twitchChannel: 'mychannel', verifyOn: true, verifyWord: 'Ananas' }) } }));
+    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ creator: true, twitchChannel: 'mychannel', verifyOn: true, verifyWord: 'Ananas' }) } }));
     await setup(g);
     await g.ps(() => {
       for (const nick of ['Kura_Pika', 'teo']) {

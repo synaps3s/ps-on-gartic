@@ -389,8 +389,7 @@
   const row = (name, value, hint) => el('div', { class: 'al-row tu-row' }, el('span', { class: 'name' }, name), el('span', { class: 'value' }, value), hint ? el('span', { class: 'hint' }, hint) : null);
 
   function drawRight() {
-    const mode = ps.modes.active(), step = ps.modes.current();
-    const key = JSON.stringify([st.page, st.turn, st.total, st.first, st.secret, st.host, st.round, mode && mode.id, step && step.index, s.get('language')]);
+    const key = JSON.stringify([st.page, st.turn, st.total, st.first, st.secret, st.host, st.round, s.get('language')]);
     if (key === keys.right) return;
     keys.right = key;
     if (st.page === 'rank') {
@@ -419,11 +418,6 @@
             el('span', { class: 'n' }, String(i + 1)), icon(k.startsWith('draw') ? 'pen' : 'album'), ps.t('turns.step.' + k));
           return checking && i === st.turn ? [li, el('li', { class: 'now' }, el('span', { class: 'n' }), icon('moderate'), ps.t('turns.step.check'))] : li;
         }).flat())) : null,
-      mode ? el('section', { class: 'al-set' }, el('h2', null, ps.t('turns.mode'), el('span', { class: 'aside' }, mode.name)),
-        el('div', { class: 'tu-mode' },
-          step ? el('b', null, ps.t('mode.step', { n: step.n, text: step.text })) : null,
-          (() => { const next = ps.modes.stepFor(mode, st.turn + 1); return step && next && st.turn + 1 < st.total ? el('p', null, ps.t('turns.mode.next', { n: next.n, text: next.text })) : step ? el('p', null, ps.t('turns.mode.last')) : null; })(),
-          el('button', { class: 'btn line small', onclick: () => ps.topBar.howTo() }, icon('album'), ps.t('turns.howTo')))) : null,
     ].filter(Boolean));
   }
 
@@ -497,7 +491,7 @@
     update();
   });
   ps.on('kept', () => { if (on() && keep) keep.draw(true); });
-  ps.on('settings', (k) => { if (['studioTurns', 'theme', 'activeMode', 'modes', '*'].includes(k)) { keys = {}; tick(); } });
+  ps.on('settings', (k) => { if (['studioTurns', 'theme', '*'].includes(k)) { keys = {}; tick(); } });
   ps.on('screen', () => { stopShown(); keys = {}; view = 'round'; });
 
   ps.turnScreen = { build, tick, update, on: () => on() && !!root && !root.classList.contains('hidden') };

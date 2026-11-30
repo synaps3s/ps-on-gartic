@@ -83,6 +83,7 @@
 
     const W = document.documentElement.clientWidth, H = document.documentElement.clientHeight;
     const { tools: toolsSide, side: sideSide, compact } = ps.sides();
+    const { l: roomL, r: roomR } = room;
     if (!live) { ps.toolsPanel.update(); ps.sidePanel.update(); ps.colourColumn.update(); ps.optionsBar.update(); }
     parts.toolsTab.className = 'tab at-' + toolsSide;
     parts.toolsTab.replaceChildren(icon(toolsSide === 'left' ? 'unfold' : 'fold'));
@@ -99,9 +100,9 @@
 
     const toolsW = s.get('toolsOpen') ? parts.tools.offsetWidth : TAB;
     const sideW = s.get('panelsOpen') ? parts.side.offsetWidth : compact ? parts.colours.offsetWidth : TAB;
-    const left = toolsSide === 'left' ? toolsW : sideW;
-    const right = toolsSide === 'left' ? sideW : toolsW;
-    parts.handle.style.left = sideSide === 'right' ? (W - sideW - 4) + 'px' : (sideW - 4) + 'px';
+    const left = (toolsSide === 'left' ? toolsW : sideW) + roomL;
+    const right = (toolsSide === 'left' ? sideW : toolsW) + roomR;
+    parts.handle.style.left = sideSide === 'right' ? (W - roomR - sideW - 4) + 'px' : (roomL + sideW - 4) + 'px';
     Object.assign(parts.paperBar.style, { left: left + 'px', right: right + 'px' });
 
     const top = parts.bar.offsetHeight + parts.opts.offsetHeight;
@@ -173,7 +174,8 @@
 
   // polled: Gartic changes screen, paper, tool or colour on its own
   function tick() {
-    const key = [ps.gartic.screen(), !!ps.gartic.book(), s.get('mode'), document.documentElement.clientWidth, document.documentElement.clientHeight].join('|');
+    makeRoom();
+    const key = [ps.gartic.screen(), !!ps.gartic.book(), s.get('mode'), document.documentElement.clientWidth, document.documentElement.clientHeight, room.l, room.r].join('|');
     if (key !== last) {
       if (last.split('|')[0] !== key.split('|')[0]) {
         ps.log.info('layout', 'Screen: ' + ps.gartic.screen());
@@ -186,6 +188,7 @@
     ps.lobbyScreen.tick();
     ps.albumScreen.tick();
     ps.turnScreen.tick();
+    placeGuests();
     if (!ps.gartic.book()) return;
     ps.fit.check();
     placeMasks();
@@ -197,6 +200,67 @@
     ps.layers.tick();
     const state = [ps.gartic.selectedTool(), ps.controls.colour(), ps.controls.size(), ps.controls.opacity()].join('|');
     if (state !== tick.state) { tick.state = state; ps.emit('gartic-changed'); }
+  }
+
+  // ----- other extensions' pieces (styles.js page rules) -----
+
+  // Other extensions' columns (a Twitch chat, a side panel while it's open): fixed, tall, against
+  // one side of the window. Our screens leave them that side.
+  let room = { l: 0, r: 0 };
+  function makeRoom() {
+    const W = document.documentElement.clientWidth, H = document.documentElement.clientHeight;
+    let l = 0, r = 0;
+    for (const el of [...document.body.children, ...document.documentElement.children]) {
+      if (el.tagName === 'PS-ON-GARTIC' || el.id === '__next' || el === document.body || el === document.head) continue;
+      const st = getComputedStyle(el);
+      if (st.position !== 'fixed' || st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) continue;
+      const b = el.getBoundingClientRect();
+      if (b.height < H * 0.6 || b.width < 120 || b.width > W * 0.4 || b.right <= 0 || b.left >= W) continue;
+      if (b.left <= 16) l = Math.max(l, Math.round(b.right));
+      else if (b.right >= W - 16) r = Math.max(r, Math.round(W - b.left));
+    }
+    if (l === room.l && r === room.r) return;
+    room = { l, r };
+    const f = ps.ui.frame();
+    f.style.setProperty('--room-l', l + 'px');
+    f.style.setProperty('--room-r', r + 'px');
+  }
+
+  // at the end of our second bar: Garticverse's gear (its menu under it), then NataDeGallery's badge;
+  // the bar keeps that end free. Garticverse's naming card: on the desk, above our bottom bar.
+  function placeGuests() {
+    const root = document.documentElement.style;
+    const put = (k, v) => { if (root.getPropertyValue(k) !== v) root.setProperty(k, v); };
+    const f = ps.ui.frame();
+    const bar = [...f.querySelectorAll('.opts')].find((b) => b.offsetHeight > 0);
+    const gear = document.querySelector('button.gp-icon-btn:not([hidden])');
+    const badge = document.getElementById('natadegallery-installed-indicator');
+    let end = 0;
+    if (bar) {
+      const r = bar.getBoundingClientRect(), W = document.documentElement.clientWidth;
+      let right = W - r.right + 10;
+      if (gear) {
+        const h = gear.offsetHeight || 42;
+        put('--ps-gear-top', Math.round(r.top + (r.height - h) / 2) + 'px');
+        put('--ps-gear-right', Math.round(right) + 'px');
+        put('--ps-gear-menu-top', Math.round(r.bottom + 6) + 'px');
+        right += (gear.offsetWidth || 42) + 10;
+        end += (gear.offsetWidth || 42) + 10;
+      }
+      if (badge && badge.style.display !== 'none') {
+        put('--ps-badge-top', Math.round(r.top + (r.height - (badge.offsetHeight || 20)) / 2) + 'px');
+        put('--ps-badge-right', Math.round(right) + 'px');
+        end += (badge.offsetWidth || 105) + 10;
+      }
+    }
+    const v = end + 'px';
+    if (f.style.getPropertyValue('--guest-end') !== v) f.style.setProperty('--guest-end', v);
+    const screen = [...f.querySelectorAll('.lobby-screen, .album-screen, .turn-screen')].find((x) => !x.classList.contains('hidden'));
+    const left = screen && screen.querySelector(':scope > .lb-left'), under = screen && screen.querySelector(':scope > .lb-under');
+    if (left && under) {
+      put('--ps-naming-left', Math.round(left.getBoundingClientRect().right + 16) + 'px');
+      put('--ps-naming-bottom', Math.round(document.documentElement.clientHeight - under.getBoundingClientRect().top + 16) + 'px');
+    }
   }
 
   ps.on('settings', (k) => {

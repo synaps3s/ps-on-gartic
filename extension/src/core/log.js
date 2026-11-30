@@ -73,8 +73,6 @@
           popup: L.popup(), link: L.link(), settingsLink: L.settingsLink(),
         };
       }
-      out.modes = ps.settings.get('modes');
-      out.activeMode = ps.settings.get('activeMode');
     } catch (e) { out.error = e.message + ' ' + e.stack; }
     out.log = entries.slice(-80).map((e) => new Date(e.time).toTimeString().slice(0, 8) + ' ' + e.level + ' ' + e.area + ': ' + e.message + (e.data ? ' ' + String(e.data).slice(0, 300) : ''));
     document.documentElement.setAttribute('data-ps-probe', JSON.stringify(out));
