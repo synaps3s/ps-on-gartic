@@ -26,7 +26,7 @@ document.documentElement.dataset.psOnGarticBase = chrome.runtime.getURL('');
 // Twitch chat for Settings › Creator (features/creator.js): read only, as an anonymous viewer
 // (Twitch's "justinfan" names need no account), nothing written. The page asks with
 // postMessage { psTwitch: 'join', channel } or 'leave'; each chat line comes back as
-// { psTwitchChat: { login, name, text } }, the state as { psTwitchState }.
+// { psTwitchChat: { login, name, text, mod } }, the state as { psTwitchState }.
 (() => {
   const URL_ = 'wss://irc-ws.chat.twitch.tv:443';
   let ws = null, channel = '', wait = 2000, timer = null;
@@ -43,7 +43,13 @@ document.documentElement.dataset.psOnGarticBase = chrome.runtime.getURL('');
       rest = rest.slice(sp + 1);
     }
     const m = rest.match(/^:([^!\s]+)![^\s]+ PRIVMSG #[^\s]+ :([\s\S]*)$/);
-    if (m) { tell({ psTwitchChat: { login: m[1].toLowerCase(), name: tags['display-name'] || m[1], text: m[2].slice(0, 300) } }); return; }
+    if (m) {
+      const login = m[1].toLowerCase();
+      // the channel's owner or one of its moderators: Twitch's own tags, nobody in chat can set them
+      const mod = login === channel || tags.mod === '1' || /(^|,)(broadcaster|moderator)\//.test(tags.badges || '');
+      tell({ psTwitchChat: { login, name: tags['display-name'] || m[1], text: m[2].slice(0, 300), mod } });
+      return;
+    }
     if (/ 366 /.test(rest) || / ROOMSTATE /.test(rest)) { wait = 2000; state('joined'); }
   }
 

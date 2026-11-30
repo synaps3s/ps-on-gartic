@@ -139,7 +139,7 @@
 
     p.count = el('span', { class: 'aside' });
     p.players = el('div', { class: 'lb-players' });
-    keep = ps.gallery.section((k) => !s.get('streamer') || k.kind !== 'album' || passedSigns.has(k.sign));
+    keep = ps.gallery.section((k) => k.kind !== 'album' || ((!k.by || !ps.hidden.has(k.by)) && (!s.get('streamer') || passedSigns.has(k.sign))));
     p.keep = keep.node;
     const left = el('aside', { class: 'lb-left' },
       el('section', null, el('h2', null, ps.t('album.players'), p.count)),
@@ -282,7 +282,7 @@
   // ----- players and This game -----
 
   function drawPlayers() {
-    const key = JSON.stringify([st.users, st.viewers, st.bookNum, st.ended, st.pages.length, st.choosing, st.me]);
+    const key = JSON.stringify([st.users, st.viewers, st.bookNum, st.ended, st.pages.length, st.choosing, st.me, hiddenKey()]);
     if (key === keys.players) return;
     keys.players = key;
     p.count.textContent = ps.t('album.count', { n: st.users.length });
@@ -299,7 +299,8 @@
         u.away ? el('span', { class: 'lb-tag', title: ps.t('album.away.note') }, ps.t('album.away')) : null,
         u.blocked ? el('span', { class: 'lb-tag blocked', title: ps.t('player.blocked.note') }, ps.t('player.blocked')) : null,
         u.id === st.me ? el('span', { class: 'lb-tag' }, ps.t('lobby.you')) : null,
-        u.host ? el('span', { class: 'lb-crown', title: ps.t('lobby.host') }, icon('crown')) : null);
+        u.host ? el('span', { class: 'lb-crown', title: ps.t('lobby.host') }, icon('crown')) : null,
+        u.id !== st.me ? ps.ui.hideButton(u.nick) : null);
     });
     const late = st.viewers.length ? [
       el('div', { class: 'al-sub' }, el('b', null, ps.t('album.late')), el('small', null, ps.t('album.late.note'))),
@@ -413,7 +414,7 @@
   function drawCaption() {
     const c = current();
     const sl = slots();
-    const key = JSON.stringify([c, sl.map((x) => (x ? x.id + ':' + (x.data ? 1 : 0) : 0)), st.ended, !!view, s.get('translate'), st.voice, st.bookNum, words.size, st.gated && st.queue.length, privateWindow.isOpen()]);
+    const key = JSON.stringify([c, sl.map((x) => (x ? x.id + ':' + (x.data ? 1 : 0) : 0)), st.ended, !!view, s.get('translate'), st.voice, st.bookNum, words.size, st.gated && st.queue.length, privateWindow.isOpen(), hiddenKey(), skipped.size]);
     if (key === keys.caption) return;
     keys.caption = key;
     if (!c && st.gated) {
@@ -432,7 +433,7 @@
       page = ps.t('album.cap.page', { n: c.slot + 1, of: st.total });
       if (drawing) {
         const before = sl[c.slot - 1];
-        line = before && typeof before.data === 'string' ? ps.t('album.cap.had', { text: said(before.data) })
+        line = before && typeof before.data === 'string' ? (unseen(before) ? ps.t('album.cap.hadHidden') : ps.t('album.cap.had', { text: said(before.data) }))
           : c.slot === 0 ? ps.t('album.cap.firstDrawing') : ps.t('album.cap.hadLater');
       } else line = c.slot === 0 ? ps.t('album.cap.first') : ps.t('album.cap.describes', { n: c.slot });
     }
@@ -460,7 +461,7 @@
 
   function drawStrip() {
     const sl = slots(), c = current(), lv = live(), next = nextSlot();
-    const key = JSON.stringify([sl.map((x) => (x ? x.id + ':' + (x.data ? 1 : 0) + (x.active === false ? 'e' : '') : 0)), c, lv, st.ended, st.coming, st.automatic, st.host, !!st.animationItem, !!st.resultItem, words.size, st.gated ? [...st.held] : 0, skipped.size]);
+    const key = JSON.stringify([sl.map((x) => (x ? x.id + ':' + (x.data ? 1 : 0) + (x.active === false ? 'e' : '') : 0)), c, lv, st.ended, st.coming, st.automatic, st.host, !!st.animationItem, !!st.resultItem, words.size, st.gated ? [...st.held] : 0, skipped.size, hiddenKey()]);
     if (key === keys.strip) return;
     keys.strip = key;
     const tiles = sl.map((item, i) => {
@@ -471,6 +472,7 @@
         return el('div', { class: 'al-tile later' }, head, el('span', { class: 't-wait' }, wait));
       }
       const pic = skipped.has(keyOf(item)) ? el('span', { class: 't-pic text' }, ps.t('album.stream.skippedShort'))
+        : veiled(item) ? el('span', { class: 't-pic text' }, ps.t('album.hidden.short'))
         : item.type === B().TYPE.drawing && item.data
         ? el('span', { class: 't-pic' }, el('img', { src: thumb(item), alt: '' }))
         : el('span', { class: 't-pic text' }, typeof item.data === 'string' ? said(item.data) : item.active === false ? ps.t('album.empty') : '');
@@ -516,12 +518,12 @@
     const c = current();
     const sl = slots();
     const item = c && c.slot !== undefined ? sl[c.slot] : null;
-    const key = st.bookNum + '|' + JSON.stringify(c) + '|' + (item ? item.id + ':' + (item.data ? 1 : 0) : '') + '|' + (c && c.extra ? JSON.stringify([st.animation, st.resultType]) : '');
+    const key = st.bookNum + '|' + JSON.stringify(c) + '|' + (item ? item.id + ':' + (item.data ? 1 : 0) + (veiled(item) ? 'v' : '') : '') + '|' + (c && c.extra ? JSON.stringify([st.animation, st.resultType]) : '');
     const box = p.stage.getBoundingClientRect();
     const size = Math.round(box.width) + 'x' + Math.round(box.height);
     if (shown && shown.key === key && shown.size === size) {
       // a skipped or blocked page keeps its note
-      if (item && item.type === B().TYPE.text && item.active !== false && !item.block && !skipped.has(keyOf(item))) drawText(shown.paper, item);
+      if (item && item.type === B().TYPE.text && item.active !== false && !item.block && !unseen(item)) drawText(shown.paper, item);
       return;
     }
     const resized = shown && shown.key === key;
@@ -543,7 +545,14 @@
     if (!item) return;
     if (skipped.has(keyOf(item))) {
       paper.classList.add('text');
-      paper.append(el('div', { class: 'said quiet' }, ps.t(skippedWords.has(keyOf(item)) ? 'album.stream.skippedWord' : 'album.stream.skipped')));
+      paper.append(el('div', { class: 'said quiet' }, skippedHidden.has(keyOf(item)) ? ps.t('album.stream.skippedHidden', { name: nick(item.user) })
+        : ps.t(skippedWords.has(keyOf(item)) ? 'album.stream.skippedWord' : 'album.stream.skipped')));
+      return;
+    }
+    if (veiled(item)) {
+      paper.classList.add('text');
+      paper.append(el('div', { class: 'said quiet' }, ps.t('album.hidden.page', { name: nick(item.user) })),
+        el('button', { class: 'btn line', title: ps.t('album.hidden.show.note'), onclick: (e) => { e.stopPropagation(); revealed.add(keyOf(item)); store(); keys = {}; update(); } }, icon('eye'), ps.t('album.hidden.show')));
       return;
     }
     if (item.active === false || item.block) {
@@ -566,7 +575,7 @@
     if (resized) { shown.player.end(); if (progress < 1) shown.player.play(); return; }
     // a new drawing on show: who had to draw what, then the replay; looking back: straight away
     const before = sl[c.slot - 1];
-    if (arrived && !view && s.get('introReplay') && before && typeof before.data === 'string') {
+    if (arrived && !view && s.get('introReplay') && before && typeof before.data === 'string' && !unseen(before)) {
       const card = el('div', { class: 'al-intro' },
         el('small', null, ps.t(item.user && item.user.id === st.me ? 'album.intro.you' : 'album.intro.had', { name: nick(item.user) })),
         el('b', null, said(before.data)),
@@ -591,6 +600,13 @@
 
   // on stream: translated or not, with the banned words covered
   const said = (t) => ps.words.cover(textOf(t), t).text;
+
+  // a hidden player's page (features/hidden.js), till it's shown anyway: covered
+  const hiddenUser = (u) => !!u && !mine(u) && ps.hidden.has(u.nick);
+  const veiled = (item) => !!item && hiddenUser(item.user) && !revealed.has(keyOf(item));
+  // not to be read on stream: skipped, or veiled
+  const unseen = (item) => !!item && (skipped.has(keyOf(item)) || veiled(item));
+  const hiddenKey = () => JSON.stringify([ps.hidden.list().map((x) => x.name), revealed.size]);
 
   function drawText(paper, item) {
     const t = typeof item.data === 'string' ? item.data : '';
@@ -667,9 +683,10 @@
   // been put on stream lasts the game (every album, a reload of the tab) and goes at the next one.
 
   const STORE = 'ps-on-gartic:stream';
-  const passed = new Set(), skipped = new Set(), skippedWords = new Set();
+  const passed = new Set(), skipped = new Set(), skippedWords = new Set(), skippedHidden = new Set();
   const passedSigns = new Set(); // kept drawings (This game) that may show
-  const sets = { passed, skipped, skippedWords, passedSigns };
+  const revealed = new Set();    // pages of hidden players shown anyway, one by one
+  const sets = { passed, skipped, skippedWords, skippedHidden, passedSigns, revealed };
 
   function restore() {
     try {
@@ -703,18 +720,18 @@
   function gate(raw) {
     const k = (item) => keyIn(raw.bookNum, item);
     const arrived = (B().store().data.timeline || []).filter((x) => (x.type === B().TYPE.drawing || x.type === B().TYPE.text) && !x.load);
-    // a sentence with a banned word at the head of the queue goes by itself, skipped
-    if (s.get('wordsAlbumSkip')) {
-      const had = passed.size;
-      for (const x of arrived) {
-        if (passed.has(k(x))) continue;
-        if (typeof x.data !== 'string' || !ps.words.find(x.data)) break;
-        passed.add(k(x));
-        skipped.add(k(x));
-        skippedWords.add(k(x));
-      }
-      if (passed.size !== had) store();
+    // a sentence with a banned word, or a page of a hidden player, at the head of the queue goes
+    // by itself, skipped
+    const had = passed.size;
+    for (const x of arrived) {
+      if (passed.has(k(x))) continue;
+      const word = s.get('wordsAlbumSkip') && typeof x.data === 'string' && !!ps.words.find(x.data);
+      if (!word && !hiddenUser(x.user)) break;
+      passed.add(k(x));
+      skipped.add(k(x));
+      (word ? skippedWords : skippedHidden).add(k(x));
     }
+    if (passed.size !== had) store();
     const queue = arrived.filter((x) => !passed.has(k(x)));
     const onStream = arrived.filter((x) => passed.has(k(x)));
     const pages = raw.pages.filter((x) => passed.has(k(x)));
@@ -725,68 +742,50 @@
       ended: raw.ended && !queue.length, animationItem: extrasOn ? raw.animationItem : null, resultItem: extrasOn ? raw.resultItem : null };
   }
 
-  // a window of its own (Document Picture-in-Picture, else a popup): capturing the tab or the
-  // window for the stream leaves it out. It shows the next page waiting, to show or skip.
+  // your own window (interface/only-you.js): the next page waiting, to show or skip
   const privateWindow = (() => {
-    let win = null, box = null, drawn = '';
-    const css = (light) => `
-      body { margin: 0; font: 15px/1.4 "Atkinson Hyperlegible Next", system-ui, sans-serif; background: ${light ? '#fafafa' : '#383838'}; color: ${light ? '#1b1b1b' : '#f1f1f1'}; }
-      header { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; background: ${light ? '#f0f0f0' : '#2c2c2c'}; font-weight: 700; font-size: 14px; }
-      header span { margin-left: auto; font-weight: 400; opacity: .7; }
-      main { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
-      .what { font-size: 13.5px; opacity: .8; }
-      .pic { width: 100%; aspect-ratio: 1516 / 848; background: #fff; border-radius: 3px; display: flex; align-items: center; justify-content: center; overflow: hidden; color: #1b1b1b; font-size: 18px; font-weight: 600; text-align: center; padding: 0 6%; box-sizing: border-box; }
-      .pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
-      .row { display: flex; gap: 6px; }
-      button { flex: 1; height: 34px; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; border: 1px solid ${light ? '#bcbcbc' : '#474747'}; background: ${light ? '#fff' : '#262626'}; color: inherit; }
-      button.main { background: ${light ? '#1b1b1b' : '#f1f1f1'}; color: ${light ? '#fff' : '#161616'}; border: 0; font-weight: 700; }
-      .empty { padding: 16px 12px; font-size: 13.5px; opacity: .8; }`;
-    async function open() {
-      try {
-        win = window.documentPictureInPicture ? await window.documentPictureInPicture.requestWindow({ width: 420, height: 390 }) : window.open('', 'ps-on-gartic-stream', 'width=420,height=390');
-      } catch (e) { ps.log.warn('album', 'Could not open the streamer window: ' + e.message); win = null; }
-      if (!win) return;
-      const d = win.document;
-      d.title = ps.t('album.stream.window.title');
-      const style = d.createElement('style');
-      style.textContent = css(ps.themes.isLight());
-      d.head.append(style);
-      box = d.createElement('div');
-      d.body.replaceChildren(box);
-      win.addEventListener('pagehide', () => { win = null; box = null; keys.caption = ''; update(); });
-      drawn = '';
-      keys.caption = '';
-      update();
-    }
-    function close() { if (win) win.close(); win = null; box = null; }
-    function draw() {
-      if (!box || !st) return;
-      const q = st.gated ? st.queue : [];
-      const item = q[0];
-      const key = JSON.stringify([q.length, item && keyOf(item), item && (item.data ? 1 : 0), s.get('translate'), words.size, ps.i18n.current()]);
-      if (key === drawn) return;
-      drawn = key;
-      const d = box.ownerDocument;
-      const n = (tag, cls, ...kids) => { const x = d.createElement(tag); if (cls) x.className = cls; x.append(...kids.filter((k) => k !== null)); return x; };
-      const head = n('header', null, ps.t('album.stream.onlyYou'), n('span', null, q.length ? ps.t('album.stream.count', { n: q.length }) : ps.t('album.stream.none')));
-      if (!item) { box.replaceChildren(head, n('div', 'empty', ps.t('album.stream.empty'))); return; }
-      const slot = [...st.held][0];
-      const drawing = item.type === B().TYPE.drawing;
-      let pic;
-      if (drawing && Array.isArray(item.data)) {
-        const img = d.createElement('img');
-        img.src = picture(item, 0.5).toDataURL('image/png');
-        pic = n('div', 'pic', img);
-      } else pic = n('div', 'pic', item.active === false ? ps.t('album.empty') : typeof item.data === 'string' ? textOf(item.data) : '');
-      const skip = n('button', null, ps.t('album.stream.skip'));
-      const show = n('button', 'main', ps.t('album.stream.show'));
-      skip.onclick = () => pass(true);
-      show.onclick = () => pass(false);
-      box.replaceChildren(head, n('main', null,
-        n('div', 'what', ps.t(drawing ? 'album.stream.next.drew' : 'album.stream.next.wrote', { n: slot + 1, name: rawNick(item.user) })),
-        pic, n('div', 'row', skip, show)));
-    }
-    return { toggle: () => (win ? close() : open()), close, draw, isOpen: () => !!win };
+    const source = {
+      key: () => {
+        const q = st && st.gated ? st.queue : [];
+        const item = q[0];
+        return JSON.stringify([q.length, item && keyOf(item), item && (item.data ? 1 : 0), s.get('translate'), words.size, ps.i18n.current()]);
+      },
+      nodes: (n, d) => {
+        const q = st.gated ? st.queue : [];
+        const item = q[0];
+        const head = n('header', null, ps.t('album.stream.onlyYou'), n('span', null, q.length ? ps.t('album.stream.count', { n: q.length }) : ps.t('album.stream.none')));
+        if (!item) return [head, n('div', 'empty', ps.t('album.stream.empty'))];
+        const slot = [...st.held][0];
+        const drawing = item.type === B().TYPE.drawing;
+        let pic;
+        if (drawing && Array.isArray(item.data)) {
+          const img = d.createElement('img');
+          img.src = picture(item, 0.5).toDataURL('image/png');
+          pic = n('div', 'pic', img);
+        } else pic = n('div', 'pic', item.active === false ? ps.t('album.empty') : typeof item.data === 'string' ? textOf(item.data) : '');
+        const skip = n('button', null, ps.t('album.stream.skip'));
+        const show = n('button', 'main', ps.t('album.stream.show'));
+        skip.onclick = () => pass(true);
+        show.onclick = () => pass(false);
+        // all of theirs, this one and the next ones (features/hidden.js)
+        let hideAll = null;
+        if (item.user && !mine(item.user)) {
+          hideAll = n('button', 'quiet', ps.t('album.stream.hidePlayer', { name: rawNick(item.user) }));
+          hideAll.onclick = () => ps.hidden.add(item.user.nick);
+        }
+        return [head, n('main', null,
+          n('div', 'what', ps.t(drawing ? 'album.stream.next.drew' : 'album.stream.next.wrote', { n: slot + 1, name: rawNick(item.user) })),
+          pic, n('div', 'row', skip, show), hideAll)];
+      },
+    };
+    const W = () => ps.onlyYou;
+    return {
+      toggle: () => W().toggle(),
+      close: () => W().close(),
+      isOpen: () => W().isOpen(),
+      // only while the album is on screen, in streamer mode
+      draw: () => { if (st && st.gated && root && !root.classList.contains('hidden')) W().use(source); else W().drop(source); },
+    };
   })();
 
   function pass(skip) {
@@ -836,12 +835,15 @@
     const was = !root.classList.contains('hidden');
     root.classList.toggle('hidden', !visible);
     if (was !== visible) ps.gallery.update();
-    if (!visible) { if (was) stopShown(); return; }
+    if (!visible) { if (was) { stopShown(); privateWindow.draw(); } return; }
     update();
   }
 
   ps.on('album-page', () => setTimeout(tick, 0));
   ps.on('kept', () => { if (on() && keep) keep.draw(true); });
+  ps.on('hidden', () => { keys = {}; if (keep) keep.draw(true); tick(); });
+  // opened or closed: the button that says so
+  ps.on('only-you', () => { keys.caption = ''; tick(); });
   ps.on('settings', (k) => {
     if (k === 'streamer' && !s.get('streamer')) privateWindow.close();
     if (['studioAlbum', 'introReplay', 'translate', 'theme', 'streamer', '*'].includes(k) || k.startsWith('words')) { keys = {}; if (shown) shown.textKey = ''; tick(); }

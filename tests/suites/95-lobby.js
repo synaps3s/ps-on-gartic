@@ -156,7 +156,7 @@ module.exports = {
     t.eq(await g.ps(() => document.documentElement.classList.contains('ps-lobby')), true, 'Gartic\'s hidden underneath');
     t.ok((await g.page.locator('.lobby-screen .lb-players').innerText()).includes('sad'), 'the players');
     // first run reads rule names from Gartic's Custom tab, then goes back
-    t.eq(await g.page.locator('.lobby-screen .lb-tile').count(), 4, 'Gartic\'s games');
+    t.eq(await g.page.locator('.lobby-screen .lb-tile').count(), 5, 'Gartic\'s games, and Custom');
     t.eq(await g.page.locator('.lobby-screen .lb-rule').count(), 9, 'all the rules, the switches too');
     t.eq(await g.ps(() => [__lobby.tab, __lobby.mode]), [1, 1], 'Gartic back on its Presets tab, Normal untouched');
     await g.ps(() => {
@@ -172,7 +172,7 @@ module.exports = {
       sr.querySelector('.lb-tiles').style.width = '480px';
       return [...sr.querySelectorAll('.lb-tile')].map((t) => { const b = t.getBoundingClientRect(); return Math.round(b.width) + 'x' + Math.round(b.height) + '@' + Math.round(b.top); });
     });
-    t.ok(sizes.length === 4 && new Set(sizes.map((x) => x.split('@')[0])).size === 1 && new Set(sizes.map((x) => x.split('@')[1])).size === 2, 'every tile the same size, row after row: ' + sizes.join(' '));
+    t.ok(sizes.length === 5 && new Set(sizes.map((x) => x.split('@')[0])).size === 1 && new Set(sizes.map((x) => x.split('@')[1])).size === 3, 'every tile the same size, row after row: ' + sizes.join(' '));
     await g.ps(() => { const sr = [...document.querySelectorAll('*')].map((e) => e.shadowRoot).find((r) => r && r.querySelector('.lb-tiles')); sr.querySelector('.lb-tiles').style.width = ''; });
     await g.page.click('.lobby-screen .lb-tile:has-text("Masterpiece")');
     await g.page.waitForTimeout(800);
@@ -197,7 +197,7 @@ module.exports = {
     await g.ps(() => { PsOnGartic.settings.set('language', 'it'); PsOnGartic.i18n.use('it'); });
     await g.page.waitForTimeout(800);
     t.ok((await g.page.locator('.lobby-screen .lb-players').innerText()).includes('sad'), 'the players, after changing language');
-    t.eq(await g.page.locator('.lobby-screen .lb-tile').count(), 4, 'the games, after changing language');
+    t.eq(await g.page.locator('.lobby-screen .lb-tile').count(), 5, 'the games, after changing language');
   },
 
   'Gartic\'s lobby under ours: out of sight and out of reach, but its text reads as on screen': async (t) => {
@@ -257,7 +257,39 @@ module.exports = {
     await g.page.waitForTimeout(800);
     t.eq(await g.ps(() => [__lobby.tab, __lobby.mode, __lobby.speed, __lobby.first, __lobby.visible]), [2, 0, 4, 3, 2], 'Gartic took all three');
     t.ok((await shown(g, 'Time')).includes('Dynamic') && (await shown(g, 'Task flow')).includes('Only drawings'), 'our lobby shows them');
-    t.ok((await g.page.locator('.lobby-screen .lb-title b').innerText()).includes('with your changes'), 'and says the rules are changed');
+    // Normal was picked: these rules aren't Normal's with changes, they're custom
+    t.eq(await g.page.locator('.lobby-screen .lb-title b').innerText(), 'Custom settings', 'the title is Gartic\'s Custom, not "Normal, with your changes"');
+    t.eq(await g.page.locator('.lobby-screen .lb-tile.on').innerText().then((x) => x.split('\n')[0]), 'Custom settings', 'and its tile is the picked one');
+    t.eq(await g.page.locator('.lobby-screen .lb-right button:has-text("Back to the rules of")').isVisible(), false, 'no game to go back to');
+  },
+
+  'the Custom tile: Gartic\'s Custom tab with the rules as they are, and our changes there stay custom': async (t) => {
+    const g = t.page(await clean());
+    await setup(g, { real: true });
+    t.eq(await g.page.locator('.lobby-screen .lb-tile').count(), 5, 'Gartic\'s four games and Custom');
+    await g.page.click('.lobby-screen .lb-tile:has-text("Masterpiece")');
+    await g.page.waitForTimeout(800);
+    await g.page.click('.lobby-screen .lb-tile:has-text("Custom settings")');
+    await g.page.waitForTimeout(1200);
+    t.eq(await g.ps(() => [__lobby.tab, __lobby.mode, __lobby.speed, __lobby.turns]), [2, 20, 7, 6], 'Gartic\'s Custom tab, Masterpiece\'s rules untouched');
+    t.eq(await g.page.locator('.lobby-screen .lb-title b').innerText(), 'Custom settings', 'the title says Custom');
+    t.ok((await g.page.locator('.lobby-screen .lb-tile.on').innerText()).startsWith('Custom settings'), 'its tile picked');
+    await choose(g, 'Time', 'Fast');
+    t.eq(await g.ps(() => [__lobby.tab, __lobby.mode, __lobby.speed]), [2, 0, 3], 'a rule changed there');
+    t.eq(await g.page.locator('.lobby-screen .lb-title b').innerText(), 'Custom settings', 'still Custom, not Masterpiece with changes');
+    await g.page.click('.lobby-screen .lb-tile:has-text("Normal")');
+    await g.page.waitForTimeout(1500);
+    t.eq(await g.ps(() => [__lobby.tab, __lobby.mode]), [1, 1], 'a game picked again, through "Discard?"');
+    t.eq(await g.page.locator('.lobby-screen .lb-title b').innerText(), 'Normal', 'and its name is back');
+    await choose(g, 'Turns', '5 turns');
+    t.eq(await g.page.locator('.lobby-screen .lb-title b').innerText(), 'Normal, with your changes', 'changed here from a game: that game, with your changes');
+    await g.ps(() => {
+      const sel = document.querySelector('.lobby select[name=speed]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, '4');
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await g.page.waitForTimeout(1200);
+    t.eq(await g.page.locator('.lobby-screen .lb-title b').innerText(), 'Custom settings', 'then changed from somewhere else: Custom');
   },
 
   'the host removes a player from their row, through Gartic\'s own Kick?': async (t) => {
@@ -289,6 +321,18 @@ module.exports = {
     await g.page.waitForTimeout(800);
     t.eq(await g.page.locator('.lobby-screen .lb-player.blocked:has-text("rossa") .lb-tag.blocked').innerText(), 'Blocked', 'red, and says why');
     t.eq(await g.page.locator('.lobby-screen .lb-player.blocked').count(), 1, 'only that one');
+  },
+
+  'a player hidden from the stream from their row, and back': async (t) => {
+    const g = t.page(await clean());
+    await setup(g);
+    await g.page.click('.lobby-screen .lb-player:has-text("sad") .lb-hide');
+    await g.page.waitForTimeout(400);
+    t.eq(await g.ps(() => PsOnGartic.hidden.has('sad')), true, 'hidden');
+    t.ok((await g.page.locator('.lobby-screen .lb-player:has-text("sad")').innerText()).includes('Hidden'), 'and the row says so');
+    await g.page.click('.lobby-screen .lb-player:has-text("sad") .lb-hide');
+    await g.page.waitForTimeout(400);
+    t.eq(await g.ps(() => PsOnGartic.hidden.has('sad')), false, 'back on stream');
   },
 
   'stream: players who wrote the word in the Twitch chat turn green, the others red': async (t) => {

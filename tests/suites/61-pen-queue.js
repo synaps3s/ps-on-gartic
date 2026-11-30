@@ -40,7 +40,8 @@ const spaceKeys = () => {
   });
   window.addEventListener('keyup', (e) => { if (e.keyCode === 32) { pan.h = false; box().style.cursor = ''; } });
 };
-// put over pen/engine.js's own catch of the mousedown, so the engine calls this one too
+// put over pen/engine.js's own catch of the mousedown, so the engine calls this one too. As in
+// pages/draw: "grabbing" while it moves, and "grab" put back on mouseup, Space held or not
 const panOnMousedown = () => {
   const pan = window.__pan;
   const add = EventTarget.prototype.addEventListener, remove = EventTarget.prototype.removeEventListener;
@@ -50,8 +51,8 @@ const panOnMousedown = () => {
       const own = fn;
       fn = function (t) {
         if (!(pan.h && pan.zoom !== 1)) return own.call(this, t);
-        const move = (e) => { pan.x -= e.movementX; pan.moved++; if (Number.isNaN(pan.x)) pan.nan = true; };
-        const up = () => { remove.call(document, 'mousemove', move); remove.call(document, 'mouseup', up); };
+        const move = (e) => { pan.x -= e.movementX; pan.moved++; if (Number.isNaN(pan.x)) pan.nan = true; this.style.cursor = 'grabbing'; };
+        const up = () => { this.style.cursor = 'grab'; remove.call(document, 'mousemove', move); remove.call(document, 'mouseup', up); };
         document.addEventListener('mousemove', move);
         document.addEventListener('mouseup', up);
       };
@@ -186,6 +187,32 @@ module.exports = {
       t.eq([r.spaces, r.nan, r.n], [1, false, before], how + ': Gartic panned, no line from the middle button');
       t.ok(r.moved > 0, how + ': the paper moved');
       if (how === 'sending') t.eq(await sizes(g), TAPERED, 'the line went out whole after the pan');
+      await g.close();
+    }
+  },
+
+  'after a pan with the middle button, or with Space let go first, the hand goes and the pen draws with pressure': async (t) => {
+    for (const how of ['middle', 'space first']) {
+      const g = t.page(await openPanning());
+      await g.ps(() => PsOnGartic.zoom.zoomIn());
+      await g.page.waitForTimeout(300);
+      if (how === 'middle') await drag(g, [380, 300], [500, 340], { steps: 8, button: 'middle' });
+      else {
+        const p = await paper(g);
+        await g.page.keyboard.down('Space');
+        await g.page.mouse.move(p.x + 380, p.y + 300);
+        await g.page.mouse.down();
+        await g.page.mouse.move(p.x + 480, p.y + 330, { steps: 6 });
+        await g.page.keyboard.up('Space');
+        await g.page.mouse.up();
+      }
+      await g.page.waitForTimeout(300);
+      t.eq(await g.ps(() => [document.querySelector('.drawingContainer').style.cursor, PsOnGartic.pen.panning()]), ['', false], how + ': the hand is gone, no pan left on');
+      const p = await paper(g);
+      await penStroke(g, [p.x + 100, p.y + 150], [p.x + 600, p.y + 250], [0.3, 0.5, 0.8, 1, 1, 1, 0.8, 0.5, 0.3]);
+      await idle(g);
+      const pen = await sizes(g);
+      t.ok(pen.length >= 3 && new Set(pen).size > 1, how + ': the pen stroke, with pressure: ' + pen.join(' '));
       await g.close();
     }
   },

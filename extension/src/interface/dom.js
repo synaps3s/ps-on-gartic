@@ -145,5 +145,14 @@
     return b;
   }
 
-  ps.ui = { el, icon, mount, soundButton, ink, picker, showList, closeList, frame: () => frame, host: () => host };
+  // a player's row: hidden from the stream or not (features/hidden.js), and the switch
+  function hideButton(nick) {
+    const on = ps.hidden.has(nick);
+    const label = ps.t(on ? 'hidden.show' : 'hidden.hide', { name: nick });
+    return el('span', { class: 'lb-hidebox' },
+      on ? el('span', { class: 'lb-tag hidden-tag', title: ps.t('hidden.tag.note') }, ps.t('hidden.tag')) : null,
+      el('button', { class: 'btn square small lb-hide' + (on ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(on), onclick: (e) => { e.stopPropagation(); ps.hidden.toggle(nick); } }, icon(on ? 'eyeOff' : 'eye')));
+  }
+
+  ps.ui = { el, icon, mount, soundButton, hideButton, ink, picker, showList, closeList, frame: () => frame, host: () => host };
 })();

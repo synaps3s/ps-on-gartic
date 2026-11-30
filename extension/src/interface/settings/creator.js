@@ -13,6 +13,16 @@
 
   // the connection's state as it changes (only that: chat lines would redraw it under your typing)
   ps.on('creator-state', () => { if (ps.settingsWindow.isOpen() && ps.settingsWindow.section() === 'creator') ps.windows.refresh(); });
+  ps.on('hidden', () => { if (ps.settingsWindow.isOpen() && ps.settingsWindow.section() === 'creator') ps.windows.refresh(); });
+
+  // players hidden from the stream (features/hidden.js), each with its way back
+  function hiddenList() {
+    const list = ps.hidden.list();
+    if (!list.length) return el('p', { class: 'explain' }, ps.t('hidden.none'));
+    return el('div', { class: 'cr-hidden' }, ...list.map((x) => el('div', { class: 'inline cr-hidden-row' },
+      el('b', null, x.name), el('small', { class: 'muted' }, ps.t('hidden.by.' + x.by)),
+      el('button', { class: 'btn line small', onclick: () => ps.hidden.remove(x.name) }, icon('eye'), ps.t('hidden.back')))));
+  }
 
   ps.settingsWindow.add({
     id: 'creator', icon: 'stream', title: 'settings.creator',
@@ -35,6 +45,12 @@
           f.row(ps.t('creator.votes.on'), ps.t('creator.votes.on.note'), f.toggle('chatVotes', ps.t('creator.votes.on')))),
         f.group(ps.t('creator.phrases'),
           f.row(ps.t('creator.phrases.on'), ps.t('creator.phrases.on.note'), f.toggle('chatPhrases', ps.t('creator.phrases.on')))),
+        f.group(ps.t('creator.stream'),
+          f.row(ps.t('cover.on'), ps.t('cover.on.note'), f.toggle('streamCover', ps.t('cover.on'))),
+          f.row(ps.t('hidden.chat'), ps.t('hidden.chat.note'), f.toggle('chatHide', ps.t('hidden.chat'))),
+          f.row(ps.t('hidden.title', { n: ps.hidden.list().length }), ps.t('hidden.note'),
+            el('button', { class: 'btn line small', disabled: !ps.hidden.list().length, onclick: () => ps.hidden.clear() }, icon('eye'), ps.t('hidden.clear'))),
+          hiddenList()),
         el('p', { class: 'explain' }, ps.t('creator.privacy')),
       ];
     },

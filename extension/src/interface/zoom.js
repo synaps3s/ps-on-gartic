@@ -44,22 +44,44 @@
     changed();
   }, { capture: true, passive: true });
 
-  // middle-button drag pans (holds Space)
+  // middle-button drag pans (holds Space). Gartic ends a pan on its own mouseup by putting its
+  // hand cursor back ("grab", pages/draw) and takes it off on Space's keyup: so Space is let go
+  // after that mouseup. Let go before it, the hand stayed on and the pen took it for a pan
+  let letGo = 0;
   window.addEventListener('mousedown', (e) => {
     if (!e.isTrusted || ps.classic() || e.button !== 1 || zoom <= MIN || !e.target.closest || !e.target.closest('.draw .core')) return;
     e.preventDefault();
+    letGo++;
+    if (!middle && !hand) key('keydown', 32);
     middle = true;
-    if (!hand) key('keydown', 32);
   }, true);
-  window.addEventListener('mouseup', (e) => {
-    if (!middle || e.button !== 1) return;
-    middle = false;
-    if (!hand) key('keyup', 32);
-  }, true);
+  function releaseMiddle() {
+    if (!middle) return;
+    const t = ++letGo;
+    setTimeout(() => {
+      if (t !== letGo) return;
+      middle = false;
+      if (!hand) key('keyup', 32);
+      unstick();
+    }, 0);
+  }
+  window.addEventListener('mouseup', (e) => { if (e.button === 1) releaseMiddle(); else setTimeout(unstick, 0); }, true);
+  // let go outside the window: no mouseup came, the next move says so
+  window.addEventListener('pointermove', (e) => { if (middle && e.isTrusted && !(e.buttons & 4)) releaseMiddle(); }, true);
+
+  // Space let go before the mouse button: Gartic's mouseup puts its hand back all the same, and
+  // there it would stay. Taken off once nothing holds Space
+  let space = false; // the real key
+  for (const type of ['keydown', 'keyup']) window.addEventListener(type, (e) => { if (e.isTrusted && e.keyCode === 32) space = type === 'keydown'; }, true);
+  window.addEventListener('blur', () => { space = false; releaseMiddle(); });
+  function unstick() {
+    if (space || hand || middle || (ps.pen && ps.pen.panning && ps.pen.panning())) return;
+    for (const x of document.querySelectorAll('.draw [style*="cursor"]')) if (x.style.cursor === 'grab') x.style.cursor = '';
+  }
 
   // Gartic resets zoom each turn
   ps.on('turn', () => { zoom = 1; hand = false; changed(); });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && hand && !ps.elsewhere(e)) setHand(false); }, true);
 
-  ps.zoom = { zoomIn, zoomOut, whole, setHand, level: () => zoom, hand: () => hand };
+  ps.zoom = { zoomIn, zoomOut, whole, setHand, level: () => zoom, hand: () => hand, middle: () => middle };
 })();

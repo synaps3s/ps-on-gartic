@@ -72,6 +72,27 @@ module.exports = {
     t.eq(await ok(), false, 'another room, where ids start again: red');
   },
 
+  'the chat hides from the stream: !hideme for yourself, !hide and !unhide for the channel and its moderators': async (t) => {
+    const g = t.page(await open());
+    const say = (m) => g.ps((x) => PsOnGartic.creator.hear(x), m);
+    const has = (n) => g.ps((x) => PsOnGartic.hidden.has(x), n);
+    await say({ login: 'esprit', name: 'Esprit', text: '!hideme' });
+    t.eq([await has('esprit'), await g.ps(() => PsOnGartic.hidden.by('esprit'))], [true, 'self'], '!hideme: hidden, by themselves');
+    await say({ login: 'troll', name: 'troll', text: '!hide sad' });
+    t.eq(await has('sad'), false, 'a viewer can\'t hide someone else');
+    await say({ login: 'modguy', name: 'ModGuy', text: '!hide @Sad', mod: true });
+    t.eq([await has('sad'), await g.ps(() => PsOnGartic.hidden.by('sad'))], [true, 'chat'], 'a moderator can');
+    await say({ login: 'sad', name: 'sad', text: '!unhideme' });
+    t.eq(await has('sad'), true, '!unhideme undoes only what you did yourself');
+    await say({ login: 'esprit', name: 'Esprit', text: '!unhideme' });
+    t.eq(await has('esprit'), false, 'and that it does');
+    await say({ login: 'modguy', name: 'ModGuy', text: '!unhide sad', mod: true });
+    t.eq(await has('sad'), false, '!unhide from a moderator');
+    await g.ps(() => PsOnGartic.settings.set('chatHide', false));
+    await say({ login: 'esprit', name: 'Esprit', text: '!hideme' });
+    t.eq(await has('esprit'), false, 'off in Settings: the chat hides nobody');
+  },
+
   'the chat on stream: banned words covered in its phrases and names, and such a phrase can\'t be used': async (t) => {
     const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ creator: true, twitchChannel: 'somechannel', chatPhrases: true, verifyOn: true, verifyWord: 'banana', wordsOn: true, wordsMine: ['badword'] }) } }));
     await g.ps(() => {

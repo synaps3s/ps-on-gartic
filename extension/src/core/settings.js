@@ -46,6 +46,7 @@
     brush: 'pen',               // an id in pen/brushes.js
     layer: 'drawing',           // 'drawing' (sent), 'sketch' (local only) or a waiting layer's id
     layers: [],                 // features/layers.js, bottom to top: { id, name, shown }
+    drawingAt: 0,               // waiting layers under Drawing (0: Drawing at the bottom)
     sketchShown: true,
     sketchOpacity: 6,
     sketchColour: '#3d7bf0',
@@ -68,6 +69,7 @@
     verifyWord: '',
     chatVotes: true,
     chatPhrases: true,
+    chatHide: true,             // features/hidden.js: !hideme, and !hide / !unhide for the channel's moderators
     creatorFolded: false,
     introLength: 'medium',      // how much of the album's replay it takes: 'short', 'medium', 'long'
     introName: true,            // "Drawn by <you>" in the intro
@@ -81,6 +83,7 @@
     customPalettes: [],
     customThemes: [],           // interface/themes.js; theme can also be one of their ids
     streamer: false,            // interface/album-screen.js: album pages wait until you put them on stream
+    streamCover: false,         // what you get in a turn (the sentence to draw, the drawing to describe) comes covered
     // features/words.js, Settings › Words
     wordsOn: true,
     wordsLists: {},             // language -> on; unset: only the language Gartic is in

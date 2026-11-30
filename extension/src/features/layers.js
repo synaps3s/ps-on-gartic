@@ -1,6 +1,9 @@
 // Waiting layers. Gartic draws pieces in the order they arrive, so nothing can go under what's
 // already sent: what you draw on a waiting layer stays on your screen and goes out on top of
 // everything, at Done, when you send it, or by itself before the time runs out.
+// Drawing can sit among them. While a layer under it waits, what you draw on Drawing waits too
+// (Drawing's part, kept like a layer's), and the stack goes out bottom first. What's already
+// sent stays under everything.
 
 (() => {
   const ps = window.PsOnGartic;
@@ -11,26 +14,48 @@
   const PER_LINE = 9;        // pieces of a tapered line still in the pen's queue, at most
   const UPLOAD = 128 * 1024; // bytes a second: big fills wait for a slow upload (gartic/socket.js)
   const KEPT = ['pen', 'lin', 'reb', 'ellb', 'rec', 'ell'];
+  const DRAWING = 'drawing';
+  const NOTICE_MS = 5000;
 
-  // this turn's pieces by layer id; outgoing: sent but not yet drawn by Gartic
+  // this turn's pieces by layer id, Drawing's part too; outgoing: sent but not yet drawn by Gartic
   const content = new Map();
   // undo steps of all layers, oldest first: added pieces { id, n, first, mark } or an edit { id, kind, before, mark }
   let steps = [];
   let redo = [];  // { id, pieces } or { id, kind, after }
-  let drawing = null; // { id, piece } being drawn
-  let sending = false;
+  let stroke = null; // { id, piece } being drawn
+  const going = new Set(); // sends on their way
+  let noticeUntil = 0;
 
   const list = () => s.get('layers');
-  const byId = (id) => list().find((l) => l.id === id) || null;
+  // Drawing among the waiting layers, bottom to top
+  function stack() {
+    const all = list().slice();
+    all.splice(Math.max(0, Math.min(all.length, Math.floor(s.get('drawingAt')))), 0, { id: DRAWING, name: ps.t('layer.drawing'), shown: true });
+    return all;
+  }
+  function setStack(all) {
+    s.set('drawingAt', Math.max(0, all.findIndex((l) => l.id === DRAWING)));
+    s.set('layers', all.filter((l) => l.id !== DRAWING));
+  }
+  const byId = (id) => stack().find((l) => l.id === id) || null;
+  const below = () => { const all = stack(); return all.slice(0, all.findIndex((l) => l.id === DRAWING)); };
   // version: bumped when the pieces change, for the cached picture
   const data = (id) => {
     if (!content.has(id)) content.set(id, { pieces: [], outgoing: [], version: 0, cache: null, cacheKey: '' });
     return content.get(id);
   };
   const changed = (id) => { data(id).version++; };
-  const active = () => byId(s.get('layer'));
+  // the waiting layer picked
+  const active = () => list().find((l) => l.id === s.get('layer')) || null;
   const count = (l) => (l.shown ? data(l.id).pieces.length : 0);
-  const waitingPieces = () => list().reduce((n, l) => n + count(l), 0);
+  const waitingPieces = () => stack().reduce((n, l) => n + count(l), 0);
+  // pieces kept, or on their way to it in the pen's queue
+  const waits = (l) => data(l.id).pieces.length > 0 || ps.pen.queued(l.id) > 0;
+  // what you draw on Drawing waits while something shown under it does (it would land under that),
+  // and after it until what Drawing holds is out
+  const holds = () => !ps.classic() && (waits({ id: DRAWING }) || below().some((l) => l.shown && waits(l)));
+  // where pieces stay: the waiting layer picked, or Drawing while it holds
+  const picked = () => { const l = active(); return l ? l.id : s.get('layer') === DRAWING && holds() ? DRAWING : null; };
   const bytesOf = (d) => {
     if (d.bytesAt !== d.version) {
       d.bytes = 0;
@@ -65,8 +90,13 @@
 
   // the kept pieces are drawn once into a cache; the line being drawn goes on top every move
   function render(id) {
+    const d = data(id);
+    const fresh = !document.getElementById(canvasId(id));
+    // Drawing gets a canvas once it holds something
+    if (id === DRAWING && fresh && !d.pieces.length && !d.outgoing.length && !(stroke && stroke.id === id)) return;
     const ctx = ps.pen.overlay(canvasId(id));
     if (!ctx) return;
+    if (fresh) order();
     ctx.canvas.style.zIndex = '2';
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -74,7 +104,6 @@
     ctx.restore();
     const l = byId(id), p = ps.pen.paper();
     if (!l || !l.shown || !p) return;
-    const d = data(id);
     paint(ctx, p, d.outgoing);
     if (d.pieces.length) {
       const key = [ctx.canvas.width, ctx.canvas.height, p.rect.left, p.rect.top, p.unit, d.version].join('|');
@@ -92,30 +121,38 @@
       ctx.drawImage(d.cache, 0, 0);
       ctx.restore();
     }
-    if (drawing && drawing.id === id) paint(ctx, p, [drawing.piece]);
+    if (stroke && stroke.id === id) paint(ctx, p, [stroke.piece]);
     if (grab && grab.kind === 'move' && grab.id === id) paint(ctx, p, grab.pieces.map((pc) => shift(pc, grab.dx, grab.dy)));
   }
 
-  // canvases in stack order, removed ones dropped
+  // canvases in stack order
+  function order() {
+    const core = ps.gartic.core();
+    if (!core) return;
+    for (const l of stack()) {
+      const c = document.getElementById(canvasId(l.id));
+      if (c) core.appendChild(c);
+    }
+  }
+
+  // removed ones dropped
   function renderAll() {
     const core = ps.gartic.core();
+    const all = stack();
     if (core) {
-      const ids = new Set(list().map((l) => canvasId(l.id)));
+      const ids = new Set(all.map((l) => canvasId(l.id)));
       for (const c of [...core.querySelectorAll('canvas[id^="ps-layer-"]')]) if (!ids.has(c.id)) c.remove();
     }
-    for (const l of list()) {
-      render(l.id);
-      const c = document.getElementById(canvasId(l.id));
-      if (c && core) core.appendChild(c);
-    }
+    for (const l of all) render(l.id);
+    order();
   }
 
   // ----- what the pen engine calls -----
 
   const capture = {
     target() {
-      const l = active();
-      return l && ps.gartic.book() ? l.id : null;
+      const id = picked();
+      return id && ps.gartic.book() ? id : null;
     },
     piece(id, piece, seq) {
       const l = byId(id);
@@ -128,8 +165,8 @@
       ps.emit('layers');
     },
     preview(id, piece) {
-      const was = drawing && drawing.id;
-      drawing = piece ? { id, piece } : null;
+      const was = stroke && stroke.id;
+      stroke = piece ? { id, piece } : null;
       render(id);
       if (was && was !== id) render(was);
     },
@@ -144,6 +181,7 @@
         first = Math.min(first, st.first);
       }
       if (n) steps.push({ id, n, first, mark });
+      if (id === DRAWING) settle();
     },
     drop(id, n) {
       const d = data(id);
@@ -197,14 +235,19 @@
       ps.emit('layers');
     },
     forgetRedo() { redo = []; },
+    // they'd miss what waits: it goes first, Drawing's part with what's under it
     toLive() {
-      ps.log.info('layers', 'Eraser and bucket work on Drawing: switched to it');
-      s.set('layer', 'drawing');
+      if (active()) toDrawing();
+      if (!holds()) return;
+      ps.log.info('layers', 'The eraser and Gartic\'s bucket work on Gartic\'s paper: what waits under Drawing goes first, and what Drawing holds');
+      noticeUntil = performance.now() + NOTICE_MS;
+      setTimeout(() => ps.emit('layers'), NOTICE_MS + 50);
+      send(DRAWING, 'eraser or bucket');
     },
   };
   ps.pen.setCapture(capture);
 
-  // ----- select and move, on the waiting layer picked -----
+  // ----- select and move, on the waiting layer picked or Drawing's part -----
   // Click a piece or drag a box around some, then drag them; arrows nudge, Delete removes.
 
   let sel = null;  // { id, idx: Set of piece indexes }
@@ -323,7 +366,7 @@
       // nothing gets drawn with this tool
       e.preventDefault();
       e.stopImmediatePropagation();
-      const l = active(), at = paperAt(e);
+      const l = byId(picked()), at = paperAt(e);
       if (!l || !at) { ps.log.info('layers', 'Select and move works on a waiting layer'); return; }
       try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
       const d = data(l.id);
@@ -397,8 +440,8 @@
     if (e.key === 'Escape') { stop(); if (sel) deselect(); else ps.pen.setMode('draw'); return; }
     if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey)) {
       stop();
-      const l = active();
-      if (l && data(l.id).pieces.length) { sel = { id: l.id, idx: new Set(data(l.id).pieces.map((_, i) => i)) }; showSelection(); }
+      const id = picked();
+      if (id && data(id).pieces.length) { sel = { id, idx: new Set(data(id).pieces.map((_, i) => i)) }; showSelection(); }
       return;
     }
     if (!sel) return;
@@ -418,41 +461,53 @@
     let n = list().length + 1;
     while (used.has(ps.t('layer.name', { n }))) n++;
     const l = { id: 'w' + Date.now().toString(36), name: ps.t('layer.name', { n }), shown: true };
-    // above the one picked, or on top
-    const all = list().slice();
-    const at = all.findIndex((x) => x.id === s.get('layer'));
+    // above the waiting layer picked, or on top
+    const all = stack();
+    const at = all.findIndex((x) => x.id === s.get('layer') && x.id !== DRAWING);
     all.splice(at >= 0 ? at + 1 : all.length, 0, l);
-    s.set('layers', all);
+    setStack(all);
     s.set('layer', l.id);
     if (!KEPT.includes(ps.gartic.selectedTool())) ps.controls.tool('pen');
     return l.id;
   }
 
   function remove(id) {
+    if (id === DRAWING) return;
     if (sel && sel.id === id) deselect();
-    s.set('layers', list().filter((l) => l.id !== id));
+    setStack(stack().filter((l) => l.id !== id));
     content.delete(id);
     steps = steps.filter((st) => st.id !== id);
     redo = redo.filter((r) => r.id !== id);
-    if (s.get('layer') === id) s.set('layer', 'drawing');
+    if (s.get('layer') === id) s.set('layer', DRAWING);
     renderAll();
+    settle();
   }
 
-  // index: bottom to top
+  // index: bottom to top, Drawing included
   function move(id, index) {
-    const all = list().slice();
+    const all = stack();
     const from = all.findIndex((l) => l.id === id);
     if (from < 0) return;
     const [l] = all.splice(from, 1);
     all.splice(Math.max(0, Math.min(all.length, index)), 0, l);
-    s.set('layers', all);
+    setStack(all);
+    settle();
   }
 
-  // shown layers up to upTo (all if none), bottom first, as one action
+  // Nothing waits under Drawing any more, hidden layers included: what it holds goes, and it's live
+  // again. Not when a layer is only hidden or undone, which can be taken back
+  function settle() {
+    if (data(DRAWING).pieces.length && !below().some(waits)) send(DRAWING, 'nothing waits under Drawing');
+  }
+
+  // shown layers up to upTo (all if none), bottom first, as one action; Drawing's part goes along
+  // when this leaves nothing waiting under it
   function send(upTo = null, why = 'asked') {
-    const all = list();
+    const all = stack();
     const stop = upTo ? all.findIndex((l) => l.id === upTo) : all.length - 1;
     const go = all.slice(0, stop + 1).filter((l) => count(l));
+    const di = all.findIndex((l) => l.id === DRAWING);
+    if (go.length && stop < di && count(all[di]) && !all.slice(0, di).some((l) => !go.includes(l) && waits(l))) go.push(all[di]);
     if (!go.length || !ps.gartic.book()) return Promise.resolve(0);
     const left = secondsLeft();
     const takes = seconds(go.map((l) => l.id));
@@ -473,7 +528,8 @@
     steps = steps.filter((st) => !ids.has(st.id));
     redo = redo.filter((r) => !ids.has(r.id));
     ps.log.info('layers', 'Sending ' + pieces.length + ' pieces from ' + go.map((l) => '"' + l.name + '"').join(', ') + ' (' + why + ')');
-    sending = true;
+    const me = {};
+    going.add(me);
     ps.emit('layers');
     let i = 0;
     return ps.pen.sendPieces(pieces, () => {
@@ -482,7 +538,7 @@
       render(id);
     }).then((n) => {
       for (const id of ids) { data(id).outgoing = []; render(id); }
-      sending = false;
+      going.delete(me);
       ps.emit('layers');
       return n;
     });
@@ -501,7 +557,7 @@
     const p = clock && ps.lobby && ps.lobby.propsOf(clock, (x) => 'reduced' in x && 'timeStarted' in x, 6);
     return !!(p && p.reduced);
   }
-  const canSend = () => !sending && ps.gartic.screen() === 'draw' && !!ps.gartic.book() && waitingPieces() > 0;
+  const canSend = () => !going.size && ps.gartic.screen() === 'draw' && !!ps.gartic.book() && waitingPieces() > 0;
   const hurry = (why) => { if (canSend() && lateClock()) send(null, why); };
   ps.on('clock', () => hurry('the clock started'));
   ps.on('ready', (n) => { if (n > 0) hurry('someone finished'); });
@@ -512,7 +568,7 @@
     const left = secondsLeft();
     if (left === null) return;
     if (lateClock()) { send(null, 'the clock started'); return; }
-    const shown = list().filter((l) => count(l)).map((l) => l.id);
+    const shown = stack().filter((l) => count(l)).map((l) => l.id);
     if (left <= seconds(shown) * SLACK + MARGIN_S) send(null, Math.round(left) + ' s left');
   }), 1000);
 
@@ -521,9 +577,13 @@
   ps.controls.done = () => { if (waitingPieces()) send(null, 'Done'); done(); };
 
   // the eraser works on Drawing, and Gartic's own bucket (ours, features/fill.js, fills waiting layers too)
+  function toDrawing() {
+    ps.log.info('layers', 'Eraser and bucket work on Drawing: switched to it');
+    s.set('layer', DRAWING);
+  }
   ps.on('gartic-changed', () => {
     const tool = ps.gartic.selectedTool();
-    if (active() && (tool === 'ers' || (tool === 'fil' && s.get('fillGaps') === 'off'))) capture.toLive();
+    if (active() && (tool === 'ers' || (tool === 'fil' && s.get('fillGaps') === 'off'))) toDrawing();
   });
 
   ps.on('turn', () => {
@@ -532,8 +592,9 @@
     content.clear();
     steps = [];
     redo = [];
-    drawing = null;
-    sending = false;
+    stroke = null;
+    going.clear();
+    noticeUntil = 0;
     renderAll();
     ps.emit('layers');
   });
@@ -541,21 +602,28 @@
     // what's waiting is part of the drawing: it goes now, and Gartic's lines land on Drawing
     if (k === 'mode' && ps.classic()) {
       if (waitingPieces() && ps.gartic.screen() === 'draw') send(null, 'Classic');
-      if (s.get('layer') !== 'drawing') s.set('layer', 'drawing');
+      if (s.get('layer') !== DRAWING) s.set('layer', DRAWING);
     }
     if (k === 'layer' && sel && sel.id !== s.get('layer')) deselect();
-    if (k === 'layers' || k === '*') { renderAll(); ps.emit('layers'); }
+    if (k === 'layers' || k === 'drawingAt' || k === '*') { renderAll(); ps.emit('layers'); }
+    if (k === '*') settle();
   });
 
   ps.layers = {
-    list, add, remove, move, send,
+    list, stack, add, remove, move, send, holds,
     rename: (id, name) => { const v = String(name || '').trim().slice(0, 40); if (v) setLayer(id, { name: v }); },
     toggle: (id) => { const l = byId(id); if (l) setLayer(id, { shown: !l.shown }); },
     pieces: (id) => data(id).pieces.length,
     piecesOf: (id) => data(id).pieces.map((x) => x.piece),
+    // all that waits on your screen, bottom first
+    held: () => stack().filter((l) => l.shown).flatMap((l) => data(l.id).pieces.map((x) => x.piece)),
     seconds: (id) => Math.ceil(seconds([id], false)),
-    sending: () => sending,
-    waitingPicked: () => !!active(),
+    sending: (id) => (id ? data(id).outgoing.length > 0 : going.size > 0),
+    waitingPicked: () => !!picked(),
+    // a layer under Drawing waits, so what's already on Gartic's paper is under it
+    sentUnder: () => below().some((l) => count(l) > 0) && ps.inject.count() !== 0,
+    // the eraser or the bucket just sent what waited
+    sentFirst: () => performance.now() < noticeUntil,
     waiting: waitingPieces,
     // polled by the layout; redraws when the paper moved
     tick() {

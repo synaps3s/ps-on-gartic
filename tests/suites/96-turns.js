@@ -103,6 +103,35 @@ module.exports = {
     t.ok((await g.page.locator('.turn-screen .lb-right').innerText()).includes('Describe the drawing'), 'turn 3 of Normal: describe');
   },
 
+  'streamer: the drawing to describe comes covered, uncovered for this turn only': async (t) => {
+    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ streamCover: true }) } }));
+    await turn(g, { page: 'write' });
+    await g.page.waitForTimeout(800);
+    t.ok((await g.page.locator('.turn-screen .al-paper').innerText()).includes('Drawing covered'), 'covered');
+    t.eq(await shadow(g, (sr) => sr.querySelectorAll('.turn-screen .al-paper canvas').length), 0, 'nothing of it on the paper');
+    await g.page.click('.turn-screen .tu-covered button:has-text("Uncover")');
+    await g.page.waitForTimeout(1600);
+    const inked = await shadow(g, (sr) => { const c = sr.querySelector('.turn-screen .al-paper canvas'); if (!c) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 1] < 120) n++; return n; });
+    t.ok(inked > 50, 'Uncover: the drawing, replayed (' + inked + ' px)');
+    await g.ps(() => PsOnGartic.emit('turn', { turnNum: 3, previous: null }));
+    await g.page.waitForTimeout(800);
+    t.ok((await g.page.locator('.turn-screen .al-paper').innerText()).includes('Drawing covered'), 'the next turn: covered again');
+  },
+
+  'streamer: the sentence to draw comes covered in the top bar': async (t) => {
+    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ streamCover: true }) } }));
+    await g.page.waitForTimeout(800);
+    const bar = () => g.page.locator('.prompt').innerText();
+    t.ok((await bar()).includes('Sentence covered') && !/gatto/i.test(await bar()), 'covered, not a word of it');
+    await g.page.click('.prompt button:has-text("Uncover")');
+    await g.page.waitForTimeout(500);
+    t.ok(/gatto/i.test(await bar()), 'Uncover: the sentence');
+    await g.ps(() => PsOnGartic.settings.set('streamCover', false));
+    await g.ps(() => PsOnGartic.emit('turn', { turnNum: 1, previous: null }));
+    await g.page.waitForTimeout(500);
+    t.ok(/gatto/i.test(await bar()), 'off: as always');
+  },
+
   'Ready and Edit take a slow click: the button isn\'t remade under the mouse at each redraw': async (t) => {
     const g = t.page(await open());
     await turn(g, { page: 'start' });

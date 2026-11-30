@@ -72,7 +72,8 @@
 
     p.count = el('span', { class: 'aside' });
     p.players = el('div', { class: 'lb-players' });
-    keep = ps.gallery.section();
+    // the drawing to describe stays out of This game while it's covered (features/turn-cover.js)
+    keep = ps.gallery.section((k) => !(ps.turnCover && ps.turnCover.covered() === 'write' && k === ps.keep.now()));
     const left = el('aside', { class: 'lb-left' }, el('section', null, el('h2', null, ps.t('album.players'), p.count)), p.players, keep.node);
 
     p.desk = el('main', { class: 'lb-desk al-desk tu-desk' });
@@ -166,8 +167,8 @@
         p.opts.replaceChildren(...[el('span', { class: 'opt-label' }, ps.t(st.story ? 'turns.story' : 'turns.sentence')), p.count1, el('div', { class: 'sep' }),
           st.suggestion && !st.story ? [p.use, el('div', { class: 'sep' })] : null, p.clear, p.flash].flat().filter(Boolean));
       } else if (st.page === 'write') {
-        p.pause = el('button', { class: 'btn square', 'aria-label': ps.t('album.pause'), onclick: () => { if (shown) { shown.player.toggle(); drawOpts(); } } }, icon('play'));
-        p.replay = el('button', { class: 'btn square', title: ps.t('album.fromStart'), 'aria-label': ps.t('album.fromStart'), onclick: () => { if (shown) { shown.player.restart(); drawOpts(); } } }, icon('replay'));
+        p.pause = el('button', { class: 'btn square', 'aria-label': ps.t('album.pause'), onclick: () => { if (shown && shown.player) { shown.player.toggle(); drawOpts(); } } }, icon('play'));
+        p.replay = el('button', { class: 'btn square', title: ps.t('album.fromStart'), 'aria-label': ps.t('album.fromStart'), onclick: () => { if (shown && shown.player) { shown.player.restart(); drawOpts(); } } }, icon('replay'));
         p.progress = el('i');
         p.speed = el('div', { class: 'seg' }, SPEEDS.map((v) => el('button', { 'data-v': String(v), title: ps.t('album.speed.' + v + '.note'), onclick: () => { speed = v; drawOpts(); } }, ps.t('album.speed.' + v))));
         p.count1 = el('span', { class: 'tu-count' });
@@ -292,7 +293,7 @@
         p.desk.replaceChildren(caption(st.story ? 'turns.cap.story' : 'turns.cap.sentence', st.story ? 'turns.cap.story.note' : 'turns.cap.sentence.note'),
           el('div', { class: 'al-stage tu-stage' }, p.paper));
       } else {
-        p.paper = el('div', { class: 'al-paper draw', title: ps.t('turns.clickToPause'), onclick: () => { if (shown) { shown.player.toggle(); drawOpts(); } } });
+        p.paper = el('div', { class: 'al-paper draw', title: ps.t('turns.clickToPause'), onclick: () => { if (shown && shown.player) { shown.player.toggle(); drawOpts(); } } });
         p.answerCount = el('span', { class: 'tu-count' });
         p.desk.replaceChildren(caption('turns.cap.describe', 'turns.cap.describe.note'),
           el('div', { class: 'al-stage tu-stage' }, p.paper),
@@ -353,10 +354,22 @@
   // Gartic plays the drawing to describe once as the page opens
   function showDrawing() {
     if (!st.drawing) return;
-    const key = st.turn + ':' + st.drawing.length;
-    if (shown && shown.key === key && shown.canvas.isConnected) return;
+    // streamer: covered till you uncover it (features/turn-cover.js)
+    const covered = !!ps.turnCover && ps.turnCover.covered() === 'write';
+    const key = st.turn + ':' + st.drawing.length + (covered ? ':covered:' + ps.onlyYou.isOpen() : '');
+    if (shown && shown.key === key && shown.node.isConnected) return;
     stopShown();
     fitPaper();
+    if (covered) {
+      const card = el('div', { class: 'tu-covered', onclick: (e) => e.stopPropagation() },
+        el('b', null, ps.t('cover.drawing')), el('small', null, ps.t('cover.drawing.note')),
+        el('div', { class: 'inline' },
+          el('button', { class: 'btn line', title: ps.t('album.stream.window.note'), onclick: () => ps.turnCover.window() }, icon(ps.onlyYou.isOpen() ? 'eyeOff' : 'eye'), ps.t(ps.onlyYou.isOpen() ? 'album.stream.window.close' : 'album.stream.window')),
+          el('button', { class: 'btn main', onclick: () => ps.turnCover.uncover() }, icon('stream'), ps.t('cover.uncover'))));
+      p.paper.replaceChildren(card);
+      shown = { key, node: card, player: null };
+      return;
+    }
     const r = p.paper.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
     if (!r.width) { requestAnimationFrame(() => { if (st) showDrawing(); }); return; }
     const canvas = el('canvas', { class: 'al-art' });
@@ -365,12 +378,12 @@
     p.paper.replaceChildren(canvas);
     const player = ps.render.player(canvas, st.drawing, { width: st.width, speed: () => speed,
       onFrame: (t) => { if (p.progress) p.progress.style.width = (t * 100) + '%'; }, onEnd: () => drawOpts() });
-    shown = { key, canvas, player };
+    shown = { key, node: canvas, player };
     if (still) { still = false; player.end(); } else player.play();
   }
 
   function stopShown() {
-    if (shown) shown.player.stop();
+    if (shown && shown.player) shown.player.stop();
     shown = null;
   }
 
@@ -511,6 +524,8 @@
     update();
   });
   ps.on('kept', () => { if (on() && keep) keep.draw(true); });
+  ps.on('cover', () => { if (shown && !shown.player) stopShown(); if (keep) keep.draw(true); tick(); });
+  ps.on('only-you', () => { if (shown && !shown.player) stopShown(); tick(); });
   ps.on('settings', (k) => { if (['studioTurns', 'theme', '*'].includes(k)) { keys = {}; tick(); } });
   ps.on('screen', () => { stopShown(); keys = {}; view = 'round'; });
 

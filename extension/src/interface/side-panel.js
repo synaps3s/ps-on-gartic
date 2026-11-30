@@ -147,23 +147,26 @@
     }
   }
 
-  // ----- layers: Sketch on top, waiting layers, Drawing at the bottom -----
+  // ----- layers: Sketch on top, then the waiting layers with Drawing among them -----
 
   function drawLayers() {
     if (!p.layers || moving || renaming) return;
     const at = ps.settings.get('layer');
+    const focused = p.layers.querySelector('.layer[data-layer]:focus');
     const sketchEye = el('button', { class: 'eye', title: ps.t('layer.showHide'), 'aria-label': ps.t('layer.showHide'),
       onclick: (e) => { e.stopPropagation(); ps.settings.set('sketchShown', !ps.settings.get('sketchShown')); } }, icon(ps.settings.get('sketchShown') ? 'eye' : 'eyeOff'));
     const sketch = el('div', { class: 'layer' + (at === 'sketch' ? ' on' : ''), role: 'button', tabindex: '0', onclick: () => ps.settings.set('layer', 'sketch') },
       sketchEye,
       el('div', { class: 'name' }, el('b', null, ps.t('layer.sketch')), el('small', null, ps.t('layer.sketch.note'))),
       el('button', { class: 'btn small', title: ps.t('layer.clear'), 'aria-label': ps.t('layer.clear'), onclick: (e) => { e.stopPropagation(); ps.brushes.clearSketch(); } }, icon('trash')));
-    const drawing = el('div', { class: 'layer' + (at === 'drawing' ? ' on' : ''), role: 'button', tabindex: '0', onclick: () => ps.settings.set('layer', 'drawing') },
-      el('span', { class: 'eye still' }, icon('eye')),
-      el('div', { class: 'name' }, el('b', null, ps.t('layer.drawing')), el('small', null, ps.t('layer.drawing.note'))));
+    const rows = ps.layers.stack().slice().reverse().map((l) => (l.id === 'drawing' ? drawingRow(at === 'drawing') : waitingRow(l, at === l.id)));
+    // what's already sent can't go over a waiting layer
+    const sent = ps.layers.sentUnder() ? [el('div', { class: 'layer sent-under' }, el('span', { class: 'eye still' }, icon('picture')),
+      el('div', { class: 'name' }, el('small', null, ps.t('layer.sentUnder'))))] : [];
     const top = p.layers.scrollTop;
-    p.layers.replaceChildren(sketch, ...ps.layers.list().slice().reverse().map((l) => waitingRow(l, at === l.id)), drawing);
+    p.layers.replaceChildren(sketch, ...rows, ...sent);
     p.layers.scrollTop = top;
+    if (focused) { const row = p.layers.querySelector('.layer[data-layer="' + focused.dataset.layer + '"]'); if (row) row.focus(); }
     // the picked layer in view, scrolling the list only (a new one may be out of sight)
     const row = p.layers.querySelector('.layer.on');
     if (row && at !== shownLayer) {
@@ -174,20 +177,39 @@
     shownLayer = at;
   }
 
+  // Alt + up or down arrow moves the row
+  const arrows = (id) => (e) => {
+    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const i = ps.layers.stack().findIndex((x) => x.id === id);
+    ps.layers.move(id, i + (e.key === 'ArrowUp' ? 1 : -1));
+  };
+
+  // Drawing: sent as you draw, or held while a layer under it waits
+  function drawingRow(on) {
+    const L = ps.layers, n = L.pieces('drawing');
+    const info = L.sentFirst() ? ps.t('layer.drawing.sentFirst') : n ? ps.t(n === 1 ? 'layer.waiting.one' : 'layer.waiting.count', { n, s: L.seconds('drawing') })
+      : L.sending('drawing') ? ps.t('layer.sending') : L.holds() ? ps.t('layer.drawing.waits') : ps.t('layer.drawing.note');
+    return el('div', { class: 'layer' + (on ? ' on' : ''), role: 'button', tabindex: '0', 'data-layer': 'drawing',
+      onclick: () => ps.settings.set('layer', 'drawing'), onkeydown: arrows('drawing') },
+      el('span', { class: 'eye still' }, icon('eye')),
+      el('div', { class: 'name' }, el('b', null, ps.t('layer.drawing')), el('small', null, info)),
+      el('button', { class: 'btn small', title: ps.t('layer.send'), 'aria-label': ps.t('layer.send'), disabled: !n,
+        onclick: (e) => { e.stopPropagation(); L.send('drawing'); } }, icon('merge')),
+      // where the others have Delete: the grips stay in line
+      el('span', { class: 'btn small', 'aria-hidden': 'true', style: { visibility: 'hidden' } }, icon('trash')),
+      el('span', { class: 'grip', title: ps.t('layer.move'), onpointerdown: (e) => dragStart(e, 'drawing') }, icon('grip')));
+  }
+
   function waitingRow(l, on) {
     const n = ps.layers.pieces(l.id);
-    const info = !l.shown ? ps.t('layer.hidden') : n ? ps.t('layer.waiting.count', { n, s: ps.layers.seconds(l.id) })
+    const info = !l.shown ? ps.t('layer.hidden') : n ? ps.t(n === 1 ? 'layer.waiting.one' : 'layer.waiting.count', { n, s: ps.layers.seconds(l.id) })
       : ps.layers.sending() ? ps.t('layer.sending') : ps.t('layer.waiting');
     const name = el('b', null, l.name);
     const row = el('div', {
       class: 'layer waiting' + (on ? ' on' : '') + (l.shown ? '' : ' hidden-layer'), role: 'button', tabindex: '0', 'data-layer': l.id,
       onclick: () => ps.settings.set('layer', l.id),
-      onkeydown: (e) => {
-        if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-        e.preventDefault();
-        const i = ps.layers.list().findIndex((x) => x.id === l.id);
-        ps.layers.move(l.id, i + (e.key === 'ArrowUp' ? 1 : -1));
-      },
+      onkeydown: arrows(l.id),
     },
       el('button', { class: 'eye', title: ps.t('layer.showHide'), 'aria-label': ps.t('layer.showHide'), onclick: (e) => { e.stopPropagation(); ps.layers.toggle(l.id); } }, icon(l.shown ? 'eye' : 'eyeOff')),
       el('div', { class: 'name', title: ps.t('layer.rename'), ondblclick: (e) => { e.stopPropagation(); rename(l, name); } }, name, el('small', null, info)),
@@ -219,7 +241,7 @@
     e.preventDefault();
     e.stopPropagation();
     const grip = e.currentTarget, row = grip.closest('.layer');
-    const rows = [...p.layers.querySelectorAll('.layer.waiting')];
+    const rows = [...p.layers.querySelectorAll('.layer[data-layer]')];
     moving = { id, row, y0: e.clientY, rows, mids: rows.map((r) => { const b = r.getBoundingClientRect(); return b.top + b.height / 2; }), slot: rows.indexOf(row) };
     row.classList.add('dragging');
     grip.setPointerCapture(e.pointerId);
@@ -285,7 +307,7 @@
   ps.on('gartic-changed', update);
   ps.on('settings', (k) => {
     if (['recentColours', 'layout', 'compact', 'panelsWidth', 'brush', 'theme', 'size', 'palette', 'customPalettes', '*'].includes(k)) update();
-    if (['layer', 'layers', 'sketchShown', '*'].includes(k)) drawLayers();
+    if (['layer', 'layers', 'drawingAt', 'sketchShown', '*'].includes(k)) drawLayers();
   });
   ps.on('layers', drawLayers);
 

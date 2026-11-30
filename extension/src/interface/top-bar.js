@@ -18,9 +18,18 @@
     // this screen may be on stream: banned words covered (features/words.js)
     const main = ps.words.cover(p.status === 'done' ? p.translated : original, p.status === 'done' ? original : null).text;
     const sub = showBoth ? ps.words.cover(original).text : null;
-    const key = JSON.stringify([p.status, p.from, p.progress, main, sub, ps.settings.get('showOriginal'), ps.settings.get('translateTo'), ps.i18n.current()]);
+    // streamer: covered till you uncover it (features/turn-cover.js)
+    const covered = !!ps.turnCover && ps.turnCover.covered() === 'draw';
+    const key = JSON.stringify([p.status, p.from, p.progress, main, sub, ps.settings.get('showOriginal'), ps.settings.get('translateTo'), ps.i18n.current(), covered, covered && ps.onlyYou.isOpen()]);
     if (key === promptKey) return;
     promptKey = key;
+    if (covered) {
+      promptBox.replaceChildren(
+        el('div', { class: 'prompt-text' }, el('div', { class: 'prompt-main covered' }, ps.t(main ? 'cover.prompt' : 'cover.under'))),
+        el('button', { class: 'btn line small', title: ps.t('album.stream.window.note'), onclick: () => ps.turnCover.window() }, icon(ps.onlyYou.isOpen() ? 'eyeOff' : 'eye'), ps.t(ps.onlyYou.isOpen() ? 'album.stream.window.close' : 'album.stream.window')),
+        el('button', { class: 'btn small', onclick: () => ps.turnCover.uncover() }, icon('stream'), ps.t('cover.uncover')));
+      return;
+    }
     const extra = [];
     if (p.status === 'needs-download') {
       extra.push(el('button', { class: 'btn line small', onclick: () => ps.translate.download() },
@@ -162,6 +171,8 @@
   }
 
   ps.on('prompt', update);
+  ps.on('cover', update);
+  ps.on('only-you', update);
   ps.on('turn', update);
   ps.on('ready', update);
   ps.on('settings', (k) => { if (['showOriginal', 'translateTo', 'theme', '*'].includes(k) || k.startsWith('words')) update(); });

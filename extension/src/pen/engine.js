@@ -241,8 +241,10 @@
   const live = () => taskEpoch === epoch;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  // Space-drag panning in Gartic's zoom sets a 'grab' cursor
-  const panMode = () => !!(hooks.downTarget && /grab/.test(hooks.downTarget.style.cursor || ''));
+  // Space-drag panning in Gartic's zoom sets a 'grab' cursor. Gartic's mouseup can leave it on after
+  // Space is let go (pages/draw), so it counts only while something holds Space
+  const panMode = () => !!(hooks.downTarget && /grab/.test(hooks.downTarget.style.cursor || ''))
+    && (spaceDown || heldWaiting[32] > 0 || !!(ps.zoom && (ps.zoom.hand() || ps.zoom.middle())));
   const zoomed = () => !!(ps.zoom && ps.zoom.level() > 1);
   // held right now (real input), whatever Gartic has been told
   let spaceDown = false, buttonsHeld = 0;
@@ -350,7 +352,9 @@
   let pieceRef = null;  // the open piece's frame, for toNow()
   let downCalled = false;
 
-  // Waiting layers (features/layers.js): while one is picked, pieces stay there instead of going to Gartic.
+  // Waiting layers (features/layers.js): while one is picked, or Drawing waits for the layers under it,
+  // pieces stay there instead of going to Gartic. toLive(): the eraser or Gartic's bucket is about to work
+  // on Gartic's paper.
   // capture: { target(), piece(layer, p, seq), preview(layer, p), group(layer, fromSeq, mark), drop(layer, n),
   //            last(), undo(), redo(mark), forgetRedo(), toLive() }
   let capture = null;
@@ -2109,13 +2113,18 @@
 
   // dropped(): called instead of fn when the turn moved on before it ran
   let chain = Promise.resolve();
+  // tasks per waiting layer not done yet: a layer under Drawing about to get pieces holds Drawing too
+  const queuedFor = new Map();
   const enqueue = (fn, to = wanted(), dropped = null) => {
     const ep = epoch;
-    chain = chain.then(() => {
+    if (to) queuedFor.set(to, (queuedFor.get(to) || 0) + 1);
+    chain = chain.then(async () => {
       taskEpoch = ep;
       into = to;
-      if (ep === epoch) return fn();
-      if (dropped) dropped();
+      try {
+        if (ep === epoch) return await fn();
+        if (dropped) dropped();
+      } finally { if (to) queuedFor.set(to, queuedFor.get(to) - 1); }
     }).catch((e) => ps.log.error('pen', 'Drawing error', e));
   };
 
@@ -2176,6 +2185,7 @@
 
   let takeover = null; // pointerId of the stroke being driven
   let takeRef = null;  // its frame (canvasInfo() at pen down)
+  let takeInto = null; // its waiting layer: Drawing may stop holding halfway, the stroke stays put
 
   // perfect shapes: hold detection
   let hold = null;
@@ -2184,7 +2194,7 @@
     hold = null;
     if (!S.snap) return;
     const id = e.pointerId;
-    hold = { at: [e.clientX, e.clientY], timer: setTimeout(() => { if (takeover === id) enqueue(snapNow); }, HOLD_MS) };
+    hold = { at: [e.clientX, e.clientY], timer: setTimeout(() => { if (takeover === id) enqueue(snapNow, takeInto); }, HOLD_MS) };
   }
   function holdStop() {
     if (hold) clearTimeout(hold.timer);
@@ -2212,10 +2222,11 @@
     const tool = borrowedTool ? 'pen' : selectedTool();
     const { clientX: x, clientY: y, pressure: p } = e;
     const ref = canvasInfo();
-    // eraser and bucket only work on Drawing
+    // eraser and bucket only work on Drawing, live
     const real = G.toolClass(G.selectedTool());
     if (wanted() && !borrowedTool && (real === 'ers' || real === 'fil')) capture.toLive();
-    const keeping = !!wanted() && (borrowedTool || KEEPS.includes(real));
+    const to = wanted();
+    const keeping = !!to && (borrowedTool || KEEPS.includes(real));
 
     // plain lines (other tool, Alt, right button) queue behind ours while busy, and go to a waiting layer
     const plainLine = () => {
@@ -2223,9 +2234,10 @@
       e.preventDefault();
       takeover = e.pointerId;
       takeRef = ref;
+      takeInto = to;
       grab(e);
       const mods = { shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey };
-      enqueue(() => strokeStart(x, y, p, e.pointerType, tool, true, mods, ref));
+      enqueue(() => strokeStart(x, y, p, e.pointerType, tool, true, mods, ref), to);
     };
     // Classic: Gartic's own line, only kept in order behind what's still being sent
     if (ps.classic() || e.button !== 0 || e.altKey) { plainLine(); return; }
@@ -2253,11 +2265,12 @@
     e.preventDefault();
     takeover = e.pointerId;
     takeRef = ref;
+    takeInto = to;
     grab(e);
     if (snapOn) holdFrom(e);
     // 2+ lines queued: skip the taper (the costliest part) to catch up
     const rush = linesWaiting >= 2;
-    enqueue(() => strokeStart(x, y, p, type, tool, rush, null, ref));
+    enqueue(() => strokeStart(x, y, p, type, tool, rush, null, ref), to);
   }
 
   function grab(e) {
@@ -2282,7 +2295,7 @@
     // taken now, in the stroke's frame: the paper may move before they're sent
     const ref = takeRef;
     const samples = penSamples(e).map(([sx, sy, sp]) => [...toRef(ref, [sx, sy]), sp]);
-    enqueue(() => strokeMove(samples));
+    enqueue(() => strokeMove(samples), takeInto);
   }
 
   // coalesced points keep fast curves round; ones closer than SAMPLE_STEP are dropped (each is sent)
@@ -2317,7 +2330,7 @@
       } else if (curve.phase === 'bend') {
         curveCommit();
       }
-    } else queueLine(strokeEnd);
+    } else queueLine(strokeEnd, takeInto);
     for (const run of afterStroke.splice(0)) queueTask(run);
   }
 
@@ -2687,6 +2700,7 @@
     newAction,
     // the waiting layer the running task draws on, and pieces made elsewhere (brushes) kept there
     into: () => into,
+    queued: (layer) => queuedFor.get(layer) || 0,
     sentSeq: () => drawnSeq,
     keep(pieces) { for (const p of pieces) capture.piece(into, p, ++heldSeq); return pieces.length; },
     // a whole piece into Gartic's data (see injectPiece); its id or null

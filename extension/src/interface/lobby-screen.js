@@ -16,7 +16,15 @@
 
   let root = null;
   const p = {};
-  let base = null;         // picked game's mode (custom rules: the preset they came from)
+  // the picked game's mode; CUSTOM for rules set one by one (Gartic's Custom tab, another
+  // extension, a rules link). Rules changed here from a game stay that game, with your changes
+  const CUSTOM = 'custom';
+  let base = null;
+  let wantCustom = false;  // our Custom tile: Gartic's Custom tab, no rule changed yet
+  // the rules as this panel left them, and the game they came from
+  const MINE = 'ps-on-gartic:lobby-rules';
+  const mine = () => { try { return JSON.parse(sessionStorage.getItem(MINE) || 'null'); } catch (_) { return null; } };
+  const keepMine = (from) => { try { sessionStorage.setItem(MINE, JSON.stringify({ base: from, values: JSON.stringify(L().values()) })); } catch (_) {} };
   let keys = { players: '', games: '', rules: '' };
   let busy = false;
   let learnTries = 0;
@@ -120,7 +128,7 @@
 
   function drawPlayers() {
     const list = L().players();
-    const key = JSON.stringify([list, list.map(seen)]);
+    const key = JSON.stringify([list, list.map(seen), ps.hidden.list()]);
     if (key === keys.players) return;
     keys.players = key;
     const taken = list.filter((x) => !x.empty);
@@ -136,6 +144,7 @@
         : el('span', { class: 'lb-tag unverified', title: ps.t('creator.unverified.note', { word: ps.settings.get('verifyWord') }) }, ps.t('creator.unverified'))) : null,
       u.you ? el('span', { class: 'lb-tag' }, ps.t('lobby.you')) : null,
       u.host ? el('span', { class: 'lb-crown', title: ps.t('lobby.host') }, icon('crown')) : null,
+      !u.empty && !u.you && u.nick ? ps.ui.hideButton(u.nick) : null,
       u.canKick && !u.you ? el('button', { class: 'btn square small lb-kick', title: ps.t('lobby.kick', { name: u.nick }), 'aria-label': ps.t('lobby.kick', { name: u.nick }), onclick: () => u.kick() }, icon('close')) : null));
     const more = list.length - rows.length;
     p.players.replaceChildren(...rows, more > 0 ? el('div', { class: 'lb-more' }, ps.t('lobby.more', { n: more })) : '');
@@ -159,12 +168,20 @@
       el('span', { class: 'lb-check' }, icon('check')));
   }
 
+  const customName = () => L().catalog().custom || ps.t('lobby.custom');
+  function customTile() {
+    return el('button', { class: 'lb-tile' + (base === CUSTOM ? ' on' : ''), disabled: !L().host() || busy, onclick: pickCustom },
+      el('span', { class: 'lb-pic custom' }, icon('settings')),
+      el('b', null, customName()), el('span', null, ps.t('lobby.custom.about')),
+      el('span', { class: 'lb-check' }, icon('check')));
+  }
+
   function drawTiles(force) {
     for (const g of L().games()) if (typeof g.mode === 'number') { if (g.shown && g.shown !== g.picture) looks[g.mode] = g.shown; else delete looks[g.mode]; }
-    const key = base + '|' + busy + '|' + L().host() + '|' + JSON.stringify(games().map((g) => g.name)) + '|' + JSON.stringify(looks);
+    const key = base + '|' + busy + '|' + L().host() + '|' + JSON.stringify(games().map((g) => g.name)) + '|' + customName() + '|' + JSON.stringify(looks);
     if (!force && key === keys.games) return;
     keys.games = key;
-    p.tiles.replaceChildren(...(games().length ? games().map(gameTile) : [el('p', { class: 'lb-note' }, ps.t('lobby.games.loading'))]));
+    p.tiles.replaceChildren(...(games().length ? [...games().map(gameTile), customTile()] : [el('p', { class: 'lb-note' }, ps.t('lobby.games.loading'))]));
   }
 
   function drawRules() {
@@ -192,19 +209,22 @@
 
   async function change(key, value) {
     if (busy || !L().host() || base === null) return;
+    const from = base;
     busy = true;
     update(true);
     try {
-      await L().customize(base, { [key]: value });
+      await L().customize(from, { [key]: value });
+      keepMine(from);
     } finally { busy = false; update(true); }
   }
 
   function drawHead() {
     const g = gameOf(base);
+    const custom = base === CUSTOM;
     const changed = !!g && L().differs(base, L().values());
-    p.title.textContent = g ? (changed ? ps.t('lobby.changedTitle', { name: g.name }) : g.name) : ps.t('lobby.title');
+    p.title.textContent = custom ? customName() : g ? (changed ? ps.t('lobby.changedTitle', { name: g.name }) : g.name) : ps.t('lobby.title');
     p.sub.textContent = [L().time() && ps.t('lobby.about', { time: L().time() }), ps.t('lobby.playersCount', { count: p.count.textContent })].filter(Boolean).join(', ');
-    p.rulesNote.textContent = g ? ps.t(changed ? 'lobby.rules.changed' : 'lobby.rules.game', { name: g.name }) : '';
+    p.rulesNote.textContent = custom ? ps.t('lobby.rules.custom') : g ? ps.t(changed ? 'lobby.rules.changed' : 'lobby.rules.game', { name: g.name }) : '';
     p.reset.classList.toggle('hidden', !g || !L().host() || !changed);
     p.reset.textContent = g ? ps.t('lobby.reset', { name: g.name }) : '';
     const host = L().host();
@@ -218,17 +238,33 @@
   async function pick(mode) {
     if (busy || !L().host()) return;
     busy = true;
+    wantCustom = false;
     update(true);
     try {
       if (await L().pickGame(mode)) base = mode;
     } finally { busy = false; update(true); }
   }
 
-  // custom rules: base is the nearest preset
+  // Gartic's Custom tab with the rules as they are: Start plays them as set
+  async function pickCustom() {
+    if (busy || !L().host() || base === CUSTOM) return;
+    busy = true;
+    update(true);
+    try {
+      if (await L().openCustom(base)) { wantCustom = true; base = CUSTOM; keepMine(CUSTOM); }
+    } finally { busy = false; update(true); }
+  }
+
+  // custom rules (mode 0) are a game with your changes only if they're as this panel left them
   function followGame() {
     const m = L().mode();
-    if (typeof m === 'number' && m > 0) base = m;
-    else if (base === null) { const v = L().values(); if (Object.keys(v).length) base = L().nearestGame(v); }
+    if (typeof m === 'number' && m > 0) {
+      if (wantCustom && L().tab() === 'custom') base = CUSTOM;
+      else { wantCustom = false; base = m; }
+    } else if (m === 0) {
+      const k = mine();
+      base = k && k.base !== null && k.values === JSON.stringify(L().values()) ? k.base : CUSTOM;
+    } else if (base === null) { const v = L().values(); if (Object.keys(v).length) base = L().nearestGame(v); }
   }
 
   // games and rules are on separate Gartic tabs: briefly open the missing one to read its names
@@ -276,13 +312,14 @@
     root.classList.toggle('hidden', !on);
     if (!on) return;
     L().remember();
-    followGame();
+    if (!busy) followGame();
     if (L().host() && !busy) learn();
     update(false);
   }
 
   ps.on('settings', (k) => { if (['studioLobby', '*'].includes(k)) { keys = { players: '', games: '', rules: '' }; tick(); } });
-  ps.on('screen', (screen) => { if (screen !== 'lobby') { base = null; learnTries = 0; keys = { players: '', games: '', rules: '' }; p.capacityKey = ''; } });
+  ps.on('hidden', () => { keys.players = ''; update(false); });
+  ps.on('screen', (screen) => { if (screen !== 'lobby') { base = null; wantCustom = false; learnTries = 0; keys = { players: '', games: '', rules: '' }; p.capacityKey = ''; } });
 
   ps.lobbyScreen = { build, tick, update };
 })();

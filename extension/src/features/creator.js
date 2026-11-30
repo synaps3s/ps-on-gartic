@@ -1,5 +1,5 @@
 // For creators playing on stream (Settings › Creator): the channel's Twitch chat, read through
-// src/bridge.js, for three things:
+// src/bridge.js, for four things:
 //   verify   players write a word in chat to show they read how to play; in the lobby they turn
 //            green, the others stay red. Twitch vouches for who wrote it; the Gartic nick is anyone's
 //            to pick, so the word is tied to the one player (Gartic's id in this room) who had that
@@ -7,6 +7,8 @@
 //            players with the same name both stay red, and writing it before joining doesn't count
 //   votes    during the album each drawing gets a number; the chat votes by writing it
 //   phrases  "!frase ..." / "!phrase ..." in chat: ideas the host can use for the first sentence
+//   hide     "!hideme": a player hides their own pages from the stream (features/hidden.js);
+//            the channel and its moderators "!hide name" / "!unhide name"
 // Everything stays on the host's screen (which the stream shows); nothing is written in chat.
 
 (() => {
@@ -48,11 +50,27 @@
 
   const PHRASE = /^!(?:frase|phrase|prompt|idea)\s+(.+)$/i;
   const VOTE = /^\s*(?:!vot[aoe]\s*)?#?(\d{1,3})\s*!?$/i;
+  const HIDE_ME = /^!(hideme|nascondimi|ocultarme)\b/i, SHOW_ME = /^!(unhideme|mostrami|mostrarme)\b/i;
+  const HIDE = /^!(hide|nascondi|ocultar)\s+@?(\S.{0,39})$/i, SHOW = /^!(unhide|mostra|mostrar)\s+@?(\S.{0,39})$/i;
 
-  // one chat line: { login, name, text }
+  // hiding from the stream: anyone themselves (their Twitch name is their Gartic name), the
+  // channel and its moderators anyone; a player who hid themselves can come back
+  function hide(m, text) {
+    if (!s.get('chatHide') || !ps.hidden) return false;
+    let x;
+    if (HIDE_ME.test(text)) ps.hidden.add(m.name, 'self');
+    else if (SHOW_ME.test(text)) { if (ps.hidden.by(m.name) === 'self') ps.hidden.remove(m.name); }
+    else if (m.mod && (x = text.match(HIDE))) ps.hidden.add(x[2].trim(), 'chat');
+    else if (m.mod && (x = text.match(SHOW))) ps.hidden.remove(x[2].trim());
+    else return false;
+    return true;
+  }
+
+  // one chat line: { login, name, text, mod }
   function hear(m) {
     if (!m || !m.login || typeof m.text !== 'string') return;
     const text = m.text.trim();
+    if (hide(m, text)) return;
     let any = true;
     const word = norm(s.get('verifyWord'));
     const p = text.match(PHRASE);

@@ -173,6 +173,45 @@ module.exports = {
     t.ok(!(await g.page.locator('.album-screen').innerText()).includes('stupid'), 'the word nowhere on screen');
   },
 
+  'streamer mode: a hidden player\'s page is skipped by itself, and the drawing after it doesn\'t tell it': async (t) => {
+    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ streamer: true, introReplay: false }) } }));
+    await book(g);
+    await g.ps(() => PsOnGartic.hidden.add('Esprit'));
+    await g.ps((u) => {
+      Object.assign(__data, { bookNum: 0, bookAutomatic: true, bookAuthor: u });
+      __page({ id: 0, user: { ...u, id: 2, nick: 'esprit' }, type: 2, active: true, data: 'a rude sentence' });
+      __page({ id: 1, user: u, type: 1, active: true, data: [[1, 1, ['#ff0000', 30, 10], 300, 300, 200, 0]] });
+    }, user(1));
+    await g.page.waitForTimeout(700);
+    t.ok((await g.page.locator('.al-paper').innerText()).includes('Skipped: esprit is hidden'), 'skipped without waiting for you');
+    t.eq(await g.page.locator('.al-strip .al-tile.held').count(), 1, 'the next page waits for you');
+    await g.page.keyboard.press('Space');
+    await g.page.waitForTimeout(500);
+    t.ok((await g.page.locator('.al-caption').innerText()).includes('sentence isn\'t shown'), 'the drawing on stream, without the sentence it came from');
+    t.ok(!(await g.page.locator('.album-screen').innerText()).includes('rude'), 'not a word of it anywhere');
+  },
+
+  'a hidden player without streamer mode: their page covered, a click shows that one only': async (t) => {
+    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ introReplay: false }) } }));
+    await book(g);
+    await g.ps((u) => {
+      Object.assign(__data, { bookNum: 0, bookAutomatic: true, bookAuthor: u });
+      __page({ id: 0, user: u, type: 2, active: true, data: 'a rude sentence' });
+    }, user(2));
+    await g.page.waitForTimeout(700);
+    await g.page.click('.album-screen .lb-player:has-text("esprit") .lb-hide');
+    await g.page.waitForTimeout(500);
+    t.ok((await g.page.locator('.al-paper').innerText()).includes('A page of esprit, hidden from the stream'), 'hidden from their row: their page covered');
+    t.ok(!(await g.page.locator('.album-screen').innerText()).includes('rude'), 'the strip too');
+    t.ok((await g.page.locator('.album-screen .lb-player:has-text("esprit")').innerText()).includes('Hidden'), 'the row says so');
+    await g.page.click('.al-paper button:has-text("Show this page")');
+    await g.page.waitForTimeout(500);
+    t.ok((await g.page.locator('.al-paper').innerText()).includes('a rude sentence'), 'shown, that one');
+    await g.ps((u) => __page({ id: 1, user: u, type: 2, active: true, data: 'another one' }), user(2));
+    await g.page.waitForTimeout(700);
+    t.ok((await g.page.locator('.al-paper').innerText()).includes('A page of esprit'), 'their next one covered again');
+  },
+
   'only what the game has: no voice-over with drawings only, animation controls in animated games': async (t) => {
     const g = t.page(await open());
     await book(g, { configs: { first: 3, animate: 1 } });

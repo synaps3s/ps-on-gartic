@@ -20,7 +20,7 @@
     ctx.fillRect(0, 0, W, H);
     const gartic = ps.gartic.canvas();
     try { if (gartic) ctx.drawImage(gartic, 0, 0, W, H); } catch (_) { /* nothing to draw */ }
-    if (ps.layers) for (const l of ps.layers.list()) if (l.shown) ps.render.draw(ctx, ps.layers.piecesOf(l.id));
+    if (ps.layers) ps.render.draw(ctx, ps.layers.held());
     try { return ctx.getImageData(0, 0, W, H).data; } catch (_) { return null; }
   }
 

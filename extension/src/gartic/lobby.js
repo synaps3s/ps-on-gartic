@@ -12,7 +12,7 @@
 //   .users label.select      max players
 // Start plays the open tab: Presets = the picked game, Custom = the rules as set. A game's gear
 // (onConfig) opens Custom with its rules; changing any rule but canvas and moderation makes it
-// custom. Picking a game while the rules are custom asks "Discard?".
+// custom (mode 0). Picking a game while the rules are custom asks "Discard?".
 
 (() => {
   const ps = window.PsOnGartic;
@@ -254,6 +254,9 @@
       if (games.length > 1 && JSON.stringify(games) !== JSON.stringify(c.games)) { c.games = games; changed = true; }
       const rules = L.rules().map(({ key, title, about, options }) => ({ key, title, about, options }));
       if (rules.length === RULES.length && JSON.stringify(rules) !== JSON.stringify(c.rules)) { c.rules = rules; changed = true; }
+      // the name of Gartic's Custom tab (host only)
+      const custom = text($$('.lobby .tabs .options-tab-item')[1]);
+      if (custom && custom !== c.custom) { c.custom = custom; changed = true; }
       if (changed) { try { localStorage.setItem('ps-on-gartic:catalog:' + lang(), JSON.stringify(c)); } catch {} }
       return c;
     },
@@ -338,14 +341,20 @@
       return ok;
     },
 
-    // a game's gear opens Custom with that game's rules, then each rule is changed there
-    async customize(mode, rules) {
+    // a game's gear opens Custom with that game's rules (still that game till one changes)
+    async openCustom(mode) {
       if (L.tab() !== 'custom' || !L.rules().length) {
         const games = L.games();
         const game = games.find((x) => x.mode === mode) || games.find((x) => x.on);
         if (game && game.customize) game.customize(); else L.showTab('custom');
       }
       if (!(await until(() => L.rules().length))) { ps.log.warn('lobby', 'The rules did not show up'); return false; }
+      return true;
+    },
+
+    // then each rule is changed there
+    async customize(mode, rules) {
+      if (!(await L.openCustom(mode))) return false;
       const same = (a, b) => String(a) === String(b);
       for (const [key, value] of Object.entries(rules || {})) {
         if (same(L.values()[key], value)) continue;

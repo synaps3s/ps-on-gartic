@@ -255,6 +255,7 @@ window.PsOnGartic.styles = {
     .prompt { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
     .prompt-text { min-width: 0; }
     .prompt-main { font-size: calc(var(--s) * 19px); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+    .prompt-main.covered { color: var(--muted); font-weight: 400; }
     .prompt-sub { font-size: calc(var(--s) * 13.5px); color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
     .clock { display: flex; align-items: center; gap: 10px; }
     .clock span { font-size: calc(var(--s) * 14px); color: var(--muted); margin-right: 6px; }
@@ -485,6 +486,7 @@ window.PsOnGartic.styles = {
     .layer .name small { display: block; color: var(--muted); font-size: calc(var(--s) * 12.5px); }
     .layer .btn.small:disabled { opacity: .35; cursor: default; background: transparent; }
     .layer.hidden-layer .name { opacity: .6; }
+    .layer.sent-under { cursor: default; }
     .layer .grip { width: 20px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--muted); cursor: grab; touch-action: none; flex: none; }
     .layer .grip svg.icon { width: 18px; height: 18px; }
     .layer.dragging { z-index: 2; box-shadow: 0 8px 20px -6px rgba(0,0,0,.6); cursor: grabbing; }
@@ -569,6 +571,10 @@ window.PsOnGartic.styles = {
     .lb-tag.blocked { color: #ff8f93; border-color: rgba(229, 72, 77, .6); }
     .lb-crown { display: flex; }
     .lb-kick { color: var(--faint); }
+    /* hidden from the stream (features/hidden.js) */
+    .lb-hidebox { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+    .lb-hide { color: var(--faint); }
+    .lb-hide.on { color: var(--text); }
     .al-tile.held { background: transparent; border: 1.5px solid currentColor; }
     .al-tile.held .t-wait { font-weight: 600; }
     .al-pass .al-count { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--on-strong); color: var(--strong); font-size: calc(var(--s) * 12.5px); font-weight: 700; margin-left: 2px; }
@@ -617,6 +623,8 @@ window.PsOnGartic.styles = {
     .lb-tile:hover:not(:disabled) { filter: brightness(1.08); }
     .lb-tile:disabled { cursor: default; }
     .lb-tile img, .lb-tile .lb-pic { width: calc(var(--s) * 80px); height: calc(var(--s) * 80px); display: block; }
+    .lb-tile .lb-pic.custom { display: flex; align-items: center; justify-content: center; border-radius: 12px; background: var(--soft); color: var(--text); }
+    .lb-tile .lb-pic.custom svg.icon { width: 46%; height: 46%; }
     .lb-tile b { max-width: 100%; font-size: calc(var(--s) * 18px); font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
     .lb-tile > span { font-size: calc(var(--s) * 14.5px); color: var(--muted); line-height: 1.4; }
     .lb-tile > span:not([class]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
@@ -725,6 +733,13 @@ window.PsOnGartic.styles = {
     .al-paper.msg .said.quiet, .al-paper.msg .orig, .al-paper.msg p, .al-paper.msg small { color: var(--muted); }
     .al-paper.msg svg.icon { color: var(--text); }
     .al-paper.msg .tu-check-bar { background: var(--soft); }
+    /* the drawing to describe, covered (features/turn-cover.js) */
+    .tu-covered { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 8%; text-align: center; background: var(--panel); color: var(--text); cursor: default; }
+    .tu-covered b { font-size: calc(var(--s) * 20px); }
+    .tu-covered small { color: var(--muted); font-size: calc(var(--s) * 14px); max-width: 46ch; }
+    .tu-covered .inline { display: flex; gap: 8px; margin-top: 6px; }
+    .cr-hidden { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 8px; }
+    .cr-hidden-row b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .al-paper.msg .tu-check-bar i { background: var(--text); }
     .al-art { display: block; width: 100%; height: 100%; }
     .al-intro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 0 9%; text-align: center; background: #111; color: #fff; }

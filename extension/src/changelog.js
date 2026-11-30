@@ -2,6 +2,23 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '0.29.0',
+    date: '2026-11-30',
+    changes: [
+      'Drawing moves among your layers: drag it, or use Alt and the arrows. Put it over a waiting layer and what you draw on it waits too, so it lands on top of that layer for everyone. At Done everything goes out from the bottom up',
+      'When nothing waits under Drawing any more (you sent or deleted that layer, or moved Drawing back down), what Drawing held goes out and it draws live again. A layer\'s arrow sends what\'s under it too, Drawing included',
+      'The eraser and Gartic\'s bucket work on the paper itself: when Drawing is holding lines, what waits under it goes out first, and the Layers panel says so',
+      'What has already gone out always stays under the layers: the Layers panel says so when it matters',
+      'A layer with one piece waiting says 1 piece, not 1 pieces',
+      'The lobby has a Custom tile: rules set one by one (in Gartic\'s Custom tab, by another extension or from a rules link) are called Custom, no longer "Normal, with your changes". That\'s only for rules you changed here, starting from a game',
+      'Hide a player from the stream from their row in the lobby or in the album: in streamer mode their album pages are skipped by themselves, otherwise covered, and a click shows one. Only your screen changes. Your own window can hide all of theirs too',
+      'Settings › Creator › Stream: cover what you get in a turn. The sentence to draw, the drawing under the paper and the drawing to describe come covered: you see them first in your own window, then uncover them. Covered again each turn',
+      'In the Twitch chat a player writes !hideme to hide their own pages from the stream (!unhideme to come back), and you and your channel\'s moderators !hide name and !unhide name',
+      'Browsers too old to run it (before Chromium 111, like Chrome on Windows 7 and 8) are told so by the Chrome Web Store, instead of installing it and seeing nothing',
+      'After moving a zoomed paper with the middle button, or letting go of Space before the mouse button, Gartic\'s hand no longer stays on: the pen draws again, with pressure and the rest',
+    ],
+  },
+  {
     version: '0.28.1',
     date: '2026-11-30',
     changes: [
