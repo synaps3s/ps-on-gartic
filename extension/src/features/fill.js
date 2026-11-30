@@ -214,7 +214,7 @@
     ps.pen.action(async () => {
       if (ps.pen.into()) return ps.pen.keep(list);
       let n = 0;
-      for (const pc of list) if (ps.inject.piece(pc) !== null) n++;
+      for (const pc of list) if (ps.pen.inject(pc) !== null) n++;
       return n;
     });
   }

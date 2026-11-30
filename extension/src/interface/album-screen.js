@@ -31,7 +31,9 @@
   let intro = null;       // { until, timer }
   let shown = null;       // what the paper shows now: key and its player
   const words = new Map(); // text -> { status, translated, from }
-  const pictures = new Map(); // item key -> canvas
+  const thumbs = new Map(); // page id and what's on it -> small PNG, for this album only
+  let thumbsOf = null;      // the album they're of
+  let flashTimer = 0;
 
   const mine = (u) => !!u && !!st && u.id === st.me;
   // this screen may be on stream: names and sentences go through the banned words (ps.words);
@@ -50,12 +52,18 @@
       onFrame: (t) => { if (p.progress) p.progress.style.width = (t * 100) + '%'; } });
   }
 
-  function picture(key, item) {
-    if (!pictures.has(key)) {
-      const bg = Array.isArray(item.bg) ? item.bg : st.onBackground && st.background ? st.background : null;
-      pictures.set(key, ps.render.picture([...(bg || []), ...(item.data || [])], { width: st.width }));
-    }
-    return pictures.get(key);
+  // a page's drawing on its background, drawn when asked for and not kept
+  function picture(item, scale = 1) {
+    const bg = Array.isArray(item.bg) ? item.bg : st.onBackground && st.background ? st.background : null;
+    return ps.render.picture([...(bg || []), ...(item.data || [])], { width: st.width, scale });
+  }
+
+  // the strip's pictures: made once per page, let go with the album
+  function thumb(item) {
+    if (thumbsOf !== st.bookNum) { thumbs.clear(); thumbsOf = st.bookNum; }
+    const key = item.id + '-' + hashOf(item);
+    if (!thumbs.has(key)) thumbs.set(key, picture(item, 0.2).toDataURL('image/png'));
+    return thumbs.get(key);
   }
 
   // ----- what's on show -----
@@ -92,6 +100,8 @@
   function build() {
     keys = {};
     shown = null;
+    // it lives in the frame, outside the parts layout.js builds again on a language change
+    if (p.back) p.back.remove();
     p.title = el('b');
     p.sub = el('span');
     p.ring = el('div', { class: 'al-ring hidden' });
@@ -174,7 +184,7 @@
   function pagePicture(fn) {
     const c = current();
     const item = c && c.slot !== undefined ? slots()[c.slot] : null;
-    if (item && item.type === B().TYPE.drawing && item.data) fn(picture(st.bookNum + '-' + item.id, item));
+    if (item && item.type === B().TYPE.drawing && item.data) fn(picture(item));
   }
 
   // ----- top, options bar, bottom -----
@@ -218,8 +228,13 @@
     const pl = shown && shown.player;
     const running = !!pl && pl.playing() && !intro;
     for (const b of [p.pause, p.replay, p.savePage, p.copyPage]) b.disabled = !drawing;
-    p.pause.replaceChildren(icon(running ? 'pause' : 'play'));
-    p.pause.title = running ? ps.t('album.pause') : pl && pl.finished() ? ps.t('album.again') : ps.t('album.goOn');
+    // only when it changes: a button made again under the pointer loses the click
+    const pause = running ? 'album.pause' : pl && pl.finished() ? 'album.again' : 'album.goOn';
+    if (keys.pause !== pause) {
+      keys.pause = pause;
+      p.pause.replaceChildren(icon(running ? 'pause' : 'play'));
+      p.pause.title = ps.t(pause);
+    }
     p.bar.classList.toggle('off', !drawing);
     if (!drawing) p.progress.style.width = '0%';
     else if (pl) p.progress.style.width = (pl.progress() * 100) + '%';
@@ -240,7 +255,11 @@
     p.show.className = 'btn ' + (canShow ? 'main' : 'line');
     p.next.disabled = !canNext;
     p.next.className = 'btn ' + (canNext ? 'main' : 'line');
-    p.next.replaceChildren(icon(last ? (st.score ? 'podium' : 'play') : 'nextAlbum'), ps.t(last ? (st.score ? 'album.scores' : 'album.again.game') : 'album.next'));
+    const next = last ? (st.score ? 'album.scores' : 'album.again.game') : 'album.next';
+    if (keys.next !== next) {
+      keys.next = next;
+      p.next.replaceChildren(icon(last ? (st.score ? 'podium' : 'play') : 'nextAlbum'), ps.t(next));
+    }
     const only = h ? '' : ps.t('album.onlyHost');
     for (const b of [p.prev, p.next]) b.title = only;
     p.show.title = !h ? only : st.automatic ? ps.t('album.autoNote') : '';
@@ -453,7 +472,7 @@
       }
       const pic = skipped.has(keyOf(item)) ? el('span', { class: 't-pic text' }, ps.t('album.stream.skippedShort'))
         : item.type === B().TYPE.drawing && item.data
-        ? el('span', { class: 't-pic' }, el('img', { src: picture(st.bookNum + '-' + item.id, item).toDataURL('image/png'), alt: '' }))
+        ? el('span', { class: 't-pic' }, el('img', { src: thumb(item), alt: '' }))
         : el('span', { class: 't-pic text' }, typeof item.data === 'string' ? said(item.data) : item.active === false ? ps.t('album.empty') : '');
       return el('button', { class: 'al-tile' + (c && c.slot === i ? ' on' : ''), title: ps.t('album.tile.look', { n: i + 1 }), onclick: () => look({ slot: i }) }, head, pic);
     });
@@ -606,10 +625,14 @@
     if (!frames.length) return;
     const ctx = canvas.getContext('2d');
     const ms = (st.animation.speed * 1000) / 24;
+    // each drawing once, at the paper's size, for as long as the animation is on
+    const made = new Map();
+    const scale = Math.min(1, canvas.width / st.width);
+    const frame = (x) => { if (!made.has(x)) made.set(x, picture(x, scale)); return made.get(x); };
     let i = 0, dir = 1;
     const step = () => {
       const x = frames[i];
-      ctx.drawImage(picture(st.bookNum + '-' + x.id, x), 0, 0, canvas.width, canvas.height);
+      ctx.drawImage(frame(x), 0, 0, canvas.width, canvas.height);
       let wait = ms;
       if (st.animation.loop === 2 && i === frames.length - 1) wait *= 5;
       if (st.animation.loop === 3 && frames.length > 1) { if (i + dir >= frames.length || i + dir < 0) dir = -dir; i += dir; } else i = (i + 1) % frames.length;
@@ -626,7 +649,7 @@
     tall.width = st.width;
     tall.height = Math.max(848, 64 + drawings.length * step);
     const ctx = tall.getContext('2d');
-    drawings.forEach((x, i) => ctx.drawImage(picture(st.bookNum + '-' + x.id, x), 0, i * step));
+    drawings.forEach((x, i) => ctx.drawImage(picture(x), 0, i * step));
     const box = p.stage.getBoundingClientRect();
     const half = st.resultType === 1;
     const w = Math.min(box.width, st.width * (box.height / 848) * (half ? 0.5 : 1));
@@ -639,18 +662,50 @@
   }
 
   // ----- streamer mode: pages wait in a queue until put on stream (this screen) -----
-  // Keys are bookNum-id, so every album starts with nothing on stream, its first page included.
+  // A page's key is its album, its place and what's on it: every album starts with nothing on
+  // stream, its first page included, and a page of another game never counts as shown. What's
+  // been put on stream lasts the game (every album, a reload of the tab) and goes at the next one.
 
+  const STORE = 'ps-on-gartic:stream';
   const passed = new Set(), skipped = new Set(), skippedWords = new Set();
-  const keyOf = (item) => st.bookNum + '-' + item.id;
   const passedSigns = new Set(); // kept drawings (This game) that may show
+  const sets = { passed, skipped, skippedWords, passedSigns };
+
+  function restore() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(STORE) || '{}');
+      for (const [name, set] of Object.entries(sets)) for (const x of Array.isArray(saved[name]) ? saved[name] : []) set.add(String(x));
+    } catch (_) {}
+  }
+  function store() {
+    try { sessionStorage.setItem(STORE, JSON.stringify(Object.fromEntries(Object.entries(sets).map(([name, set]) => [name, [...set]])))); } catch (_) {}
+  }
+  restore();
+
+  // what's on a page, as a short hash (Gartic puts a new object in the timeline for every change)
+  const hashes = new WeakMap();
+  function hashOf(item) {
+    if (!hashes.has(item)) {
+      const d = item.data;
+      const text = typeof d === 'string' ? 't' + d : ps.render.isDrawing(d) ? 'd' + ps.keep.signOf(d) : '';
+      let h = 0x811c9dc5;
+      for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+      hashes.set(item, (h >>> 0).toString(36));
+    }
+    return hashes.get(item);
+  }
+  const keyIn = (bookNum, item) => bookNum + '-' + item.id + '-' + hashOf(item);
+  const keyOf = (item) => keyIn(st.bookNum, item);
+
+  ps.on('game', () => { for (const set of Object.values(sets)) set.clear(); store(); thumbs.clear(); });
 
   // what Gartic has shown, in arrival order: the queue is the part not passed yet
   function gate(raw) {
-    const k = (item) => raw.bookNum + '-' + item.id;
+    const k = (item) => keyIn(raw.bookNum, item);
     const arrived = (B().store().data.timeline || []).filter((x) => (x.type === B().TYPE.drawing || x.type === B().TYPE.text) && !x.load);
     // a sentence with a banned word at the head of the queue goes by itself, skipped
     if (s.get('wordsAlbumSkip')) {
+      const had = passed.size;
       for (const x of arrived) {
         if (passed.has(k(x))) continue;
         if (typeof x.data !== 'string' || !ps.words.find(x.data)) break;
@@ -658,6 +713,7 @@
         skipped.add(k(x));
         skippedWords.add(k(x));
       }
+      if (passed.size !== had) store();
     }
     const queue = arrived.filter((x) => !passed.has(k(x)));
     const onStream = arrived.filter((x) => passed.has(k(x)));
@@ -719,7 +775,7 @@
       let pic;
       if (drawing && Array.isArray(item.data)) {
         const img = d.createElement('img');
-        img.src = picture(st.bookNum + '-' + item.id, item).toDataURL('image/png');
+        img.src = picture(item, 0.5).toDataURL('image/png');
         pic = n('div', 'pic', img);
       } else pic = n('div', 'pic', item.active === false ? ps.t('album.empty') : typeof item.data === 'string' ? textOf(item.data) : '');
       const skip = n('button', null, ps.t('album.stream.skip'));
@@ -739,6 +795,7 @@
     passed.add(keyOf(item));
     if (skip) skipped.add(keyOf(item));
     else if (item.type === B().TYPE.drawing && Array.isArray(item.data) && item.data.length) passedSigns.add(ps.keep.signOf(item.data));
+    store();
     view = null;
     update();
     privateWindow.draw();
@@ -798,7 +855,7 @@
     e.stopImmediatePropagation();
     pass(false);
   }, true);
-  ps.on('screen', (screen) => { if (screen !== 'book') { choice = null; view = null; lastLive = ''; pictures.clear(); stopShown(); } });
+  ps.on('screen', (screen) => { if (screen !== 'book') { choice = null; view = null; lastLive = ''; thumbs.clear(); stopShown(); } });
 
   ps.albumScreen = { build, tick, update, pass, on: () => on() && !!root && !root.classList.contains('hidden') };
 })();

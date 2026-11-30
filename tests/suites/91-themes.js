@@ -64,6 +64,46 @@ module.exports = {
     t.eq(res, { code: 'PSOG-THEME:', name: 'Sakura', base: 'light', bar: '#f4d9e3', link: 'https://example.com/sakura.jpg', other: true, bad: null }, 'the same theme, as a new one of yours');
   },
 
+  'a pasted code: values within the editor\'s sliders, and the sites of its links named before it is added': async (t) => {
+    const g = t.page(await open());
+    const wild = await g.ps(() => 'PSOG-THEME:' + btoa(JSON.stringify({
+      name: 'Wild', base: 'dark', c: { bar: '#101010', panel: '#202020', desk: '#303030', text: '#eeeeee', strong: '#ff0066' },
+      bg: { link: 'https://pics.example.com/a.jpg', where: 'all', fit: 'fill', dim: 500, blur: 99, see: 5 },
+      fx: { top: { link: 'https://cdn.example.org/b.gif', op: 80, fit: 'cover' }, side: { link: 'https://pics.example.com/c.mp4' } },
+    })));
+    const plain = await g.ps(() => PsOnGartic.themes.code({ name: 'Plain', base: 'light', c: { bar: '#f0f0f0', panel: '#fafafa', desk: '#e0e0e0', text: '#111111', strong: '#3355ff' } }));
+    const read = await g.ps((c) => { const d = PsOnGartic.themes.readCode(c); return { dim: d.bg.dim, blur: d.bg.blur, see: d.bg.see, sites: PsOnGartic.themes.sites(d), own: PsOnGartic.themes.own().length }; }, wild);
+    t.eq(read, { dim: 80, blur: 20, see: 40, sites: ['pics.example.com', 'cdn.example.org'], own: 0 }, 'dim, blur, see-through kept within 0-80, 0-20, 40-100; its sites; nothing added just by reading it');
+
+    await g.ps(() => PsOnGartic.themes.create('dark'));
+    const own = () => g.ps(() => PsOnGartic.themes.own().map((x) => x.name));
+    const paste = async (code) => {
+      await g.ps(() => PsOnGartic.settingsWindow.open('look'));
+      await g.page.waitForTimeout(300);
+      await g.page.fill('.settings-body input[aria-label="Paste a code"]', code);
+      await g.page.click('.settings-body button:has-text("Add it")');
+      await g.page.waitForTimeout(300);
+    };
+    await paste(wild);
+    const warn = g.page.locator('.window:has-text("This theme loads files from the internet")');
+    t.ok(await warn.isVisible(), 'a theme with links: it asks first');
+    t.eq(await g.page.locator('.window .local-list li').allInnerTexts(), ['pics.example.com', 'cdn.example.org'], 'naming the sites');
+    t.eq(await own(), ['My theme'], 'not added while it asks');
+    await g.page.click('.window button:has-text("Cancel")');
+    await g.page.waitForTimeout(300);
+    t.eq(await own(), ['My theme'], 'Cancel: not added');
+    t.ok(await g.page.locator('.window .settings-body').isVisible(), 'back to the settings');
+    await paste(wild);
+    await g.page.click('.window .btn.main:has-text("Add it")');
+    await g.page.waitForTimeout(300);
+    t.eq(await own(), ['My theme', 'Wild'], 'Add it: added');
+    t.eq(await g.ps(() => { const th = PsOnGartic.themes.byId(PsOnGartic.settings.get('theme')); return [th.name, th.bg.dim, th.bg.blur, th.bg.see]; }), ['Wild', 80, 20, 40], 'in use, its values within limits');
+    t.ok(await g.page.locator('.window .settings-body').isVisible(), 'and the settings are back');
+    await paste(plain);
+    t.eq(await own(), ['My theme', 'Wild', 'Plain'], 'no links: added at once');
+    t.eq(await warn.count(), 0, 'without asking');
+  },
+
   'Settings › Look: the cards, New theme, and the editor of yours': async (t) => {
     const g = t.page(await open());
     await g.ps(() => PsOnGartic.settingsWindow.open('look'));

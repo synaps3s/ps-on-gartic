@@ -37,12 +37,32 @@
     return { turnNum: p.data.turnNum, cards: cards() };
   }
 
-  // what Gartic's page says when there's nothing to check (waiting, album, ended)
-  function message() {
+  // Gartic's page as lines of text, a line per block. Read from the text itself: innerText skips
+  // what's hidden, and our screen hides Gartic's page. Its popups are left out, they show anyway.
+  function lines() {
     const root = $('#__next');
     if (!root) return [];
-    return root.innerText.split('\n').map((x) => x.trim()).filter((x) => x && !/^gartic phone mod$/i.test(x)).slice(0, 4);
+    const blockOf = (e) => { for (; e && e !== root; e = e.parentElement) if (!getComputedStyle(e).display.startsWith('inline')) return e; return root; };
+    const out = [];
+    let last = null;
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const e = n.parentElement;
+      const text = n.data.replace(/\s+/g, ' ').trim();
+      if (!text || !e || e.closest('script, style, noscript, template, .popup-wrapper') || !e.getClientRects().length) continue;
+      const block = blockOf(e);
+      if (block === last) out[out.length - 1] += ' ' + text;
+      else { out.push(text); last = block; }
+    }
+    return out.filter((x) => !/^gartic phone mod$/i.test(x));
   }
+
+  // what Gartic's page says when there's nothing to check (waiting, album, ended)
+  const message = () => lines().slice(0, 4);
+
+  // can our screen stand in for Gartic's: its cards read through their props, or no cards at all.
+  // Cards we can't read mean Gartic has changed them: its own page stays.
+  const readable = () => !!props() || !(rate() || $('.optionRate'));
 
   function toggle(id) {
     const c = cards().find((x) => x.item.id === id);
@@ -58,5 +78,5 @@
     return true;
   }
 
-  ps.modPage = { TYPE, site, here: () => !!rate() || site(), rating: () => !!props(), state, toggle, confirm, message };
+  ps.modPage = { TYPE, site, here: () => !!rate() || site(), rating: () => !!props(), state, toggle, confirm, message, readable };
 })();

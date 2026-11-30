@@ -7,6 +7,9 @@
   const s = ps.settings;
   const PIECE_MS = 2600 / 12; // gartic/socket.js pace
   const MARGIN_S = 6;
+  const SLACK = 1.25;
+  const PER_LINE = 9;        // pieces of a tapered line still in the pen's queue, at most
+  const UPLOAD = 128 * 1024; // bytes a second: big fills wait for a slow upload (gartic/socket.js)
   const KEPT = ['pen', 'lin', 'reb', 'ellb', 'rec', 'ell'];
 
   // this turn's pieces by layer id; outgoing: sent but not yet drawn by Gartic
@@ -28,6 +31,20 @@
   const active = () => byId(s.get('layer'));
   const count = (l) => (l.shown ? data(l.id).pieces.length : 0);
   const waitingPieces = () => list().reduce((n, l) => n + count(l), 0);
+  const bytesOf = (d) => {
+    if (d.bytesAt !== d.version) {
+      d.bytes = 0;
+      for (const x of d.pieces) d.bytes += JSON.stringify(x.piece).length;
+      d.bytesAt = d.version;
+    }
+    return d.bytes;
+  };
+  // seconds to send these layers, after what the socket and the pen still have
+  function seconds(ids, queued = true) {
+    let n = queued ? ps.socket.piecesWaiting() + ps.pen.linesWaiting() * PER_LINE : 0, bytes = 0;
+    for (const id of ids) { const d = data(id); n += d.pieces.length; bytes += bytesOf(d); }
+    return Math.max((n * PIECE_MS) / 1000, bytes / UPLOAD);
+  }
 
   // ----- on screen -----
 
@@ -437,6 +454,9 @@
     const stop = upTo ? all.findIndex((l) => l.id === upTo) : all.length - 1;
     const go = all.slice(0, stop + 1).filter((l) => count(l));
     if (!go.length || !ps.gartic.book()) return Promise.resolve(0);
+    const left = secondsLeft();
+    const takes = seconds(go.map((l) => l.id));
+    if (left !== null && takes > left) ps.log.warn('layers', 'The waiting layers need about ' + Math.ceil(takes) + ' s to go out and ' + Math.floor(left) + ' s are left: the last pieces may not make it');
     const pieces = [];
     const owner = [];
     for (const l of go) {
@@ -473,14 +493,27 @@
     return t ? t.left / 1000 : null;
   }
 
+  // Speeds 4, 6 and 7 start the clock only when someone finishes (_app: timeStarted false at the
+  // turn's start, event 25 starts it; page.js time() gives a quarter of the time): no countdown
+  // to plan by before that, and little time after
+  function lateClock() {
+    const clock = document.querySelector('.draw .time');
+    const p = clock && ps.lobby && ps.lobby.propsOf(clock, (x) => 'reduced' in x && 'timeStarted' in x, 6);
+    return !!(p && p.reduced);
+  }
+  const canSend = () => !sending && ps.gartic.screen() === 'draw' && !!ps.gartic.book() && waitingPieces() > 0;
+  const hurry = (why) => { if (canSend() && lateClock()) send(null, why); };
+  ps.on('clock', () => hurry('the clock started'));
+  ps.on('ready', (n) => { if (n > 0) hurry('someone finished'); });
+
   // before the time runs out, with room for what's already queued
   setInterval(ps.safe('layers', () => {
-    if (sending || ps.gartic.screen() !== 'draw' || !ps.gartic.book()) return;
-    const n = waitingPieces();
+    if (!canSend()) return;
     const left = secondsLeft();
-    if (!n || left === null) return;
-    const need = ((ps.socket.waiting() + ps.pen.linesWaiting() * 2 + n) * PIECE_MS) / 1000 + MARGIN_S;
-    if (left <= need) send(null, Math.round(left) + ' s left');
+    if (left === null) return;
+    if (lateClock()) { send(null, 'the clock started'); return; }
+    const shown = list().filter((l) => count(l)).map((l) => l.id);
+    if (left <= seconds(shown) * SLACK + MARGIN_S) send(null, Math.round(left) + ' s left');
   }), 1000);
 
   const done = ps.controls.done;
@@ -520,7 +553,7 @@
     toggle: (id) => { const l = byId(id); if (l) setLayer(id, { shown: !l.shown }); },
     pieces: (id) => data(id).pieces.length,
     piecesOf: (id) => data(id).pieces.map((x) => x.piece),
-    seconds: (id) => Math.ceil((data(id).pieces.length * PIECE_MS) / 1000),
+    seconds: (id) => Math.ceil(seconds([id], false)),
     sending: () => sending,
     waitingPicked: () => !!active(),
     waiting: waitingPieces,

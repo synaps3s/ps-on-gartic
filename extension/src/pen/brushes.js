@@ -162,34 +162,76 @@
     s.last = [x, y];
   }
 
-  // Gartic fill piece: one [x, y, w, 1, ref] rect per row run, ref = flat index of an
-  // already listed run it touches above or below. The server checks this.
-  function patchRects(runs) {
-    const out = [];
-    const at = new Map();
+  // A fill bigger than this many numbers is cut up: under about 800 KB a message
+  const MOST_NUMBERS = 200000;
+
+  // the runs of a row (sorted by x) from the first that reaches past x0
+  function firstPast(row, x0) {
+    let lo = 0, hi = row.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (row[m].x1 <= x0) lo = m + 1; else hi = m; }
+    return lo;
+  }
+
+  // Gartic fill pieces for one patch: one [x, y, w, 1, ref] rect per row run, ref = flat index of
+  // the run it grew from (sharing an edge), the first pointing at itself. The server checks this.
+  // A patch over `most` rects is cut into connected parts, each a valid piece of its own.
+  function patchRects(runs, most = MOST_NUMBERS / 5) {
     const byRow = new Map();
     for (const r of runs) { if (!byRow.has(r.y)) byRow.set(r.y, []); byRow.get(r.y).push(r); }
-    const seen = new Set([runs[0]]);
-    const queue = [[runs[0], 0]];
-    while (queue.length) {
-      const [r, from] = queue.shift();
-      at.set(r, out.length / 5);
-      out.push(r.x0, r.y, r.x1 - r.x0, 1, from * 5);
+    for (const row of byRow.values()) row.sort((a, b) => a.x0 - b.x0);
+    // a tree over the runs, breadth first from the first one
+    const order = [runs[0]], up = [-1], seen = new Set([runs[0]]);
+    for (let q = 0; q < order.length; q++) {
+      const r = order[q];
       for (const ny of [r.y - 1, r.y + 1]) {
-        for (const o of byRow.get(ny) || []) {
-          if (seen.has(o) || o.x1 <= r.x0 || o.x0 >= r.x1) continue;
+        const row = byRow.get(ny);
+        if (!row) continue;
+        for (let k = firstPast(row, r.x0); k < row.length && row[k].x0 < r.x1; k++) {
+          const o = row[k];
+          if (seen.has(o)) continue;
           seen.add(o);
-          queue.push([o, at.get(r)]);
+          order.push(o);
+          up.push(q);
         }
       }
     }
-    return out;
+    // too big: cut off branches, biggest first, till what's left under each run fits
+    const n = order.length;
+    const cut = new Uint8Array(n);
+    if (n > most) {
+      const kids = Array.from({ length: n }, () => []);
+      for (let i = 1; i < n; i++) kids[up[i]].push(i);
+      const size = new Int32Array(n);
+      for (let i = n - 1; i >= 0; i--) {
+        let s = 1;
+        for (const c of kids[i]) s += size[c];
+        if (s > most) {
+          for (const c of kids[i].slice().sort((a, b) => size[b] - size[a])) {
+            if (s <= most) break;
+            cut[c] = 1;
+            s -= size[c];
+          }
+        }
+        size[i] = s;
+      }
+    }
+    const pieces = [], part = new Int32Array(n), at = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      const r = order[i], root = i === 0 || cut[i];
+      part[i] = root ? pieces.push([]) - 1 : part[up[i]];
+      const out = pieces[part[i]];
+      at[i] = out.length / 5;
+      out.push(r.x0, r.y, r.x1 - r.x0, 1, (root ? at[i] : at[up[i]]) * 5);
+    }
+    return pieces;
   }
 
   // connected patches of the pixels that pass keep(), with their size
   function patches(alpha, bw, bh, ox, oy, min, keep) {
     const runs = [];
+    const rowAt = []; // index of each row's first run
     for (let y = 0; y < bh; y++) {
+      rowAt.push(runs.length);
       let x = 0;
       while (x < bw) {
         if (!keep(alpha[y * bw + x])) { x++; continue; }
@@ -198,18 +240,21 @@
         runs.push({ x0: x0 + ox, x1: x + ox, y: y + oy });
       }
     }
-    // join runs that touch into patches
+    rowAt.push(runs.length);
+    // join runs that touch into patches; both rows go left to right
     const parent = runs.map((_, i) => i);
-    const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
-    let prev = [], rowStart = 0;
-    for (let i = 0; i <= runs.length; i++) {
-      if (i === runs.length || (i > rowStart && runs[i].y !== runs[rowStart].y)) {
-        const row = runs.slice(rowStart, i);
-        if (prev.length && row.length && prev[0].y === row[0].y - 1) {
-          for (const a of row) for (const b of prev) if (b.x1 > a.x0 && b.x0 < a.x1) parent[find(runs.indexOf(a))] = find(runs.indexOf(b));
-        }
-        prev = row;
-        rowStart = i;
+    const find = (i) => {
+      let r = i;
+      while (parent[r] !== r) r = parent[r];
+      while (parent[i] !== r) { const next = parent[i]; parent[i] = r; i = next; }
+      return r;
+    };
+    for (let y = 1; y < bh; y++) {
+      let j = rowAt[y - 1];
+      for (let i = rowAt[y]; i < rowAt[y + 1]; i++) {
+        const a = runs[i];
+        while (j < rowAt[y] && runs[j].x1 <= a.x0) j++;
+        for (let k = j; k < rowAt[y] && runs[k].x0 < a.x1; k++) parent[find(i)] = find(k);
       }
     }
     const groups = new Map();
@@ -263,7 +308,7 @@
       const most = c.most ? c.most * s.maps.length : Infinity;
       const add = (list, op) => {
         list.sort((a, b) => b.size - a.size);
-        for (const g of list.slice(0, most)) out.push([[s.colour, opOf(op)], patchRects(g.runs)]);
+        for (const g of list.slice(0, most)) for (const rects of patchRects(g.runs)) out.push([[s.colour, opOf(op)], rects]);
       };
       for (const [min, op] of c.bands) add(patches(alpha, bw, bh, x0, y0, MIN_PATCH, (a) => a >= min), op);
       // watercolour: darker rim at the edge
@@ -481,7 +526,7 @@
         let n = 0;
         const pieces = list.map(([look, rects]) => [FILL, 0, look].concat(rects));
         if (ps.pen.into()) n = ps.pen.keep(pieces);
-        else for (const pc of pieces) if (ps.inject.piece(pc) !== null) n++;
+        else for (const pc of pieces) if (ps.pen.inject(pc) !== null) n++;
         clearShown();
         return n;
       });
@@ -522,6 +567,6 @@
     clearSketch: wipe,
     // polled by the layout; redraws only when the paper moved
     tick: () => showSketch(false),
-    patchRects, // for the tests
+    patchRects, patches, // for the tests
   };
 })();

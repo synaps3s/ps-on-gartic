@@ -127,17 +127,33 @@ module.exports['the intro says who drew it in writing: "Drawn by" and your name,
     return { g, v, kinds: v.map((p) => p[0] + ':' + (Array.isArray(p[2]) ? p[2][0] : '')) };
   };
   let { g, v, kinds } = await run(true);
+  const fills = kinds.slice(1).findIndex((k) => k !== '8:#ffffff');
   t.eq(kinds[0], '6:#000000', 'a black page');
-  t.eq(kinds[1], '8:#ffffff', 'then the words, one white fill');
+  t.ok(fills > 5 && kinds.slice(1, 1 + fills).every((k) => k === '8:#ffffff'), 'then the words, white fills: ' + fills);
   t.eq(kinds[kinds.length - 1], '6:#ffffff', 'a white page over it all last');
-  t.ok(kinds.slice(2, -1).every((k) => k.startsWith('1:')), 'the signature and the hold in between');
-  const ys = []; for (let i = 3; i < v[1].length; i += 5) ys.push(v[1][i + 1]);
+  t.ok(kinds.slice(1 + fills, -1).every((k) => k.startsWith('1:')), 'the signature and the hold in between');
+  // each a tree as Gartic's bucket sends it: one root, its first rect; every other rect shares an
+  // edge with the one it points at (ps-on-gartic-lab, docs/gartic-fills.md)
+  const words = v.slice(1, 1 + fills);
+  const tree = (pc) => {
+    const n = (pc.length - 3) / 5, R = (i) => pc.slice(3 + i * 5, 7 + i * 5);
+    const touch = (a, b) => ((a[0] < b[0] + b[2] && b[0] < a[0] + a[2]) && (a[1] + a[3] === b[1] || b[1] + b[3] === a[1])) || ((a[1] < b[1] + b[3] && b[1] < a[1] + a[3]) && (a[0] + a[2] === b[0] || b[0] + b[2] === a[0]));
+    if (pc[7] !== 0) return false;
+    for (let i = 1; i < n; i++) { const from = pc[7 + i * 5] / 5; if (from === i || !touch(R(i), R(from))) return false; }
+    return true;
+  };
+  t.ok(words.every(tree), 'each piece one root, at its first rect, every rect touching its own');
+  const ys = words.flatMap((pc) => { const out = []; for (let i = 3; i < pc.length; i += 5) out.push(pc[i + 1]); return out; });
   t.ok(Math.min(...ys) > 100 && Math.max(...ys) < 240, 'the words above the signature (rows ' + Math.min(...ys) + ' to ' + Math.max(...ys) + ')');
-  const drawn = await g.ps(() => { const c = document.createElement('canvas'); c.width = 1516; c.height = 848; const ctx = c.getContext('2d'); PsOnGartic.render.draw(ctx, [__sent.map(([, d]) => d).filter((d) => d.startsWith('42[2,7,')).map((d) => JSON.parse(d.slice(2))[2].v)[1]]); let n = 0; const px = ctx.getImageData(0, 0, 1516, 848).data; for (let i = 3; i < px.length; i += 4) if (px[i]) n++; return n; });
+  const drawn = await g.ps((words) => { const c = document.createElement('canvas'); c.width = 1516; c.height = 848; const ctx = c.getContext('2d'); PsOnGartic.render.draw(ctx, words); let n = 0; const px = ctx.getImageData(0, 0, 1516, 848).data; for (let i = 3; i < px.length; i += 4) if (px[i]) n++; return n; }, words);
   t.ok(drawn > 3000, 'the words are there when Gartic draws them: ' + drawn + ' pixels');
+  // the replay: 100 steps a piece but a pen line, a step a point; the name comes out of the hold
+  const steps = v.reduce((n, p) => n + (p[0] === 1 ? (p.length - 5) / 2 : 100), 0);
+  t.ok(Math.abs(steps - 2000) <= 120, 'about 2000 steps in all, pages and name in: ' + steps);
   ({ kinds } = await run(false));
-  t.eq(kinds, ['6:#000000', '8:#ffffff', ...kinds.slice(2, -1), '6:#ffffff'], 'no signature: the name alone (' + kinds.length + ' pieces)');
-  t.ok(kinds.slice(2, -1).every((k) => k === '1:#000000'), 'and the hold');
+  const alone = kinds.slice(1).findIndex((k) => k !== '8:#ffffff');
+  t.ok(alone > 5 && kinds[0] === '6:#000000' && kinds[kinds.length - 1] === '6:#ffffff', 'no signature: the name alone (' + kinds.length + ' pieces)');
+  t.ok(kinds.slice(1 + alone, -1).every((k) => k === '1:#000000'), 'and the hold');
 };
 
 module.exports['the intro: short and long take less or more of the replay'] = async (t) => {
@@ -145,7 +161,8 @@ module.exports['the intro: short and long take less or more of the replay'] = as
   const g = t.page(await open({ storage: settings({ introMine: true, signEvery: false }) }));
   const steps = (len) => g.ps((len) => {
     PsOnGartic.settings.set('introLength', len);
-    return PsOnGartic.signature.introItems().reduce((n, it) => n + it.pts.length - 1, 0);
+    // its two pages, 100 steps each, count too
+    return PsOnGartic.signature.introItems().reduce((n, it) => n + it.pts.length - 1, 0) + 200;
   }, len);
   const [a, b, c] = [await steps('short'), await steps('medium'), await steps('long')];
   t.ok(a < b && b < c, a + ' < ' + b + ' < ' + c);
@@ -200,4 +217,99 @@ module.exports['by hand: the intro only on an empty paper and once, the signatur
   await g.page.waitForTimeout(300);
   t.eq(await sign.isEnabled(), false, 'once per drawing');
   t.ok((await sign.getAttribute('title')).includes('already in this drawing'), 'says so');
+};
+
+// a fake connection, as Gartic's: the turn's start, a game's start
+const socket = (g) => g.ps(() => {
+  const ws = new EventTarget();
+  Object.setPrototypeOf(ws, WebSocket.prototype);
+  Object.defineProperty(ws, 'readyState', { value: 1 });
+  ws.send('42[2,1,"hello"]');
+  window.__hear = (d) => ws.dispatchEvent(new MessageEvent('message', { data: d }));
+});
+const pieces = (g) => g.ps(() => __sent.map(([, d]) => d).filter((d) => d.startsWith('42[2,7,')).map((d) => JSON.parse(d.slice(2))[2].v));
+
+// Gartic counts turns from 0 again each game (ws.jsonl: four games, each 42[2,11,{"turnNum":0)
+module.exports['a second game in the same tab: the turn of the same number is signed and gets its intro again'] = async (t) => {
+  const { open } = require('../lib');
+  const g = t.page(await open({ storage: settings({ introMine: true, signEvery: true, confirmDone: 'never' }) }));
+  await g.ps(() => {
+    const b = document.createElement('div');
+    b.className = 'bottom';
+    b.innerHTML = '<div class="content-button"><button>Done</button></div>';
+    b.querySelector('button').addEventListener('click', () => document.querySelector('.drawingContainer').classList.toggle('ready'));
+    document.querySelector('.draw').append(b);
+  });
+  await socket(g);
+  const game = async () => {
+    await g.ps(() => { document.querySelector('.drawingContainer').classList.remove('ready'); __newTurn(); __sent.length = 0; PsOnGartic.emit('game'); __hear('42[2,11,{"turnNum":0,"screen":5,"previous":null}]'); });
+    await g.page.waitForTimeout(3500);
+    const intro = (await pieces(g)).length;
+    await g.ps(() => { __sent.length = 0; });
+    await g.page.click('header.bar .btn.main');
+    await g.page.waitForTimeout(2500);
+    return [intro > 2, (await pieces(g)).filter((p) => p[0] === 1).length > 0];
+  };
+  t.eq(await game(), [true, true], 'first game: intro and signature');
+  t.eq(await game(), [true, true], 'second game, turn 0 again: intro and signature again');
+};
+
+// pages/draw: the frame before (Animation, a canvas at .25) and a background (the games with one)
+// come from the paper's props lastDraw and background, and lie under the drawing
+module.exports['no intro by itself over the frame before or a background: its white page would cover them'] = async (t) => {
+  const { open } = require('../lib');
+  const run = async (under) => {
+    const g = t.page(await open({ storage: settings({ introMine: true, signEvery: false }) }));
+    await g.ps((under) => {
+      const props = { data: [], setData(fn) { props.data = fn(props.data); }, emit() {}, lastDraw: null, background: null, ...under };
+      document.querySelector('.drawingContainer canvas').__reactFiber$test = { memoizedProps: { width: 1516 }, return: { memoizedProps: props, return: null } };
+    }, under);
+    await socket(g);
+    await g.ps(() => __hear('42[2,11,{"turnNum":1,"screen":5,"previous":null}]'));
+    await g.page.waitForTimeout(2500);
+    return { sent: (await pieces(g)).length, said: await g.ps(() => PsOnGartic.log.entries().some((e) => e.message.startsWith('No intro'))) };
+  };
+  const frame = [[1, 1, ['#000000', 12, 10], 100, 100, 50, 50]];
+  t.eq(await run({ lastDraw: frame }), { sent: 0, said: true }, 'Animation, with the frame before: no intro, and the log says why');
+  t.eq(await run({ background: frame }), { sent: 0, said: true }, 'a background: no intro');
+  const plain = await run({});
+  t.ok(plain.sent > 2 && !plain.said, 'neither: the intro as always (' + plain.sent + ' pieces)');
+};
+
+// Animation games have no filled rectangle (pages/draw: fillBlock, from the first frame on): the
+// intro's black and white pages can't be drawn, and without them it would leave lines for everyone
+module.exports['no intro in a game without Gartic\'s filled rectangle, by itself or by hand'] = async (t) => {
+  const { open } = require('../lib');
+  const g = t.page(await open({ storage: settings({ introMine: true, signEvery: false }) }));
+  await g.ps(() => {
+    const props = { data: [], setData(fn) { props.data = fn(props.data); }, emit() {}, lastDraw: null, background: null };
+    document.querySelector('.drawingContainer canvas').__reactFiber$test = { memoizedProps: { width: 1516 }, return: { memoizedProps: props, return: null } };
+    for (const b of document.querySelectorAll('.draw .tools .tool.rec, .draw .tools .tool.ell, .draw .tools .tool.fil')) b.remove();
+  });
+  await socket(g);
+  await g.ps(() => __hear('42[2,11,{"turnNum":0,"screen":5,"previous":null}]'));
+  await g.page.waitForTimeout(2500);
+  t.eq((await pieces(g)).length, 0, 'nothing sent by itself');
+  t.eq(await g.ps(() => PsOnGartic.signature.introNow()), { ok: false, why: 'sign.now.introNoPages' }, 'by hand it says why');
+};
+
+// Gartic's Done doesn't say which turn it's for: one still waiting behind the signature when the
+// turn ends would count on the next drawing
+module.exports['Done waiting behind the signature when the turn ends: it stays, the next drawing isn\'t handed in'] = async (t) => {
+  const { open } = require('../lib');
+  const g = t.page(await open({ storage: settings({ signEvery: true }) }));
+  await socket(g);
+  await g.ps(() => {
+    __hear('42[2,11,{"turnNum":0,"screen":5,"previous":null}]');
+    const b = document.createElement('div');
+    b.className = 'bottom';
+    b.innerHTML = '<div class="content-button"><button>Done</button></div>';
+    window.__pressed = 0;
+    b.querySelector('button').addEventListener('click', () => { __pressed++; });
+    document.querySelector('.draw').append(b);
+  });
+  await g.ps(() => { PsOnGartic.controls.done(); __hear('42[2,11,{"turnNum":1,"screen":5,"previous":null}]'); });
+  await g.page.waitForTimeout(2500);
+  t.eq(await g.ps(() => __pressed), 0, 'not pressed in the next turn');
+  t.ok(await g.ps(() => PsOnGartic.log.entries().some((e) => e.message === 'The turn ended before Done could go')), 'and the log says so');
 };

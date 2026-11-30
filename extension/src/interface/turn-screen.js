@@ -54,8 +54,8 @@
     stopShown();
     p.title = el('b');
     p.sub = el('span');
-    p.clock = el('div', { class: 'al-ring hidden', title: ps.t('turns.timeLeft') });
-    p.readyRing = el('div', { class: 'al-ring hidden', title: ps.t('turns.readyNote') });
+    p.clock = el('div', { class: 'al-ring hidden', title: ps.t('turns.timeLeft') }, p.clockRing = ringSvg(1), p.clockTime = el('strong', { class: 'time' }));
+    p.readyRing = el('div', { class: 'al-ring hidden', title: ps.t('turns.readyNote') }, p.readyArc = ringSvg(0), p.readyText = el('strong'), el('span', { class: 'muted' }, ps.t('turns.readyWord')));
     p.ready = el('button', { class: 'btn main tu-ready hidden', onclick: () => T().ready() });
     p.waitChip = el('span', { class: 'al-chip hidden' }, icon('wait'), ps.t('album.waitingHost'));
     const top = el('div', { class: 'bar' },
@@ -99,42 +99,56 @@
     flashTimer = setTimeout(() => { p.flash.textContent = ''; }, 2200);
   }
 
+  const RING = 2 * Math.PI * 12;
   function ringSvg(part) {
-    const RING = 2 * Math.PI * 12;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 30 30');
     svg.setAttribute('aria-hidden', 'true');
     svg.innerHTML = '<circle cx="15" cy="15" r="12" fill="none" stroke="var(--soft)" stroke-width="4"/>'
-      + '<circle cx="15" cy="15" r="12" fill="none" stroke="var(--text)" stroke-width="4" transform="rotate(-90 15 15)" stroke-dasharray="' + (Math.max(0, Math.min(1, part)) * RING).toFixed(1) + ' ' + RING.toFixed(1) + '"/>';
+      + '<circle cx="15" cy="15" r="12" fill="none" stroke="var(--text)" stroke-width="4" transform="rotate(-90 15 15)"/>';
+    setRing(svg, part);
     return svg;
   }
+  const setRing = (svg, part) => attr(svg.lastChild, 'stroke-dasharray', (Math.max(0, Math.min(1, part)) * RING).toFixed(1) + ' ' + RING.toFixed(1));
   const mmss = (ms) => { const n = Math.ceil(ms / 1000); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
+
+  // set only when different: the tick runs every 300 ms, and a button whose insides are swapped
+  // between press and release never gets the click
+  const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+  const attr = (node, k, v) => { if (node.getAttribute(k) !== v) node.setAttribute(k, v); };
 
   // ----- top -----
 
   function drawHead() {
     const scores = st.page === 'rank', check = st.page === 'mod';
     if (scores) {
-      p.title.textContent = ps.t('turns.scores.title', { n: st.round });
-      p.sub.textContent = ps.t('turns.scores.sub');
+      put(p.title, ps.t('turns.scores.title', { n: st.round }));
+      put(p.sub, ps.t('turns.scores.sub'));
     } else if (check) {
-      p.title.textContent = ps.t('turns.mod.title');
-      p.sub.textContent = ps.t('turns.sub.mod', { n: st.turn + 1, of: st.total });
+      put(p.title, ps.t('turns.mod.title'));
+      put(p.sub, ps.t('turns.sub.mod', { n: st.turn + 1, of: st.total }));
     } else {
-      p.title.textContent = ps.t(st.page === 'write' ? 'turns.describe.title' : st.story ? 'turns.story.title' : 'turns.sentence.title');
-      p.sub.textContent = ps.t(st.page === 'write' ? 'turns.sub.describe' : st.story ? 'turns.sub.story' : 'turns.sub.sentence', { n: st.turn + 1, of: st.total });
+      put(p.title, ps.t(st.page === 'write' ? 'turns.describe.title' : st.story ? 'turns.story.title' : 'turns.sentence.title'));
+      put(p.sub, ps.t(st.page === 'write' ? 'turns.sub.describe' : st.story ? 'turns.sub.story' : 'turns.sub.sentence', { n: st.turn + 1, of: st.total }));
     }
     const t = scores ? null : ps.gartic.time();
     p.clock.classList.toggle('hidden', !t);
-    if (t) p.clock.replaceChildren(ringSvg(t.left / t.total), el('strong', { class: 'time' }, mmss(t.left)));
+    if (t) { setRing(p.clockRing, t.left / t.total); put(p.clockTime, mmss(t.left)); }
     p.readyRing.classList.toggle('hidden', scores || check);
-    if (!scores && !check) p.readyRing.replaceChildren(ringSvg(st.readyCount / Math.max(1, st.playingCount)), el('strong', null, ps.t('turns.readyCount', { n: st.readyCount, of: st.playingCount })), el('span', { class: 'muted' }, ps.t('turns.readyWord')));
-    p.ready.classList.toggle('hidden', scores || check || st.mirror);
     if (!scores && !check) {
-      p.ready.className = 'btn main tu-ready' + (st.ready ? ' edit' : '') + (st.mirror ? ' hidden' : '');
+      setRing(p.readyArc, st.readyCount / Math.max(1, st.playingCount));
+      put(p.readyText, ps.t('turns.readyCount', { n: st.readyCount, of: st.playingCount }));
+    }
+    const cls = 'btn main tu-ready' + (st.ready ? ' edit' : '') + (scores || check || st.mirror ? ' hidden' : '');
+    if (p.ready.className !== cls) p.ready.className = cls;
+    if (!scores && !check) {
       p.ready.disabled = !st.ready && !T().canReady();
-      p.ready.title = st.ready ? ps.t('turns.edit.note') : p.ready.disabled ? ps.t('turns.ready.empty') : '';
-      p.ready.replaceChildren(icon(st.ready ? 'pen' : 'check'), ps.t(st.ready ? 'turns.edit' : 'turns.ready'));
+      attr(p.ready, 'title', st.ready ? ps.t('turns.edit.note') : p.ready.disabled ? ps.t('turns.ready.empty') : '');
+      const look = st.ready ? 'edit' : 'ready';
+      if (p.ready.dataset.look !== look) {
+        p.ready.dataset.look = look;
+        p.ready.replaceChildren(icon(st.ready ? 'pen' : 'check'), ps.t(st.ready ? 'turns.edit' : 'turns.ready'));
+      }
     }
     p.waitChip.classList.toggle('hidden', !(scores && !st.host));
   }
@@ -178,7 +192,7 @@
     }
     if (p.count1) {
       const n = (st.page === 'start' || st.page === 'write') ? st.write.length : 0;
-      p.count1.textContent = n + ' / ' + MAX;
+      put(p.count1, n + ' / ' + MAX);
       p.count1.classList.toggle('full', n >= MAX);
     }
     if (st.page === 'start') {
@@ -188,8 +202,9 @@
     if (st.page === 'write') {
       const pl = shown && shown.player;
       const running = !!pl && pl.playing();
-      p.pause.replaceChildren(icon(running ? 'pause' : 'play'));
-      p.pause.title = running ? ps.t('album.pause') : pl && pl.finished() ? ps.t('album.again') : ps.t('album.goOn');
+      const look = running ? 'pause' : 'play';
+      if (p.pause.dataset.look !== look) { p.pause.dataset.look = look; p.pause.replaceChildren(icon(look)); }
+      attr(p.pause, 'title', running ? ps.t('album.pause') : pl && pl.finished() ? ps.t('album.again') : ps.t('album.goOn'));
       if (pl) p.progress.style.width = (pl.progress() * 100) + '%';
       for (const b of p.speed.children) b.classList.toggle('on', +b.dataset.v === speed);
     }
@@ -289,15 +304,19 @@
     syncField(f);
     if (st.page === 'start') {
       const n = st.write.length;
-      p.foot.replaceChildren(
-        st.ready ? el('span', { class: 'tu-locked' }, icon('check'), ps.t('turns.foot.locked'))
-          : !n && st.suggestion && !st.story ? el('span', null, ps.t('turns.foot.suggestion'), ' ', el('b', null, st.suggestion))
-            : el('span', null, ps.t('turns.foot.length')),
-        el('span', { class: 'tu-count' + (n >= MAX ? ' full' : '') }, n + ' / ' + MAX));
+      const footKey = JSON.stringify([st.ready, n, !n && !st.story && st.suggestion]);
+      if (p.foot.dataset.key !== footKey) {
+        p.foot.dataset.key = footKey;
+        p.foot.replaceChildren(
+          st.ready ? el('span', { class: 'tu-locked' }, icon('check'), ps.t('turns.foot.locked'))
+            : !n && st.suggestion && !st.story ? el('span', null, ps.t('turns.foot.suggestion'), ' ', el('b', null, st.suggestion))
+              : el('span', null, ps.t('turns.foot.length')),
+          el('span', { class: 'tu-count' + (n >= MAX ? ' full' : '') }, n + ' / ' + MAX));
+      }
     } else {
       showDrawing();
       const n = st.write.length;
-      p.answerCount.textContent = st.ready ? ps.t('turns.status.ready') : n + ' / ' + MAX;
+      put(p.answerCount, st.ready ? ps.t('turns.status.ready') : n + ' / ' + MAX);
     }
   }
 
@@ -318,7 +337,7 @@
     const t = ps.gartic.time();
     const n = t ? Math.ceil(t.left / 1000) : 0;
     p.checkBar.style.transform = 'scaleX(' + (t ? t.left / t.total : 0) + ')';
-    p.checkLeft.textContent = n > 0 ? ps.t('turns.mod.left', { n }) : ps.t('turns.mod.done');
+    put(p.checkLeft, n > 0 ? ps.t('turns.mod.left', { n }) : ps.t('turns.mod.done'));
   }
 
   // the paper as large as the stage allows, in the game's shape
@@ -430,10 +449,11 @@
     for (const b of [p.finish, p.next]) {
       b.classList.toggle('hidden', !scores);
       b.disabled = !st.host;
-      b.title = st.host ? '' : ps.t('turns.onlyHost');
+      attr(b, 'title', st.host ? '' : ps.t('turns.onlyHost'));
     }
-    p.next.className = 'btn ' + (st.host ? 'main' : 'line') + (scores ? '' : ' hidden');
-    p.status.textContent = statusText();
+    const next = 'btn ' + (st.host ? 'main' : 'line') + (scores ? '' : ' hidden');
+    if (p.next.className !== next) p.next.className = next;
+    put(p.status, statusText());
   }
 
   // Gartic sends the text as it's typed, so this can only warn, not stop it

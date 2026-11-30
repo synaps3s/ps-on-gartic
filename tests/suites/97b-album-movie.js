@@ -79,3 +79,27 @@ module.exports = {
     t.ok(await g.page.locator('.window .movie-choice:has-text("Gartic\'s file")').isEnabled(), 'at the end: Gartic\'s file too');
   },
 };
+
+module.exports['a GIF is made a frame at a time: the frames aren\'t all held in memory'] = async (t) => {
+  const g = t.page(await open());
+  await album(g, true);
+  const cdp = await g.page.context().newCDPSession(g.page);
+  await g.ps(() => {
+    // every frame's pixels, watched without holding them
+    window.__refs = [];
+    const get = CanvasRenderingContext2D.prototype.getImageData;
+    CanvasRenderingContext2D.prototype.getImageData = function (...a) { const d = get.apply(this, a); if (d.width === 640) __refs.push(new WeakRef(d.data)); return d; };
+    // slower breaths, to look at it halfway
+    const later = window.setTimeout;
+    window.setTimeout = (f, ms, ...a) => later(f, ms || 40, ...a);
+    window.__pct = 0;
+    window.__gif = PsOnGartic.albumMovie.gif(PsOnGartic.albumMovie.album(), (p) => { __pct = p; }).then((b) => { window.__done = b.size; });
+  });
+  while ((await g.ps(() => __pct)) < 0.6) await g.page.waitForTimeout(30);
+  await cdp.send('HeapProfiler.collectGarbage');
+  const r = await g.ps(() => ({ made: __refs.length, alive: __refs.filter((w) => w.deref()).length }));
+  await g.ps(() => __gif);
+  t.ok(r.made > 40, r.made + ' frames looked at so far');
+  t.ok(r.alive <= 4, 'only the frames being compared are still held: ' + r.alive);
+  t.ok(await g.ps(() => __done > 1000), 'and the GIF is made');
+};

@@ -231,7 +231,6 @@
       };
     }),
     presetRules, nearestGame,
-    gameRules: () => Object.keys(PRESETS[0]).filter((k) => k !== 'mode'),
 
     rules() {
       return $$('.lobby .listconf > .label').map((row) => {

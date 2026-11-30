@@ -14,15 +14,27 @@
     return true;
   }
 
-  // the buttons stop at 36, but their onChangeThickness prop takes any size
+  // The buttons stop at 36, but their onChangeThickness prop takes any size. Read from the current
+  // fiber: the other copy's is closed over an older state (just after Edit, "handed in": it does nothing).
+  let anySize = true; // false once the buttons are there but the prop isn't
+  const hasThickness = (p) => typeof p.onChangeThickness === 'function';
+  function thicknessProps(btn) {
+    if (ps.lobby) return ps.lobby.propsOf(btn, hasThickness, 20);
+    const key = Object.keys(btn).find((k) => k.startsWith('__reactFiber$'));
+    for (let f = key && btn[key], i = 0; f && i < 20; f = f.return, i++) if (f.memoizedProps && hasThickness(f.memoizedProps)) return f.memoizedProps;
+    return null;
+  }
   function setThickness(n) {
     const btn = g.sizeButtons()[0];
-    const key = btn && Object.keys(btn).find((k) => k.startsWith('__reactFiber$'));
-    for (let f = key && btn[key], i = 0; f && i < 20; f = f.return, i++) {
-      const p = f.memoizedProps;
-      if (p && typeof p.onChangeThickness === 'function') { p.onChangeThickness(n); return true; }
-    }
+    const p = btn && thicknessProps(btn);
+    if (p) { p.onChangeThickness(n); return true; }
+    if (btn) lost();
     return false;
+  }
+  function lost() {
+    if (!anySize) return;
+    anySize = false;
+    ps.log.warn('controls', 'Gartic\'s sizes have no onChangeThickness: only its own sizes from now on');
   }
 
   const hex = (rgb) => {
@@ -35,6 +47,7 @@
 
   // reported until Gartic's colour input catches up (slower while lines are sending)
   let wanted = null;
+  let wantedSize = null; // same for the size
   let lastPalette = null; // Gartic's swatches as they were before the paper was handed in
 
   ps.controls = {
@@ -86,26 +99,49 @@
     opacity() { const i = g.opacityInput(); return i ? +i.value : 10; },
     setOpacity(v) { afterLines(() => { setInput(g.opacityInput(), v); ps.emit('gartic-changed'); }); },
 
+    // the size picked, not the one a tapered line is going through
     size() {
+      if (wantedSize && ps.pen && ps.pen.busy()) return wantedSize;
+      const picked = ps.pen && ps.pen.size();
+      if (picked) return picked;
       const i = g.sizeButtons().findIndex((b) => b.classList.contains('sel'));
       return i >= 0 ? g.SIZES[i] : ps.controls.customSize || g.SIZES[1];
     },
+    // after pending lines too, or their rest would come out in the new size
     setSize(n) {
-      const i = g.SIZES.indexOf(n);
-      const buttons = g.sizeButtons();
-      if (i >= 0 && buttons[i]) { buttons[i].click(); ps.controls.customSize = null; }
-      else if (setThickness(n)) ps.controls.customSize = n;
-      else { ps.log.warn('controls', 'Gartic did not take size ' + n); return; }
-      if (ps.pen) ps.pen.pickedSize(n);
+      wantedSize = n;
+      afterLines(() => {
+        wantedSize = null;
+        const i = g.SIZES.indexOf(n);
+        const buttons = g.sizeButtons();
+        if (i >= 0 && buttons[i]) { buttons[i].click(); ps.controls.customSize = null; }
+        else if (setThickness(n)) ps.controls.customSize = n;
+        else { ps.log.warn('controls', 'Gartic did not take size ' + n); ps.emit('gartic-changed'); return; }
+        if (ps.pen) ps.pen.pickedSize(n);
+        ps.emit('gartic-changed');
+      });
       ps.emit('gartic-changed');
     },
     customSize: null,
+    setThickness,
+    // false once Gartic turned out to take only its own sizes (no onChangeThickness)
+    anySize() {
+      const btn = anySize && g.sizeButtons()[0];
+      if (btn && !thicknessProps(btn)) lost();
+      return anySize;
+    },
 
     // after pending lines are sent
     done() {
       const b = g.doneButton();
       if (!b) { ps.log.warn('controls', 'Could not find the Done button'); return; }
-      afterLines(() => { if (b.isConnected) press(b); ps.log.info('controls', 'Done'); });
+      // Gartic's Done doesn't say which turn it's for: one held past the end of its turn stays here
+      const turn = ps.socket ? ps.socket.turn() : null;
+      afterLines(() => {
+        if (ps.socket && ps.socket.turn() !== turn) { ps.log.warn('controls', 'The turn ended before Done could go'); return; }
+        if (b.isConnected) press(b);
+        ps.log.info('controls', 'Done');
+      });
     },
     pressing: () => pressing,
   };

@@ -9,7 +9,6 @@
   const SKIPPED = 'ps-on-gartic:update-skipped';
   const ZIP = 'https://github.com/synaps3s/ps-on-gartic/releases/latest/download/ps-on-gartic.zip';
   const HOW = 'https://github.com/synaps3s/ps-on-gartic#to-update';
-  const PAGE = 'https://github.com/synaps3s/ps-on-gartic/releases/latest';
 
   const parts = (v) => String(v || '').replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
   const newer = (a, b) => { const x = parts(a), y = parts(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
@@ -82,5 +81,5 @@
   ps.on('settings', (k) => { if (k === 'updateCheck' || k === '*') refresh(); });
   ps.on('language', () => setTimeout(refresh, 0));
 
-  ps.updates = { pill, show, status, available, newer, fromStore, PAGE };
+  ps.updates = { pill, show, status, available, newer, fromStore };
 })();

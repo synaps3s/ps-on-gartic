@@ -35,7 +35,7 @@
     for (const [area, message] of ps.health.errors()) out.push('errors in ' + area + ': ' + message);
     out.push('', '[numbers]');
     for (const [k, v] of Object.entries(ps.stats.all())) out.push(k + ': ' + v);
-    out.push('', '[settings]', JSON.stringify({ ...ps.settings.all(), recentColours: undefined }, null, 1));
+    out.push('', '[settings]', JSON.stringify({ ...ps.settings.shown(), recentColours: undefined }, null, 1));
     out.push('', '[log]');
     for (const e of ps.log.entries()) out.push(line(e));
     return out.join('\n');

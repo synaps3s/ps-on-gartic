@@ -15,8 +15,7 @@
   const KEPT = 'ps-on-gartic:creator';
 
   let state = 'off';
-  const chat = [];                       // the last lines, newest last
-  let verified = new Map();              // room:Gartic id -> Twitch name (or name -> name, when Gartic's list can't be read)
+  let verified = new Map();              // room code:Gartic id -> Twitch name (or name -> name, when Gartic's list can't be read)
   let notIn = new Map();                 // Twitch login -> name: wrote the word, no player of that name in the lobby
   let drawings = [];                     // album drawings in order: { n, by, data, key }
   let votes = new Map();                 // login -> drawing number
@@ -54,8 +53,6 @@
   function hear(m) {
     if (!m || !m.login || typeof m.text !== 'string') return;
     const text = m.text.trim();
-    chat.push(m);
-    if (chat.length > 50) chat.shift();
     let any = true;
     const word = norm(s.get('verifyWord'));
     const p = text.match(PHRASE);
@@ -71,17 +68,18 @@
       votes.set(m.login, +v[1]);
     } else any = false;
     if (any) changed();
-    else ps.emit('creator-chat');
   }
 
   // ----- who wrote the word -----
 
-  // Gartic's own list of players in this room, with their ids (null if it can't be read)
+  // Gartic's own list of players in this room, with their ids (null if it can't be read).
+  // data.code is the room's code, the one in its link; data.invite is a one-time invite that
+  // Gartic makes anew each time one is copied (event 37), so it can't be the room
   function room() {
     const st = ps.lobby && ps.lobby.store && ps.lobby.store();
     const d = st && st.data;
     if (!d || !Array.isArray(d.users)) return null;
-    return { code: String(d.invite || ''), users: d.users.filter((u) => u && !u.viewer) };
+    return { code: String(d.code || ''), users: d.users.filter((u) => u && !u.viewer) };
   }
   const named = (users, n) => users.filter((u) => norm(u.nick) === n);
 
@@ -161,7 +159,6 @@
   ps.creator = {
     on: () => !!s.get('creator'),
     state: () => state,
-    chat: () => chat.slice(),
     hear, norm, isVerified, sameName, wroteNotIn, channelOf,
     verifiedCount: () => new Set(verified.values()).size,
     clearVerified() { verified = new Map(); notIn = new Map(); changed(); },
@@ -169,9 +166,10 @@
     votes: () => votes.size, results,
     clearVotes() { votes = new Map(); changed(); },
     phrases: () => phrases.slice(),
+    // not one with a banned word: the field is on stream, and Gartic sends it to everyone
     usePhrase(i) {
       const p = phrases[i];
-      if (!p || !ps.turnPage || !ps.turnPage.type(p.text)) return false;
+      if (!p || ps.words.find(p.text) || !ps.turnPage || !ps.turnPage.type(p.text)) return false;
       phrases.splice(i, 1);
       changed();
       return true;

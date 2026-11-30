@@ -28,13 +28,13 @@ module.exports = {
       hear('42[2,11,' + JSON.stringify({ turnNum: 1, screen: 3, previous: { user: { nick: 'Ann' }, data: theirs } }) + ']');
       // the album repeats both
       hear('42[2,9,' + JSON.stringify({ id: 0, user: { nick: 'Ann' }, data: theirs }) + ']');
-      return PsOnGartic.keep.all().map((k) => ({ key: k.key, by: k.by, w: k.canvas.width, h: k.canvas.height }));
+      return PsOnGartic.keep.all().map((k) => { const c = PsOnGartic.keep.picture(k); return { key: k.key, by: k.by, w: c.width, h: c.height }; });
     }, '(' + connect.toString() + ')');
     t.eq(kept.map((k) => k.key), ['mine-0', 'theirs-1'], 'mine and theirs, no doubles from the album');
     t.eq([kept[0].w, kept[0].h], [1516, 848], 'full size');
     t.eq(kept[1].by, 'Ann', 'the album says who drew it');
     const px = await g.ps(() => {
-      const c = PsOnGartic.keep.all()[0].canvas.getContext('2d');
+      const c = PsOnGartic.keep.picture(PsOnGartic.keep.all()[0]).getContext('2d');
       const at = (x, y) => Array.from(c.getImageData(x, y, 1, 1).data.slice(0, 3));
       return { line: at(250, 100), box: at(750, 450), white: at(1400, 50) };
     });
@@ -85,4 +85,83 @@ module.exports['a click on a drawing shows it big; the arrows go through the oth
   t.eq(await at(), '3 / 3', 'the arrow button: the one before');
   await g.page.keyboard.press('Escape');
   t.eq(await g.page.locator('.window').count(), 0, 'Esc closes it');
+};
+
+// two drawings told apart by their colour, filling the paper
+const DRAWING = (colour) => [[8, 1, [colour, 10], 0, 0, 1516, 848, 0], [1, 2, [colour, 12, 10], 200, 200, 300, 300]];
+const at = (k, x = 700, y = 400) => { const d = PsOnGartic.keep.picture(k).getContext('2d').getImageData(x, y, 1, 1).data; return [d[0], d[1], d[2]]; };
+
+module.exports['only the pieces are kept: no picture is made until one is looked at, saved or copied'] = async (t) => {
+  const g = t.page(await open());
+  const r = await g.ps(async (d) => {
+    const drawing = new Function('return ' + d)();
+    let canvases = 0;
+    const make = document.createElement.bind(document);
+    document.createElement = (tag, ...a) => { if (String(tag).toLowerCase() === 'canvas') canvases++; return make(tag, ...a); };
+    for (let i = 0; i < 40; i++) PsOnGartic.emit('album-page', { id: i % 8, user: { nick: 'p' + i }, type: 1, data: drawing('#' + (0x100000 + i * 997).toString(16)) });
+    await new Promise((done) => setTimeout(done, 300));
+    const all = PsOnGartic.keep.all();
+    return { n: all.length, canvases, pieces: Array.isArray(all[0].pieces), noCanvas: !('canvas' in all[0]) };
+  }, DRAWING.toString());
+  t.eq(r.n, 40, 'forty album drawings kept');
+  t.eq(r.canvases, 0, 'and not one canvas made for them');
+  t.ok(r.pieces && r.noCanvas, 'each holds its pieces, no picture');
+  await g.ps(() => PsOnGartic.gallery.open());
+  await g.page.waitForTimeout(800);
+  const thumbs = await g.page.locator('.window .kept img').evaluateAll((all) => all.map((i) => [i.naturalWidth, i.src.slice(0, 5)]));
+  t.eq(thumbs.length, 40, 'every one in the window');
+  t.ok(thumbs.every(([w, src]) => w > 0 && w <= 500 && src === 'blob:'), 'as small pictures in blobs: ' + JSON.stringify(thumbs[0]));
+};
+
+module.exports['a long game: at most so many drawings, the oldest go first, yours stay'] = async (t) => {
+  const g = t.page(await open());
+  const r = await g.ps(async (a) => {
+    new Function('return ' + a[0])()();
+    const drawing = new Function('return ' + a[1])();
+    const ws = window.__ws;
+    const hear = (m) => ws.dispatchEvent(new MessageEvent('message', { data: m }));
+    hear('42[2,11,' + JSON.stringify({ turnNum: 0, screen: 5, previous: null }) + ']');
+    ws.send('42[2,7,' + JSON.stringify({ t: 0, d: 1, v: [1, 1, ['#ff0000', 20, 10], 100, 100, 300, 0] }) + ']');
+    hear('42[2,11,' + JSON.stringify({ turnNum: 1, screen: 3, previous: null }) + ']');
+    const most = PsOnGartic.keep.MOST;
+    for (let i = 0; i < most + 50; i++) PsOnGartic.emit('album-page', { id: i % 10, user: { nick: 'p' + i }, type: 1, data: drawing('#' + (0x100000 + i * 4099).toString(16)).concat([[1, 9, ['#000000', 4, 10], i, i, 1, 1]]) });
+    const all = PsOnGartic.keep.all();
+    return { most, n: all.length, mine: all.filter((k) => k.kind === 'mine').length, first: all.find((k) => k.kind === 'album').by };
+  }, [connect.toString(), DRAWING.toString()]);
+  t.eq(r.n, r.most, 'no more than ' + r.most);
+  t.eq(r.mine, 1, 'your drawing still there');
+  t.eq(r.first, 'p51', 'the oldest album drawings went');
+};
+
+module.exports['a new game: This game starts empty, and the drawing to describe is the new one'] = async (t) => {
+  const g = t.page(await open());
+  const r = await g.ps(async (a) => {
+    new Function('return ' + a[0])()();
+    const drawing = new Function('return ' + a[1])();
+    const at = new Function('return ' + a[2])();
+    const hear = (m) => window.__ws.dispatchEvent(new MessageEvent('message', { data: m }));
+    const turn = (n, colour) => hear('42[2,11,' + JSON.stringify({ turnNum: n, screen: 3, previous: colour ? { type: 1, data: drawing(colour) } : null }) + ']');
+    turn(1, '#ff0000');
+    const first = at(PsOnGartic.keep.now());
+    // a new game (socket.js says so), its turn 1 the same number
+    PsOnGartic.emit('game');
+    const emptied = PsOnGartic.keep.all().length;
+    turn(0, null);
+    turn(1, '#0000ff');
+    const second = at(PsOnGartic.keep.now());
+    const kept = PsOnGartic.keep.all().map((k) => k.key + ' ' + at(k));
+    // its start missed: same turn number, another drawing
+    turn(1, '#00ff00');
+    const missed = at(PsOnGartic.keep.now());
+    // turns going down: the next game too
+    turn(0, '#ffff00');
+    const down = PsOnGartic.keep.all().map((k) => at(k).join(','));
+    return { first, emptied, second, kept, missed, down };
+  }, [connect.toString(), DRAWING.toString(), at.toString()]);
+  t.eq(r.first, [255, 0, 0], 'game one: the red one');
+  t.eq(r.emptied, 0, 'emptied as the next game starts');
+  t.eq(r.second, [0, 0, 255], 'game two: the blue one to describe, not game one\'s');
+  t.eq(r.kept, ['theirs-1 0,0,255'], 'and only game two\'s in This game');
+  t.eq(r.missed, [0, 255, 0], 'a game whose start was missed: still the one on screen');
+  t.eq(r.down, ['255,255,0'], 'a lower turn number: a new game, the old drawings go');
 };

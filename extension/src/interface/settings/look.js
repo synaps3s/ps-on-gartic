@@ -104,6 +104,25 @@
     });
   }
 
+  // a pasted theme with links: whose sites it loads from, before it's added and they're asked
+  function addCode(text, refresh) {
+    const d = T().readCode(text);
+    if (!d) { say(ps.t('theme.paste.bad'), refresh); return; }
+    const sites = T().sites(d);
+    if (!sites.length) { T().fromCode(text); return; }
+    ps.windows.show({
+      title: ps.t('theme.links.title'), iconName: 'link',
+      body: () => [
+        el('p', { class: 'explain' }, ps.t('theme.links.note')),
+        el('ul', { class: 'local-list' }, sites.map((h) => el('li', null, h))),
+        el('p', { class: 'explain' }, ps.t('theme.links.see')),
+        el('div', { class: 'inline done-actions' },
+          el('button', { class: 'btn line', onclick: () => ps.settingsWindow.open('look') }, ps.t('theme.local.cancel')),
+          el('button', { class: 'btn main', onclick: () => { T().fromCode(text); ps.settingsWindow.open('look'); } }, icon('check'), ps.t('theme.paste.go'))),
+      ],
+    });
+  }
+
   function editor(f, theme, refresh) {
     const set = (patch) => T().save({ ...theme, ...patch });
     const setBg = (patch) => T().save({ ...theme, bg: { ...theme.bg, ...patch } });
@@ -221,7 +240,7 @@
 
         f.group(ps.t('theme.share'),
           f.row(ps.t('theme.copy'), ps.t('theme.copy.note'), el('button', { class: 'btn line', onclick: () => share(theme, refresh) }, icon('copy'), ps.t('theme.copy'))),
-          f.row(ps.t('theme.paste'), ps.t('theme.paste.note'), el('span', { class: 'inline' }, paste, el('button', { class: 'btn line', onclick: () => { if (!T().fromCode(paste.value)) say(ps.t('theme.paste.bad'), refresh); } }, ps.t('theme.paste.go')))),
+          f.row(ps.t('theme.paste'), ps.t('theme.paste.note'), el('span', { class: 'inline' }, paste, el('button', { class: 'btn line', onclick: () => addCode(paste.value, refresh) }, ps.t('theme.paste.go')))),
           f.row(ps.t('theme.delete'), null, el('button', { class: 'btn line danger', onclick: () => T().remove(theme.id) }, icon('trash'), ps.t('theme.delete')))),
         note ? el('div', { class: 'note' }, note) : null),
       el('div', { class: 'theme-side' }, preview(theme, true), el('p', { class: 'muted' }, ps.t('theme.preview.note'))));

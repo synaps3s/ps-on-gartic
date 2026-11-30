@@ -15,6 +15,7 @@
           f.row(ps.t('settings.studioLobby'), ps.t('settings.studioLobby.note'), f.toggle('studioLobby', ps.t('settings.studioLobby'))),
           f.row(ps.t('settings.studioAlbum'), ps.t('settings.studioAlbum.note'), f.toggle('studioAlbum', ps.t('settings.studioAlbum'))),
           f.row(ps.t('settings.studioTurns'), ps.t('settings.studioTurns.note'), f.toggle('studioTurns', ps.t('settings.studioTurns'))),
+          f.row(ps.t('settings.studioMod'), ps.t('settings.studioMod.note'), f.toggle('studioMod', ps.t('settings.studioMod'))),
           f.row(ps.t('settings.studioPopups'), ps.t('settings.studioPopups.note'), f.toggle('studioPopups', ps.t('settings.studioPopups'))),
           f.row(ps.t('settings.tabIcon'), ps.t('settings.tabIcon.note'), f.toggle('tabIcon', ps.t('settings.tabIcon')))),
         f.group(ps.t('settings.turn'),

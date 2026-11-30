@@ -4,9 +4,11 @@
   const ps = window.PsOnGartic;
   const $ = (s) => document.querySelector(s);
 
-  // Gartic's Done (chunk 69, module 4560) gets emit and setPopup from its store, plus onChange and event
+  // Gartic's Done (chunk 69, module 4560) gets emit and setPopup from its store, plus onChange and event.
+  // The writing pages use the same button for Ready, and .content-button is every button of Gartic's
+  // (Start, Invite, Ready...): Done is looked for on the drawing screen only
   const isDone = (x) => typeof x.emit === 'function' && typeof x.setPopup === 'function' && 'onChange' in x && 'event' in x;
-  const doneByProps = () => (ps.lobby ? [...document.querySelectorAll('#content button')].find((b) => ps.lobby.propsOf(b, isDone, 8)) || null : null);
+  const doneByProps = () => (ps.lobby ? [...document.querySelectorAll('.draw button')].find((b) => ps.lobby.propsOf(b, isDone, 8)) || null : null);
 
   ps.gartic = {
     // Gartic units, whatever the size on screen
@@ -26,7 +28,16 @@
     draw: () => $('.draw'),
     book: () => $('.draw .book'),
     core: () => $('.draw .core'),
-    canvas: () => $('.draw .core .drawingContainer canvas') || $('.draw .core canvas'),
+    // the drawing's own canvas: a background (some games) and the frame before (Animation) are
+    // canvases under it in the same box (pages/draw), so the first one isn't always it
+    canvas() {
+      const all = [...document.querySelectorAll('.draw .core .drawingContainer canvas')];
+      if (all.length > 1 && ps.lobby) {
+        const own = all.find((c) => ps.lobby.propsOf(c, (x) => 'cache' in x && 'eraserAlpha' in x, 3));
+        if (own) return own;
+      }
+      return all[0] || $('.draw .core canvas');
+    },
     toolButton: (cls) => $('.draw .tools .tool.' + cls),
     selectedTool() {
       const b = $('.draw .tools .tool.sel');
@@ -37,7 +48,10 @@
     colourInput: () => $('.draw .colors input[type=color]'),
     opacityInput: () => $('.draw .bxopacity input[type=range]') || $('.draw .options input[type=range]'),
     // by its class, else by its React props, so one change on Gartic's side doesn't lose it
-    doneButton: () => $('.draw .bottom .content-button button') || $('.content-button button') || doneByProps(),
+    doneButton: () => $('.draw .bottom .content-button button') || $('.draw .content-button button') || doneByProps(),
+    doneProps() { const b = ps.gartic.doneButton(); return b && ps.lobby ? ps.lobby.propsOf(b, isDone, 8) : null; },
+    // an event of Gartic's: Done asks "send?" in a popup of its own, and can't be taken back
+    eventMode() { const p = ps.gartic.doneProps(); return !!(p && p.event); },
     // after Done the paper is handed in: Gartic marks it 'ready' and locks it till you press again
     handedIn: () => !!$('.draw .drawingContainer.ready'),
     doneByProps,

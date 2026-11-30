@@ -12,8 +12,10 @@
 
   let root = null, timer = 0;
   const p = {};
-  let key = '';
+  let key = '', clockKey = '';
   let turnAt = 0, turnKey = '';
+  const pics = new Map();      // card -> its picture, for the cards on show
+  let lost = false;            // Gartic's page couldn't be read
   let filter = 'all';
   const auto = new Set();     // turn-id blocked by a banned word
   const letGo = new Set();    // turn-id let through by hand after that
@@ -54,6 +56,10 @@
       p.desk,
       el('aside', { class: 'lb-right' }, p.right),
       el('div', { class: 'paperbar lb-under al-under' }, el('div', { class: 'al-under-left' }, p.status)));
+    // with our page off, the only way back to it on this site
+    if (p.back) p.back.remove();
+    p.back = el('button', { class: 'mod-back hidden', title: ps.t('mod.backToOurs.note'), onclick: () => s.set('studioMod', true) }, icon('album'), ps.t('mod.backToOurs'));
+    ps.ui.frame().append(p.back);
     return root;
   }
 
@@ -83,12 +89,20 @@
     setTimeout(update, 50);
   }
 
+  // made once per card: the turn number, the id and what's drawn (numbers start again every game)
+  const picKey = (st, c) => idOf(st, c) + ':' + (ps.render.isDrawing(c.item.data) ? ps.keep.signOf(c.item.data) : '');
+  function picOf(st, c) {
+    const k = picKey(st, c);
+    if (!pics.has(k)) pics.set(k, ps.render.picture(c.item.data || [], { scale: 0.4 }).toDataURL('image/png'));
+    return pics.get(k);
+  }
+
   function card(st, c) {
     const id = idOf(st, c);
     const drawing = c.item.type === M().TYPE.drawing;
     const word = !drawing && auto.has(id) && c.blocked ? ps.words.find(c.item.data) : null;
     const pic = drawing
-      ? el('span', { class: 'md-pic' }, el('img', { src: ps.render.picture(c.item.data || []).toDataURL('image/png'), alt: '' }))
+      ? el('span', { class: 'md-pic' }, el('img', { src: picOf(st, c), alt: '' }))
       : el('span', { class: 'md-pic text' }, String(c.item.data || ''));
     return el('button', { class: 'md-card' + (c.blocked ? ' blocked' : ''), title: ps.t(c.blocked ? 'mod.card.letGo' : 'mod.card.block'), onclick: () => click(st, c) },
       pic,
@@ -109,19 +123,28 @@
     const left = now ? Math.max(0, Math.ceil(GARTIC_WAIT - (performance.now() - turnAt) / 1000)) : 0;
     // unconfirmed, Gartic lets everything through: with something blocked, confirm just before
     if (now && left <= 3 && confirmed !== turnKey && now.cards.some((c) => c.blocked)) { ps.log.info('mod', 'Confirmed by itself before the time ran out'); confirm(); }
-    const k = JSON.stringify([now && now.turnNum, now && now.cards.map((c) => [c.item.id, c.blocked]), filter, left, s.get('wordsOn'), s.get('wordsModAuto'), s.get('theme'), ps.i18n.current(), now ? '' : M().message()]);
-    if (k === key) return;
-    key = k;
-    draw(now, left);
+    // the seconds left change only the clock (below), not the cards
+    const k = JSON.stringify([now && now.turnNum, now && now.cards.map((c) => [c.item.id, c.blocked]), filter, s.get('wordsOn'), s.get('wordsModAuto'), s.get('theme'), ps.i18n.current(), now ? '' : M().message()]);
+    if (k !== key) { key = k; clockKey = ''; draw(now); }
+    clock(now, left);
   }
 
-  function draw(st, left) {
+  function clock(st, left) {
+    const blocked = st ? st.cards.filter((c) => c.blocked).length : 0;
+    const k = st ? left + ':' + blocked : '-';
+    if (k === clockKey) return;
+    clockKey = k;
+    if (st) p.ring.replaceChildren(ring(left / GARTIC_WAIT), el('strong', null, '0:' + String(left).padStart(2, '0')), el('span', { class: 'muted' }, ps.t('mod.left')));
+    p.status.textContent = !st ? ps.t('mod.status.wait') : blocked ? ps.t('mod.status.blocked', { n: blocked, s: left }) : ps.t('mod.status.none', { s: left });
+  }
+
+  function draw(st) {
     const blocked = st ? st.cards.filter((c) => c.blocked).length : 0;
     const drawings = !!st && st.cards.length > 0 && st.cards.every((c) => c.item.type === M().TYPE.drawing);
+    if (st) { const on = new Set(st.cards.map((c) => picKey(st, c))); for (const k of pics.keys()) if (!on.has(k)) pics.delete(k); } else pics.clear();
     p.title.textContent = st ? ps.t('mod.title', { n: st.turnNum + 1 }) : ps.t('mod.titleWait');
     p.sub.textContent = st ? ps.t(drawings ? 'mod.sub.drawings' : 'mod.sub.sentences') : (M().message()[1] || '');
     p.ring.classList.toggle('hidden', !st);
-    if (st) p.ring.replaceChildren(ring(left / GARTIC_WAIT), el('strong', null, '0:' + String(left).padStart(2, '0')), el('span', { class: 'muted' }, ps.t('mod.left')));
     p.confirm.classList.toggle('hidden', !st);
     p.confirm.replaceChildren(icon('check'), blocked ? ps.t('mod.confirmN', { n: blocked }) : ps.t('mod.confirm'));
 
@@ -163,19 +186,24 @@
         el('div', { class: 'al-row' }, el('span', { class: 'name' }, ps.t('mod.how.see')), el('span', { class: 'hint' }, ps.t('mod.how.see.note'))),
         el('div', { class: 'al-row' }, el('span', { class: 'name' }, ps.t('mod.how.time')), el('span', { class: 'hint' }, ps.t('mod.how.time.note'))),
         el('div', { class: 'al-row' }, el('span', { class: 'name' }, ps.t('mod.how.drawings')), el('span', { class: 'hint' }, ps.t('mod.how.drawings.note')))));
-
-    p.status.textContent = !st ? ps.t('mod.status.wait') : blocked ? ps.t('mod.status.blocked', { n: blocked, s: left }) : ps.t('mod.status.none', { s: left });
   }
 
+  // ours only while it can read Gartic's page; Gartic's popups show over it
   function tick() {
     if (!root) return;
-    const on = M().here() && !!document.querySelector('#__next');
-    document.documentElement.classList.toggle('ps-mod', on);
-    root.classList.toggle('hidden', !on);
-    if (on) update();
+    const here = M().here() && !!document.querySelector('#__next');
+    const wanted = here && s.get('studioMod') !== false;
+    const can = wanted && M().readable();
+    if (wanted && !can && !lost) ps.log.warn('mod', 'Could not read Gartic\'s moderator page: Gartic\'s own is on show');
+    lost = wanted && !can;
+    document.documentElement.classList.toggle('ps-mod', can);
+    const visible = can && !ps.popups.foreign();
+    root.classList.toggle('hidden', !visible);
+    p.back.classList.toggle('hidden', !here || wanted);
+    if (visible) update();
   }
 
-  ps.on('settings', (k) => { if (k.startsWith('words') || k === 'theme' || k === '*') { key = ''; tick(); } });
+  ps.on('settings', (k) => { if (k.startsWith('words') || ['theme', 'studioMod', '*'].includes(k)) { key = ''; clockKey = ''; tick(); } });
 
   ps.modScreen = { build, tick, update, on: () => !!root && !root.classList.contains('hidden') };
 })();

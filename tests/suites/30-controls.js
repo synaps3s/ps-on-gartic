@@ -95,6 +95,33 @@ module.exports = {
     t.eq((await garticState(g)).op, 4, 'Gartic opacity');
   },
 
+  // React keeps two copies of each fiber; the one on the button can be the older, whose
+  // onChangeThickness is closed over an older state (right after Edit: handed in, it does nothing)
+  'a size without a button goes through Gartic\'s current props, not the old copy': async (t) => {
+    const g = t.page(await open());
+    await g.ps(() => {
+      const real = document.querySelector('.thickness').__reactFiber$mock.return.memoizedProps.onChangeThickness;
+      for (const el of document.querySelectorAll('.thickness')) {
+        delete el.__reactFiber$mock;
+        const make = () => [{ tag: 5, memoizedProps: { className: 'thickness' } }, { tag: 0, memoizedProps: null }];
+        const A = make(), B = make();
+        const root = {};
+        const rootA = { tag: 3, stateNode: root, child: A[1], return: null, alternate: null };
+        const rootB = { tag: 3, stateNode: root, child: B[1], return: null, alternate: rootA };
+        rootA.alternate = rootB;
+        root.current = rootB;
+        for (const [S, other, r] of [[A, B, rootA], [B, A, rootB]]) S.forEach((f, i) => { f.return = S[i + 1] || r; f.child = S[i - 1] || null; f.alternate = other[i]; });
+        A[1].memoizedProps = { onChangeThickness: () => {} };
+        B[1].memoizedProps = { onChangeThickness: real };
+        el.__reactFiber$x = A[0];
+      }
+    });
+    await g.ps(() => PsOnGartic.controls.setSize(7));
+    await g.page.waitForTimeout(150);
+    t.eq((await garticState(g)).size, 7, 'Gartic has 7');
+    t.eq(await g.ps(() => PsOnGartic.controls.size()), 7, 'and so does our bar');
+  },
+
   'undo and redo': async (t) => {
     const g = t.page(await open());
     await g.ps(() => __addPiece('pen', 12, '#000000', 10, [[100, 100], [300, 200]]));

@@ -19,7 +19,7 @@
     current: () => current,
   };
 
-  // t('debug.pieces', { n: 3 }) fills in {n}
+  // t('keep.button', { n: 3 }) fills in {n}
   ps.t = (key, values) => {
     const lang = languages[current] || languages.en;
     let text = (lang && lang.strings[key]) || (languages.en && languages.en.strings[key]) || key;

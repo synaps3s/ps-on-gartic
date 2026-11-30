@@ -40,15 +40,10 @@
     sizeKey: (i) => 49 + i,
     // Buttons stop at 4, but onChangeThickness (React props) takes any size and the
     // game sends and replays it fine (tested 1-3). False if the prop is gone.
-    setThickness(n) {
-      const btn = G.sizeButtons()[0];
-      const key = btn && Object.keys(btn).find((k) => k.startsWith('__reactFiber$'));
-      for (let f = key && btn[key], i = 0; f && i < 20; f = f.return, i++) {
-        const p = f.memoizedProps;
-        if (p && typeof p.onChangeThickness === 'function') { p.onChangeThickness(n); return true; }
-      }
-      return false;
-    },
+    setThickness: (n) => ps.controls.setThickness(n),
+    // in its Animation games Gartic shows the dropper and notes instead of the filled shapes and
+    // the bucket, and ignores the hidden ones' keys
+    SOMETIMES: ['rec', 'ell', 'fil', 'dropper', 'note'],
 
     book: () => document.querySelector('.draw .book'),      // only there on the drawing screen
     core: () => document.querySelector('.draw .core'),      // the white paper area
@@ -208,6 +203,10 @@
     const i = buttonIndex();
     return i >= 0 ? G.SIZES[i] : null;
   }
+  // the size the player picked, whatever a tapered line left Gartic at
+  const picked = () => userSize || lineSize || sizeFromButtons() || curSize || 12;
+  // without onChangeThickness only Gartic's own sizes work (6-9 through its number keys)
+  const nearest = (n) => G.SIZES.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
 
   let fineFailed = false; // Gartic refused a custom size: fine tip off till reload
   const fineOn = () => SIZES[0] !== G.SIZES[0];
@@ -215,7 +214,7 @@
 
   function applyFine() {
     const old = SIZES[0];
-    SIZES[0] = !fineFailed && S.fine !== 'off' && !ps.classic() ? +S.fine : G.SIZES[0];
+    SIZES[0] = !fineFailed && S.fine !== 'off' && !ps.classic() && ps.controls.anySize() ? +S.fine : G.SIZES[0];
     if (SIZES[0] !== old) {
       if (userSize === old) userSize = SIZES[0];
       if (lineSize === old) lineSize = SIZES[0];
@@ -226,14 +225,13 @@
   }
 
   // Gartic reads keyCode, which a synthetic KeyboardEvent can't set
-  function pressKey(code) {
-    for (const type of ['keydown', 'keyup']) {
-      const ev = new KeyboardEvent(type, { bubbles: true, cancelable: true });
-      Object.defineProperty(ev, 'keyCode', { get: () => code });
-      Object.defineProperty(ev, 'which', { get: () => code });
-      document.dispatchEvent(ev);
-    }
+  function keyEvent(type, code) {
+    const ev = new KeyboardEvent(type, { bubbles: true, cancelable: true, altKey: code === 18 && type === 'keydown' });
+    Object.defineProperty(ev, 'keyCode', { get: () => code });
+    Object.defineProperty(ev, 'which', { get: () => code });
+    document.dispatchEvent(ev);
   }
+  const pressKey = (code) => { keyEvent('keydown', code); keyEvent('keyup', code); };
 
   // regCount before an action that makes Gartic re-register; ready() waits past it
   let staleAt = null;
@@ -245,6 +243,10 @@
 
   // Space-drag panning in Gartic's zoom sets a 'grab' cursor
   const panMode = () => !!(hooks.downTarget && /grab/.test(hooks.downTarget.style.cursor || ''));
+  const zoomed = () => !!(ps.zoom && ps.zoom.level() > 1);
+  // held right now (real input), whatever Gartic has been told
+  let spaceDown = false, buttonsHeld = 0;
+  let tried = false; // a line was tried on the paper: by now Gartic's mousedown should be caught
 
   // Gartic stopped accepting pieces: stop intercepting so plain drawing still works
   let broken = false, fails = 0;
@@ -254,6 +256,16 @@
     ps.emit('pen-broken');
   }
   const markStale = () => { if (staleAt === null) staleAt = regCount; };
+
+  // A piece added straight to Gartic's data (inject.js). Gartic numbers its own pieces with a
+  // counter it raises past the last id only after rendering that data (draw page: useEffect on
+  // l.data, before the one adding its mousedown): our next line waits for that re-registration,
+  // or it could take an id we've used.
+  function injectPiece(pc) {
+    const id = ps.inject.piece(pc);
+    if (id !== null) staleAt = regCount;
+    return id;
+  }
 
   // Woken on Gartic's re-registration instead of polling (saves time per piece);
   // the 25 ms poll covers conditions that don't depend on it.
@@ -284,16 +296,17 @@
   }
 
   function setSize(size) {
+    if (!G.SIZES.includes(size) && !ps.controls.anySize()) size = nearest(size);
     if (size === curSize) return;
     // before the click (Gartic may re-register at once); an older mark would have the old size
     staleAt = regCount;
     const btns = G.sizeButtons();
-    // custom size (fine tip, pasted fine line): set directly, else fall back to the smallest
+    // custom size (fine tip, pasted fine line): set directly, else the nearest of Gartic's
     if (!G.SIZES.includes(size)) {
       if (G.setThickness(size)) { curSize = size; markFine(); return; }
       fineFailed = true;
       ps.log.warn('pen', `Gartic did not take line size ${size}, fine tip off until reload`);
-      size = G.SIZES[0];
+      size = nearest(size);
       if (size === curSize) { staleAt = null; applyFine(); return; }
     }
     const i = G.SIZES.indexOf(size);
@@ -305,9 +318,25 @@
     markFine();
   }
 
+  // Points are kept as they were on screen when taken (ref: canvasInfo() then). Gartic's zoom may
+  // move the paper before they're sent: they go to the same spot of the paper, where it is now.
+  const sameFrame = (a, b) => a === b || (a.unit === b.unit && a.rect.left === b.rect.left && a.rect.top === b.rect.top);
+  function toNow(ref, p) {
+    const now = ref && canvasInfo();
+    if (!now || sameFrame(ref, now)) return p;
+    const k = now.unit / ref.unit;
+    return [now.rect.left + (p[0] - ref.rect.left) * k, now.rect.top + (p[1] - ref.rect.top) * k];
+  }
+  function toRef(ref, p) {
+    const now = ref && canvasInfo();
+    if (!now || sameFrame(ref, now)) return p;
+    const k = ref.unit / now.unit;
+    return [ref.rect.left + (p[0] - now.rect.left) * k, ref.rect.top + (p[1] - now.rect.top) * k];
+  }
+
   // x, y on the straight paper (gartic/rotate.js gives Gartic its own idea of them when turned)
-  const fakeEvent = (x0, y0, mods) => {
-    const [x, y] = ps.rotate.forGartic(x0, y0);
+  const fakeEvent = (x0, y0, mods, ref = null) => {
+    const [x, y] = ps.rotate.forGartic(...toNow(ref, [x0, y0]));
     return fakeEventAt(x, y, mods);
   };
   const fakeEventAt = (x, y, mods) => ({
@@ -318,6 +347,7 @@
 
   let pieceOpen = false;
   let pieceMods = null; // modifier keys; Gartic uses Shift for straight shapes
+  let pieceRef = null;  // the open piece's frame, for toNow()
   let downCalled = false;
 
   // Waiting layers (features/layers.js): while one is picked, pieces stay there instead of going to Gartic.
@@ -342,8 +372,8 @@
     const n = Math.max(Math.abs(dx), Math.abs(dy));
     return [ox + Math.sign(dx) * n, oy + Math.sign(dy) * n];
   }
-  function holdPiece(size, x, y, mods) {
-    const info = canvasInfo();
+  function holdPiece(size, x, y, mods, ref) {
+    const info = ref || canvasInfo();
     const tool = usingTool || G.toolClass(G.selectedTool()) || 'pen';
     if (!info) return false;
     const ci = colorInput(), oi = opacityInput();
@@ -381,25 +411,39 @@
     if (lastTurn !== null && turnKey(G.book()) !== lastTurn) apply();
   }
 
-  async function openPiece(size, x, y, mods = null) {
+  // Gartic pans while Space is held (also for the middle button and the hand): its mousedown would
+  // start a pan, which our events (no movementX) leave stuck. Wait for the pan to end; the hand
+  // left on with nothing held is put down. Right before the press: a pan can start while we wait.
+  async function afterPan() {
+    while (hooks.down && panMode() && live()) {
+      if (!spaceDown && !buttonsHeld && ps.zoom && ps.zoom.hand()) ps.zoom.setHand(false);
+      await waitFor(() => !panMode() || !live(), 250);
+    }
+    return !!hooks.down && live();
+  }
+
+  // x, y in the frame of ref (null: the screen now)
+  async function openPiece(size, x, y, mods = null, ref = null) {
     downCalled = false;
+    tried = true;
     catchUpTurn();
     if (!live()) return false;
-    if (into && KEEPS.includes(usingTool || G.toolClass(G.selectedTool()) || 'pen')) return holdPiece(size, x, y, mods);
+    if (into && KEEPS.includes(usingTool || G.toolClass(G.selectedTool()) || 'pen')) return holdPiece(size, x, y, mods, ref);
     // trust the buttons over curSize
     const shown = garticSize();
     if (shown !== null) curSize = shown;
     // no wait between the last piece and the size change: one ready() covers both
     setSize(size);
-    if (!(await ready())) return false;
+    if (!(await ready()) || !(await afterPan())) return false;
     catchUpTurn();
     if (!live()) return false;
     pieceMods = mods;
+    pieceRef = ref;
     const press = () => {
       hooks.move = null;
       grabMove = true; // Gartic adds its mousemove inside mousedown
       downCalled = true;
-      try { hooks.down.call(hooks.downTarget, fakeEvent(x, y, mods)); }
+      try { hooks.down.call(hooks.downTarget, fakeEvent(x, y, mods, ref)); }
       finally { grabMove = false; }
       return !!hooks.move;
     };
@@ -409,7 +453,7 @@
     if (!pieceOpen && (tool === 'pen' || tool === 'ers') && !panMode()) {
       markStale();
       document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-      if ((await ready()) && live()) pieceOpen = press();
+      if ((await ready()) && (await afterPan()) && live()) pieceOpen = press();
     }
     if (pieceOpen) fails = 0;
     else if ((tool === 'pen' || tool === 'ers') && !panMode() && ++fails >= 3) giveUp();
@@ -418,7 +462,7 @@
 
   function movePiece(x, y) {
     if (held) { moveHeld(x, y); return; }
-    if (pieceOpen && hooks.move) hooks.move(fakeEvent(x, y, pieceMods));
+    if (pieceOpen && hooks.move) hooks.move(fakeEvent(x, y, pieceMods, pieceRef));
   }
 
   function closePiece() {
@@ -430,8 +474,8 @@
     document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
   }
 
-  async function drawPath(size, pts) {
-    if (!pts.length || !(await openPiece(size, pts[0][0], pts[0][1]))) return 0;
+  async function drawPath(size, pts, ref = null) {
+    if (!pts.length || !(await openPiece(size, pts[0][0], pts[0][1], null, ref))) return 0;
     for (let i = 1; i < pts.length; i++) movePiece(pts[i][0], pts[i][1]);
     closePiece();
     return 1;
@@ -689,8 +733,12 @@
     setInput(opacityInput(), opacity);
   }
 
+  // Gartic has this tool here (see G.SOMETIMES)
+  const canUse = (cls) => !G.SOMETIMES.includes(cls) || !!G.tool(cls);
+
   // Borrow Gartic's tool, colour, opacity and size for fn(use), restoring them even on
   // error or turn end. color/op: values to restore; size:false: leave the size alone.
+  // use(tool) is false if Gartic doesn't have that tool here: leave that piece out.
   let borrowedTool = false; // lines started meanwhile are pen lines
   async function borrowing(fn, { color, op, size = true } = {}) {
     const ci = colorInput(), oi = opacityInput();
@@ -700,12 +748,14 @@
       op: op ?? (oi && oi.value),
       size: lineSize || curSize,
     };
-    let tool = back.tool;
+    let tool = back.tool, missing = null;
     const use = (cls) => {
-      if (!cls || cls === tool) return;
+      if (!cls || cls === tool) return true;
+      if (!canUse(cls)) { missing = cls; return false; }
       tool = usingTool = cls;
       staleAt = regCount; // Gartic re-registers its handlers after this
       pressKey(G.TOOLS[cls].key);
+      return true;
     };
     const was = borrowedTool, wasUsing = usingTool;
     borrowedTool = true;
@@ -721,6 +771,7 @@
       // Gartic shows the restored tool late; until then a quick tap would go out as a plain pen dot
       if (switched && back.tool) await waitFor(() => G.toolClass(G.selectedTool()) === back.tool, 500);
       borrowedTool = was;
+      if (missing) log('Gartic has no ' + missing + ' tool in this game: those pieces were left out');
     }
   }
 
@@ -771,7 +822,7 @@
 
   // grid anchored at the paper's corner, so all lines share it
   function pixelGrid(s) {
-    const info = canvasInfo();
+    const info = s.ref || canvasInfo();
     if (!info) return null;
     // small cells cost many more pieces
     return { info, cell: Math.max(PIXEL_MIN, s.psize) * info.unit, ox: info.rect.left, oy: info.rect.top };
@@ -780,11 +831,11 @@
   function drawPixelPreview(s) {
     clearPending();
     const g = pixelGrid(s);
-    const ctx = g && overlay('ps-pen-pending');
+    const ctx = g && overlay('ps-pen-pending', s.ref);
     if (!ctx) return;
     ctx.save();
     ctx.fillStyle = previewColor();
-    const lines = [s.pixel, ...(S.sym ? mirrorFns().map((f) => s.pixel.map(f)) : [])];
+    const lines = [s.pixel, ...(S.sym ? mirrorFns(g.info).map((f) => s.pixel.map(f)) : [])];
     lines.forEach((l, k) => {
       ctx.globalAlpha = k ? 0.5 : 1;
       for (const [x0, y0, x1, y1] of pixelRects(l, g.cell, g.ox, g.oy)) ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
@@ -795,7 +846,15 @@
   async function drawPixels(s) {
     const g = pixelGrid(s);
     if (!g || !s.pixel.length) return 0;
-    const fns = [(p) => p, ...(S.sym ? mirrorFns() : [])];
+    const fns = [(p) => p, ...(S.sym ? mirrorFns(g.info) : [])];
+    if (!canUse('rec')) {
+      // no filled rectangle in Gartic's Animation: plain lines, not nothing
+      log('8-bit needs Gartic\'s filled rectangle, which this game has not: drawn as a plain line');
+      let n = 0;
+      for (const f of fns) if (live()) n += await drawPath(s.psize, s.pixel.map(f), g.info);
+      clearPending();
+      return n;
+    }
     const rects = fns.flatMap((f, k) => {
       if (!k) return pixelRects(s.pixel, g.cell, g.ox, g.oy);
       if (f.odd) return pixelRects(s.pixel.map(f), g.cell, g.ox, g.oy);
@@ -808,11 +867,11 @@
     let n = 0;
     try {
       await borrowing(async (use) => {
-        use('rec'); // Gartic's filled rectangle
+        if (!use('rec')) return; // Gartic's filled rectangle
         // grown by 0.3 so neighbours leave no gap
         for (const [x0, y0, x1, y1] of rects) {
           if (!live()) break;
-          n += await drawPath(curSize || 12, [[x0 - 0.3, y0 - 0.3], [x1 + 0.3, y1 + 0.3]]);
+          n += await drawPath(curSize || 12, [[x0 - 0.3, y0 - 0.3], [x1 + 0.3, y1 + 0.3]], g.info);
         }
       }, { size: false });
     } finally {
@@ -822,18 +881,18 @@
   }
 
   async function drawEffect(s) {
-    const info = canvasInfo();
+    const info = s.ref || canvasInfo();
     const fx = s.fx;
     if (fx.kind === 'pixel') return drawPixels(s);
     if (!info || !s.pieces.length) return 0;
     const size = s.pieces[0].size;
     const line = s.pieces.flatMap((pc, i) => (i ? pc.pts.slice(1) : pc.pts));
-    const lines = [line, ...(S.sym ? mirrorFns().map((f) => line.map(f)) : [])];
+    const lines = [line, ...(S.sym ? mirrorFns(info).map((f) => line.map(f)) : [])];
     const W = size * info.unit; // line width, screen px
     let n = 0;
-    const each = async (sz, fn) => { for (const l of lines) { if (!live()) return; n += await drawPath(sz, fn(l)); } };
+    const each = async (sz, fn) => { for (const l of lines) { if (!live()) return; n += await drawPath(sz, fn(l), info); } };
     // one outline for all lines incl. mirrors, so no edge crosses another line
-    const edge = async (sz, r) => { for (const l of outlines(lines, r)) { if (!live()) return; n += await drawPath(sz, l); } };
+    const edge = async (sz, r) => { for (const l of outlines(lines, r)) { if (!live()) return; n += await drawPath(sz, l, info); } };
 
     // every part in proportion to the size, at any size (they went by Gartic's sizes, and glass
     // and outline did nothing on thin lines)
@@ -866,8 +925,7 @@
   // ----- symmetry -----
   // mirrored copies are drawn after pen up (Gartic draws one line at a time)
 
-  function mirrorFns() {
-    const info = canvasInfo();
+  function mirrorFns(info = canvasInfo()) {
     if (!info) return [];
     const r = info.rect;
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -893,13 +951,13 @@
     return [mx];
   }
 
-  async function drawMirrors(pieces) {
+  async function drawMirrors(pieces, ref = null) {
     if (!S.sym) return 0;
     let n = 0;
-    for (const f of mirrorFns()) {
+    for (const f of mirrorFns(ref || canvasInfo())) {
       for (const pc of pieces) {
         if (pc.color) setInput(colorInput(), pc.color); // rainbow
-        n += await drawPath(pc.size, pc.pts.map(f));
+        n += await drawPath(pc.size, pc.pts.map(f), ref);
       }
     }
     return n;
@@ -910,7 +968,8 @@
   // canvases by id; 'ps-pen-pending' holds the unsent taper tail
   const layers = {};
 
-  function overlay(id = 'ps-pen-overlay') {
+  // ref: drawn in that frame (see toNow)
+  function overlay(id = 'ps-pen-overlay', ref = null) {
     const core = G.core();
     if (!core) return null;
     let ov = layers[id];
@@ -929,6 +988,11 @@
     if (ov.width !== w || ov.height !== h) { ov.width = w; ov.height = h; }
     const ctx = ov.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, -r.left * dpr, -r.top * dpr);
+    const now = ref && canvasInfo();
+    if (now && !sameFrame(ref, now)) {
+      const k = now.unit / ref.unit;
+      ctx.transform(k, 0, 0, k, now.rect.left - ref.rect.left * k, now.rect.top - ref.rect.top * k);
+    }
     return ctx;
   }
 
@@ -984,8 +1048,9 @@
     ctx.restore();
   }
 
-  function previewLine(pts, size, alpha, ctx = overlay()) {
-    const info = canvasInfo();
+  function previewLine(pts, size, alpha, ctx = null, ref = null) {
+    ctx = ctx || overlay('ps-pen-overlay', ref);
+    const info = ref || canvasInfo();
     if (!ctx || !info || pts.length < 1) return;
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -1019,20 +1084,20 @@
     lo = Math.max(1, Math.round(lo));
     hi = Math.max(lo, Math.round(hi));
     const n = Math.min(most, hi - lo + 1);
-    if (n <= 1) return [hi];
-    return [...new Set(Array.from({ length: n }, (_, i) => Math.round(lo + ((hi - lo) * i) / (n - 1))))];
+    if (n <= 1) return [ps.controls.anySize() ? hi : nearest(hi)];
+    const list = Array.from({ length: n }, (_, i) => Math.round(lo + ((hi - lo) * i) / (n - 1)));
+    return [...new Set(ps.controls.anySize() ? list : list.map(nearest))];
   }
 
   // pressure goes from pressureMin to pressureMax per cent of the picked size (Settings › Pen)
-  function sizeRange() {
-    const top = userSize || 36;
+  function sizeRange(top = picked()) {
     const min = Math.max(1, Math.min(100, +S.pmin || 20)), max = Math.max(min, Math.min(100, +S.pmax || 100));
     return steps((top * min) / 100, (top * max) / 100, 8);
   }
 
   // pressure 0..1 -> size, sticky around current to avoid flicker
-  function sizeFor(p, current) {
-    const range = sizeRange();
+  function sizeFor(p, current, top) {
+    const range = sizeRange(top);
     const f = Math.pow(Math.min(1, Math.max(0, p)), FEEL_CURVE[S.feel]) * (range.length - 1);
     const ci = range.indexOf(current);
     if (ci >= 0 && Math.abs(f - ci) < 0.75) return current;
@@ -1080,12 +1145,15 @@
     return t.levels[Math.min(t.levels.length - 1, Math.floor(Math.max(0, f) * t.levels.length))];
   }
 
-  async function strokeStart(x, y, p, type, tool, rush, plain = null) {
+  // ref: canvasInfo() when the pen went down; the stroke's points are in its frame
+  async function strokeStart(x, y, p, type, tool, rush, plain = null, ref = null) {
     if (curSize === null) curSize = sizeFromButtons() || 12;
+    if (!ref) ref = canvasInfo();
     newAction();
-    // plain: an ordinary Gartic line (other tool, Alt, right button) queued behind ours; drawn as is
+    // plain: an ordinary Gartic line (other tool, Alt, right button) queued behind ours; drawn as is,
+    // in the picked size (Gartic may still be on a tapered end's)
     if (plain) {
-      stroke = { plain, mark: sentMark(), usePressure: false, psize: sizeFromButtons() || curSize, size: null, lastCap: Infinity,
+      stroke = { plain, ref, mark: sentMark(), usePressure: false, psize: picked(), size: null, lastCap: Infinity,
         x, y, sx: x, sy: y, raw: [x, y], p, points: 0, pieces: [], opened: false, dead: false,
         type, pMin: p, pMax: p, taper: null };
       await send(x, y, p, Infinity);
@@ -1094,18 +1162,20 @@
     const fx = S.effect !== 'off' && tool === 'pen' ? fxBegin(S.effect) : null;
     const even = !!fx && fx.kind !== 'rainbow';
     const usePressure = !even && S.pressure && realPressure(type, p);
-    const info = canvasInfo();
+    const info = ref;
     if (lineSize === null) lineSize = curSize;
-    const full = usePressure ? (userSize || 36) : lineSize;
+    const top = picked(); // pressure goes up to the picked size
+    const full = usePressure ? top : lineSize;
     const [share, widths] = TAPER_LEN[S.taper];
     const D = tool === 'pen' && !even && !rush && info && share ? Math.max(share * info.rect.width, widths * full * info.unit) : 0;
     stroke = {
+      ref,
       mark: sentMark(),     // pieces sent after this are this line's
       fx, even,
       rainbow: fx && fx.kind === 'rainbow' && info ? { hue: hueOf(fx.color), dist: 0, step: RAINBOW_STEP * info.rect.width } : null,
       pixel: fx && fx.kind === 'pixel' ? [[x, y]] : null, // 8-bit points, drawn on pen up
-      usePressure,
-      psize: usePressure ? sizeFor(p, null) : lineSize, // size from pressure alone
+      usePressure, top,
+      psize: usePressure ? sizeFor(p, null, top) : lineSize, // size from pressure alone
       size: null,           // current piece's size
       lastCap: Infinity,
       x, y,                 // last point sent to Gartic
@@ -1134,11 +1204,11 @@
   async function send(x, y, p, cap) {
     const s = stroke;
     if (!s || s.dead) return;
-    if (s.usePressure) s.psize = sizeFor(p, s.psize);
+    if (s.usePressure) s.psize = sizeFor(p, s.psize, s.top);
     const want = Math.min(s.psize, cap);
     if (!s.opened) {
       s.opened = true;
-      if (!(await openPiece(want, x, y, s.plain))) {
+      if (!(await openPiece(want, x, y, s.plain, s.ref))) {
         // no-drag tools (bucket) act on mousedown
         if (s.plain && downCalled && selectedTool() === 'other') s.pieces.push({ size: want, pts: [[x, y]] });
         s.dead = true;
@@ -1149,7 +1219,7 @@
       s.x = x;
       s.y = y;
       s.pieces.push({ size: want, pts: [[x, y]], color: s.rainbow ? s.fx.color : null });
-      if (S.sym && !s.plain) for (const f of mirrorFns()) previewLine([f([x, y])], want, 0.5);
+      if (S.sym && !s.plain) for (const f of mirrorFns(s.ref)) previewLine([f([x, y])], want, 0.5, null, s.ref);
       return;
     }
     const rb = s.rainbow;
@@ -1162,14 +1232,14 @@
     if (recolor || (want !== s.size && (s.points >= 2 || cap !== s.lastCap))) {
       closePiece();
       if (recolor) setInput(colorInput(), recolor);
-      if (!(await openPiece(want, s.x, s.y))) { s.dead = true; return; }
+      if (!(await openPiece(want, s.x, s.y, null, s.ref))) { s.dead = true; return; }
       s.size = want;
       s.points = 0;
       s.pieces.push({ size: want, pts: [[s.x, s.y]], color: rb ? colorInput().value : null });
     }
     s.lastCap = cap;
     movePiece(x, y);
-    if (S.sym && !s.plain) for (const f of mirrorFns()) previewLine([f([s.x, s.y]), f([x, y])], s.size, 0.5);
+    if (S.sym && !s.plain) for (const f of mirrorFns(s.ref)) previewLine([f([s.x, s.y]), f([x, y])], s.size, 0.5, null, s.ref);
     s.x = x;
     s.y = y;
     s.points++;
@@ -1207,15 +1277,16 @@
     const s = stroke;
     clearPending();
     if (!s || !s.taper || !s.taper.buf.length) return;
-    const ctx = overlay('ps-pen-pending');
+    const ctx = overlay('ps-pen-pending', s.ref);
     if (!ctx) return;
     const t = s.taper;
+    const fns = S.sym ? mirrorFns(s.ref) : [];
     let prev = s.opened ? [s.x, s.y] : null;
     for (const [x, y, p, d] of t.buf) {
-      const size = Math.min(s.usePressure ? sizeFor(p, s.psize) : s.psize, endCap(t, d, t.dist));
+      const size = Math.min(s.usePressure ? sizeFor(p, s.psize, s.top) : s.psize, endCap(t, d, t.dist));
       const pts = prev ? [prev, [x, y]] : [[x, y]];
-      previewLine(pts, size, 1, ctx);
-      if (S.sym) for (const f of mirrorFns()) previewLine(pts.map(f), size, 0.5, ctx);
+      previewLine(pts, size, 1, ctx, s.ref);
+      for (const f of fns) previewLine(pts.map(f), size, 0.5, ctx, s.ref);
       prev = [x, y];
     }
   }
@@ -1281,7 +1352,7 @@
         if (!live()) return 0;
       }
       let k = s.pieces.length;
-      k += await drawMirrors(s.pieces);
+      k += await drawMirrors(s.pieces, s.ref);
       if (s.fx && live()) k += await drawEffect(s);
       return k;
     };
@@ -1294,7 +1365,7 @@
     await recordGroup(s.mark, n);
     // back to the picked size after tapers/pressure; skipped while lines are queued
     // (every size change means waiting for Gartic)
-    const back = s.usePressure ? (userSize || 36) : s.psize;
+    const back = s.usePressure ? s.top : s.psize;
     lineSize = back;
     if (s.size !== null && s.size !== back && linesWaiting <= 1 && takeover === null) setSize(back);
     clearPreview();
@@ -1316,7 +1387,6 @@
     for (const [k, v] of Object.entries(MODES)) document.documentElement.classList.toggle(v.cls, k === mode);
     updateUI();
   }
-  const toggleMode = (m) => setMode(mode === m ? 'draw' : m);
 
   // ----- curve tool -----
 
@@ -1354,6 +1424,7 @@
   function curveCommit() {
     if (curve.phase === 'idle') return;
     const pts = curvePoints();
+    const ref = canvasInfo();
     curve.phase = 'idle';
     curve.c = null;
     queueLine(async () => {
@@ -1361,8 +1432,8 @@
       const size = lineSize || curSize;
       newAction();
       const mark = sentMark();
-      let n = await drawPath(size, pts);
-      n += await drawMirrors([{ size, pts }]);
+      let n = await drawPath(size, pts, ref);
+      n += await drawMirrors([{ size, pts }], ref);
       await recordGroup(mark, n);
       clearPreview();
     });
@@ -1684,10 +1755,10 @@
 
   function drawSnapPreview(s) {
     const pts = shapePoints(s.snap, s.snapScale);
-    if (s.pixel) { drawPixelPreview({ psize: s.psize, pixel: pts }); return; }
+    if (s.pixel) { drawPixelPreview({ psize: s.psize, pixel: pts, ref: s.ref }); return; }
     clearPending();
-    const ctx = overlay('ps-pen-pending');
-    const info = canvasInfo();
+    const ctx = overlay('ps-pen-pending', s.ref);
+    const info = s.ref || canvasInfo();
     if (!ctx || !info) return;
     // mask the hand-drawn line
     ctx.save();
@@ -1703,8 +1774,8 @@
     }
     ctx.restore();
     const size = snapSize(s);
-    previewLine(pts, size, 1, ctx);
-    if (S.sym) for (const f of mirrorFns()) previewLine(pts.map(f), size, 0.5, ctx);
+    previewLine(pts, size, 1, ctx, s.ref);
+    if (S.sym) for (const f of mirrorFns(info)) previewLine(pts.map(f), size, 0.5, ctx, s.ref);
   }
 
   // pen up: undo the hand-drawn pieces, draw the shape
@@ -1717,7 +1788,7 @@
     if (into) { if (hand) capture.drop(into, hand); } else if (hand && (await ready())) for (let i = 0; i < hand && live(); i++) if (!(await clickOnce('undo'))) break;
     if (!live()) return;
     if (s.rainbow) setInput(colorInput(), s.fx.color);
-    if (await drawPath(size, pts)) s.pieces = [{ size, pts }];
+    if (await drawPath(size, pts, s.ref)) s.pieces = [{ size, pts }];
     s.size = size;
   }
 
@@ -1817,9 +1888,9 @@
       await borrowing(async (use) => {
         for (const pc of sel.pieces) {
           if (!live()) return;
-          use(G.toolOfId(pc.tool));
+          if (!use(G.toolOfId(pc.tool))) continue;
           if (pc.tool !== G.TOOLS.ers.id) paint(pc.color, pc.op);
-          n += await drawPath(pc.size, pc.pts.map(([x, y]) => toScreen(info, [x + dx, y + dy])));
+          n += await drawPath(pc.size, pc.pts.map(([x, y]) => toScreen(info, [x + dx, y + dy])), info);
         }
       });
     } finally {
@@ -1966,16 +2037,16 @@
         for (const [k, op] of ghostSteps()) {
           for (const pc of sel.ghosts) {
             if (!live()) return;
-            use(G.toolOfId(pc.tool));
+            if (!use(G.toolOfId(pc.tool))) continue;
             paint(color, op);
-            n += await drawPath(pc.size, pc.pts.map(([x, y]) => toScreen(info, [x + dx * k, y + dy * k])));
+            n += await drawPath(pc.size, pc.pts.map(([x, y]) => toScreen(info, [x + dx * k, y + dy * k])), info);
           }
         }
         for (const pc of piecesToRedraw(sel, dx, dy)) {
           if (!live()) return;
-          use(G.toolOfId(pc.tool));
+          if (!use(G.toolOfId(pc.tool))) continue;
           if (pc.tool !== G.TOOLS.ers.id) paint(pc.color, pc.op);
-          n += await drawPath(pc.size, pc.pts.map((p) => toScreen(info, p)));
+          n += await drawPath(pc.size, pc.pts.map((p) => toScreen(info, p)), info);
         }
       });
     } finally {
@@ -2036,11 +2107,16 @@
 
   // ----- queue -----
 
+  // dropped(): called instead of fn when the turn moved on before it ran
   let chain = Promise.resolve();
-  const enqueue = (fn, to = wanted()) => {
+  const enqueue = (fn, to = wanted(), dropped = null) => {
     const ep = epoch;
-    chain = chain.then(() => { taskEpoch = ep; into = to; if (ep === epoch) return fn(); })
-      .catch((e) => ps.log.error('pen', 'Drawing error', e));
+    chain = chain.then(() => {
+      taskEpoch = ep;
+      into = to;
+      if (ep === epoch) return fn();
+      if (dropped) dropped();
+    }).catch((e) => ps.log.error('pen', 'Drawing error', e));
   };
 
   // finished lines not yet sent; anything left when the turn timer ends is lost
@@ -2054,20 +2130,41 @@
     linesWaiting = Math.max(0, linesWaiting - 1);
     showBusy();
   }
-  function queueLine(fn, to = wanted()) {
+  function queueLine(fn, to = wanted(), dropped = null) {
     lineQueued();
     const ep = epoch;
-    enqueue(async () => { try { await fn(); } finally { if (ep === epoch) lineSent(); } }, to);
+    enqueue(async () => { try { await fn(); } finally { if (ep === epoch) lineSent(); } }, to, dropped);
   }
-  const busy = () => linesWaiting > 0 || takeover !== null;
+
+  // queued work that isn't a line (undo, redo, deferred clicks and keys): busy till it's done,
+  // or a Done pressed right after Z would go before the undo
+  let tasksWaiting = 0;
+  function queueTask(fn, to = wanted()) {
+    tasksWaiting++;
+    const ep = epoch;
+    enqueue(async () => { try { await fn(); } finally { if (ep === epoch) tasksWaiting--; } }, to);
+  }
+  // made with the pen down: they wait for the end of the stroke
+  let afterStroke = [];
+  const busy = () => linesWaiting > 0 || tasksWaiting > 0 || afterStroke.length > 0 || takeover !== null;
 
   // run after the queued lines, then wait for Gartic to re-register
   function later(action) {
-    enqueue(async () => {
+    const run = async () => {
       const before = regCount;
       action();
       await waitFor(() => regCount > before, 150);
-    });
+    };
+    if (takeover !== null) afterStroke.push(run);
+    else queueTask(run);
+  }
+
+  // Alt (Gartic's dropper while it's held) and Space (its pan) are held, not pressed: the press
+  // and the release both wait for the lines, in order
+  const heldWaiting = { 18: 0, 32: 0 };
+  function holdKey(type, k) {
+    heldWaiting[k]++;
+    later(() => { heldWaiting[k] = Math.max(0, heldWaiting[k] - 1); keyEvent(type, k); });
   }
 
   function showBusy() {
@@ -2078,6 +2175,7 @@
   // ----- pen input -----
 
   let takeover = null; // pointerId of the stroke being driven
+  let takeRef = null;  // its frame (canvasInfo() at pen down)
 
   // perfect shapes: hold detection
   let hold = null;
@@ -2102,12 +2200,18 @@
   function drawDown(e) {
     if (e.pointerType === 'touch' || broken) return;
     if (!G.isPaper(e.target)) return;
+    tried = true;
+    // middle button on a zoomed paper: Gartic's pan (interface/zoom.js holds Space for it)
+    if (e.button === 1 && !ps.classic() && zoomed()) return;
     // missed pointerup (e.g. lifted outside the window): end the old stroke
     if (takeover !== null) pointerEnd({ pointerId: takeover });
     lastSample = null;
+    // Space held for a pan that waits for the lines: no line either
+    if (spaceDown && heldWaiting[32]) { e.preventDefault(); return; }
     if (!hooks.down || panMode()) return;
     const tool = borrowedTool ? 'pen' : selectedTool();
     const { clientX: x, clientY: y, pressure: p } = e;
+    const ref = canvasInfo();
     // eraser and bucket only work on Drawing
     const real = G.toolClass(G.selectedTool());
     if (wanted() && !borrowedTool && (real === 'ers' || real === 'fil')) capture.toLive();
@@ -2118,9 +2222,10 @@
       if (!busy() && !keeping && !ps.rotate.on()) return; // idle: Gartic handles it (not when turned: it would miss)
       e.preventDefault();
       takeover = e.pointerId;
+      takeRef = ref;
       grab(e);
       const mods = { shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey };
-      enqueue(() => strokeStart(x, y, p, e.pointerType, tool, true, mods));
+      enqueue(() => strokeStart(x, y, p, e.pointerType, tool, true, mods, ref));
     };
     // Classic: Gartic's own line, only kept in order behind what's still being sent
     if (ps.classic() || e.button !== 0 || e.altKey) { plainLine(); return; }
@@ -2147,11 +2252,12 @@
     // preventDefault on pointerdown suppresses the compat mouse events
     e.preventDefault();
     takeover = e.pointerId;
+    takeRef = ref;
     grab(e);
     if (snapOn) holdFrom(e);
     // 2+ lines queued: skip the taper (the costliest part) to catch up
     const rush = linesWaiting >= 2;
-    enqueue(() => strokeStart(x, y, p, type, tool, rush));
+    enqueue(() => strokeStart(x, y, p, type, tool, rush, null, ref));
   }
 
   function grab(e) {
@@ -2173,7 +2279,10 @@
       return;
     }
     if (hold && Math.hypot(x - hold.at[0], y - hold.at[1]) > HOLD_TOL) holdFrom(e);
-    enqueue(() => strokeMove(penSamples(e)));
+    // taken now, in the stroke's frame: the paper may move before they're sent
+    const ref = takeRef;
+    const samples = penSamples(e).map(([sx, sy, sp]) => [...toRef(ref, [sx, sy]), sp]);
+    enqueue(() => strokeMove(samples));
   }
 
   // coalesced points keep fast curves round; ones closer than SAMPLE_STEP are dropped (each is sent)
@@ -2208,9 +2317,8 @@
       } else if (curve.phase === 'bend') {
         curveCommit();
       }
-      return;
-    }
-    queueLine(strokeEnd);
+    } else queueLine(strokeEnd);
+    for (const run of afterStroke.splice(0)) queueTask(run);
   }
 
   // a drag ends in the route it started in, even if the mode changes; curves use 'draw'
@@ -2240,7 +2348,18 @@
       ROUTES[routeOf(e)][type](e);
     }, true);
   }
-  window.addEventListener('blur', () => { if (takeover !== null) pointerEnd({ pointerId: takeover }); });
+  window.addEventListener('blur', () => {
+    if (takeover !== null) pointerEnd({ pointerId: takeover });
+    // a key held back and let go outside the window: Gartic still gets it let go
+    spaceDown = false;
+    for (const k of [18, 32]) if (heldWaiting[k]) holdKey('keyup', k);
+  });
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+    window.addEventListener(type, (e) => { if (e.isTrusted) buttonsHeld = e.buttons; }, true);
+  }
+  for (const type of ['keydown', 'keyup']) {
+    window.addEventListener(type, (e) => { if (e.isTrusted && e.keyCode === 32) spaceDown = type === 'keydown'; }, true);
+  }
 
   // Chrome already suppresses these after preventDefault; just in case
   for (const type of ['mousedown', 'mousemove', 'mouseup']) {
@@ -2251,7 +2370,7 @@
 
   // a plain Gartic line clears redo, as in Gartic (it draws with any button)
   window.addEventListener('mousedown', (e) => {
-    if (!e.isTrusted) return;
+    if (!e.isTrusted || (e.button === 1 && zoomed())) return;
     if (G.isDrawingArea(e.target) && hooks.down && !panMode() && !wanted()) newAction();
   }, true);
 
@@ -2283,7 +2402,7 @@
   }
 
   function onUndo() {
-    enqueue(async () => {
+    queueTask(async () => {
       const top = topPiece();
       const w = capture && capture.last();
       if (w && (top === null || w.mark >= (drawnAt.get(top) || 0))) { capture.undo(); redoOrder.push('wait'); return; }
@@ -2307,7 +2426,7 @@
   }
 
   function onRedo() {
-    enqueue(async () => {
+    queueTask(async () => {
       if (redoOrder.pop() === 'wait') { capture.redo(drawnSeq); return; }
       // redo brings back the last undone piece first
       const want = redoGroups.length ? redoGroups.pop().reverse() : [null];
@@ -2327,11 +2446,14 @@
 
   // ----- clicks and keys -----
 
-  // Gartic sets its own size first; the fine tip replaces size 0 right after
-  function pickedSize(i) {
+  // Gartic sets its own size first; the fine tip replaces size 0 right after (now: Gartic already has it)
+  function pickedSize(i, now = false) {
     userSize = lineSize = SIZES[i];
     curSize = G.SIZES[i];
-    if (i === 0 && fineOn()) setTimeout(() => { if (!busy()) setSize(SIZES[0]); }, 0);
+    if (i === 0 && fineOn()) {
+      if (now) setSize(SIZES[0]);
+      else setTimeout(() => { if (!busy()) setSize(SIZES[0]); }, 0);
+    }
     markFine();
   }
 
@@ -2341,7 +2463,12 @@
     const sizeBtn = G.sizeButtonOf(e.target);
     if (sizeBtn) {
       const i = G.sizeButtons().indexOf(sizeBtn);
-      if (i >= 0) pickedSize(i);
+      // while lines are going out: after them, or their rest would change size
+      if (busy()) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        later(() => { if (sizeBtn.isConnected) sizeBtn.click(); if (i >= 0) pickedSize(i, true); });
+      } else if (i >= 0) pickedSize(i);
       if (curve.phase !== 'idle') drawCurvePreview();
       return;
     }
@@ -2377,6 +2504,17 @@
     if (!e.isTrusted) return;
     if (typing(origin(e)) || ps.elsewhere(e)) return;
 
+    const k = e.keyCode;
+    // held keys wait for the lines too (Space only matters to Gartic when zoomed)
+    if ((k === 18 || k === 32) && G.book()) {
+      if (heldWaiting[k] || (busy() && (k === 18 || zoomed()))) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) holdKey('keydown', k);
+      }
+      return;
+    }
+
     const classic = ps.classic();
     if (e.altKey && e.code === 'KeyP' && !classic) { e.preventDefault(); e.stopImmediatePropagation(); S.pressure = !S.pressure; saveAll(); apply(); return; }
     if (e.altKey) return;
@@ -2388,9 +2526,13 @@
     }
     if (e.key === 'Escape' && (mode === 'copy' || mode === 'ghost')) { e.preventDefault(); e.stopImmediatePropagation(); setMode('draw'); return; }
 
-    const k = e.keyCode;
     if (k >= 49 && k <= 57 && !e.ctrlKey && !e.metaKey) {
-      pickedSize(k - 49);
+      if (busy()) {
+        // after the lines, like the tool keys
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) later(() => { pressKey(k); pickedSize(k - 49, true); });
+      } else pickedSize(k - 49);
       if (curve.phase !== 'idle') setTimeout(drawCurvePreview, 0);
     }
     else if ((k === 90 || k === 88) && canUndo() && !classic) {
@@ -2404,6 +2546,13 @@
       e.stopImmediatePropagation();
       later(() => pressKey(k));
     }
+  }, true);
+
+  window.addEventListener('keyup', (e) => {
+    if (!e.isTrusted || !heldWaiting[e.keyCode]) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    holdKey('keyup', e.keyCode);
   }, true);
 
   // ----- styles -----
@@ -2443,7 +2592,11 @@
     // stale undo groups would make the first undo of a turn remove too much
     const turn = turnKey(book);
     if (book !== lastBook || turn !== lastTurn) {
-      if (turn !== lastTurn) { epoch++; linesWaiting = 0; }
+      if (turn !== lastTurn) {
+        epoch++;
+        linesWaiting = tasksWaiting = heldWaiting[18] = heldWaiting[32] = 0;
+        afterStroke = [];
+      }
       lastBook = book;
       lastTurn = turn;
       showBusy();
@@ -2488,7 +2641,7 @@
   ps.pen = {
     settings: S,
     mode: () => mode,
-    setMode, toggleMode,
+    setMode,
     busy,
     linesWaiting: () => linesWaiting,
     broken: () => broken,
@@ -2496,11 +2649,22 @@
     canUndo,
     undo: onUndo,
     redo: onRedo,
-    // from our options bar
+    // from our options bar, once Gartic has it (a custom size lights no button)
     pickedSize(n) {
       userSize = lineSize = n;
-      curSize = garticSize();
+      curSize = n;
       if (curve.phase !== 'idle') setTimeout(drawCurvePreview, 0);
+    },
+    // the size picked (null: none yet, Gartic's is the one)
+    size: () => userSize || lineSize || null,
+    // what isn't working on Gartic's side, for features/health.js: 'hook' (its mousedown on the
+    // paper was never caught, so pressure, tapered ends and the rest are off) and 'thickness'
+    // (no onChangeThickness: only Gartic's own sizes)
+    problems() {
+      const out = [];
+      if (tried && regCount === 0 && G.book()) out.push('hook');
+      if (!ps.controls.anySize()) out.push('thickness');
+      return out;
     },
     setSymmetry(on) { S.sym = !!on; clearPreview(); updateUI(); },
     setEffect(kind) { S.effect = kind; glassEnd(); clearPreview(); updateUI(); },
@@ -2514,7 +2678,7 @@
     mirrorsOnPaper() {
       const info = canvasInfo();
       if (!S.sym || !info) return [];
-      return mirrorFns().map((f) => (p) => toPaper(info, f(toScreen(info, p))));
+      return mirrorFns(info).map((f) => (p) => toPaper(info, f(toScreen(info, p))));
     },
     setPainter(p) { painter = p; },
     setCapture(c) { capture = c; },
@@ -2525,7 +2689,10 @@
     into: () => into,
     sentSeq: () => drawnSeq,
     keep(pieces) { for (const p of pieces) capture.piece(into, p, ++heldSeq); return pieces.length; },
-    panning: () => panMode(),
+    // a whole piece into Gartic's data (see injectPiece); its id or null
+    inject: injectPiece,
+    // Gartic's pan, or Space held for one that waits for the lines
+    panning: () => panMode() || (spaceDown && heldWaiting[32] > 0),
     pressKey,
     overlay,
     // queued, one undo; fn returns the number of pieces sent
@@ -2537,8 +2704,10 @@
         if (live()) await recordGroup(mark, n);
       });
     },
-    // [{ tool: 'pen' | 'rec', color, op, size, pts }] in screen px, one undo; resolves to piece count
+    // [{ tool: 'pen' | 'rec', color, op, size, pts }] in screen px now, one undo; resolves to
+    // piece count (0 if the turn moved on first)
     drawAction(items) {
+      const ref = canvasInfo();
       return new Promise((resolve) => queueLine(async () => {
         let n = 0;
         try {
@@ -2548,16 +2717,17 @@
           await borrowing(async (use) => {
             for (const it of items) {
               if (!live()) break;
-              use(it.tool || 'pen');
+              if (!use(it.tool || 'pen')) continue;
               paint(it.color, it.op);
-              n += await drawPath(it.size, it.pts);
+              n += await drawPath(it.size, it.pts, ref);
             }
           });
           await recordGroup(mark, n);
         } finally { resolve(n); }
-      }, null));
+      }, null, () => resolve(0)));
     },
-    // Gartic pieces [tool, id, look, ...] in paper units, sent in order as one undo; each() after every piece
+    // Gartic pieces [tool, id, look, ...] in paper units, sent in order as one undo; each() after every
+    // piece; resolves to the count sent (0 if the turn moved on first)
     sendPieces(pieces, each = () => {}) {
       return new Promise((resolve) => queueLine(async () => {
         let n = 0;
@@ -2570,21 +2740,20 @@
               const info = canvasInfo();
               if (!live() || !info) break;
               if (pc[0] === G.TOOLS.fil.id) {
-                if (ps.inject.piece(pc) !== null) n++;
+                if (injectPiece(pc) !== null) n++;
               } else {
                 // a shape clicked without dragging is a dot
                 const d = G.decodePiece(pc) || (pc.length === 5 ? { tool: pc[0], color: pc[2][0], size: pc[2][1], op: pc[2][2], pts: [[pc[3], pc[4]]] } : null);
-                if (!d) continue;
-                use(G.toolOfId(d.tool));
+                if (!d || !use(G.toolOfId(d.tool))) continue;
                 paint(d.color, d.op);
-                n += await drawPath(d.size, d.pts.map((p) => toScreen(info, p)));
+                n += await drawPath(d.size, d.pts.map((p) => toScreen(info, p)), info);
               }
               each();
             }
           });
           await recordGroup(mark, n);
         } finally { resolve(n); }
-      }, null));
+      }, null, () => resolve(0)));
     },
   };
 

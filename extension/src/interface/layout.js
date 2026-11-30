@@ -172,7 +172,15 @@
     parts.corner.style.left = (r.right - parts.corner.offsetWidth - 8) + 'px';
   }
 
-  // polled: Gartic changes screen, paper, tool or colour on its own
+  // polled: Gartic changes screen, paper, tool or colour on its own. Each screen's part on its
+  // own, so an error is told for that screen (features/health.js) and doesn't stop the others
+  const screens = {
+    lobby: ps.safe('lobby', () => ps.lobbyScreen.tick()),
+    album: ps.safe('album', () => ps.albumScreen.tick()),
+    turns: ps.safe('turns', () => ps.turnScreen.tick()),
+    guests: ps.safe('layout', () => placeGuests()),
+    draw: ps.safe('draw', () => drawTick()),
+  };
   function tick() {
     makeRoom();
     const key = [ps.gartic.screen(), !!ps.gartic.book(), s.get('mode'), document.documentElement.clientWidth, document.documentElement.clientHeight, room.l, room.r].join('|');
@@ -185,11 +193,15 @@
       arrange();
     }
     if (s.get('language') === 'auto' && ps.i18n.gartic() !== ps.i18n.current()) ps.i18n.use('auto');
-    ps.lobbyScreen.tick();
-    ps.albumScreen.tick();
-    ps.turnScreen.tick();
-    placeGuests();
-    if (!ps.gartic.book()) return;
+    screens.lobby();
+    screens.album();
+    screens.turns();
+    screens.guests();
+    if (ps.gartic.book()) screens.draw();
+  }
+
+  let garticState = '';
+  function drawTick() {
     ps.fit.check();
     placeMasks();
     placeCorner();
@@ -199,7 +211,7 @@
     ps.brushes.tick();
     ps.layers.tick();
     const state = [ps.gartic.selectedTool(), ps.controls.colour(), ps.controls.size(), ps.controls.opacity()].join('|');
-    if (state !== tick.state) { tick.state = state; ps.emit('gartic-changed'); }
+    if (state !== garticState) { garticState = state; ps.emit('gartic-changed'); }
   }
 
   // ----- other extensions' pieces (styles.js page rules) -----

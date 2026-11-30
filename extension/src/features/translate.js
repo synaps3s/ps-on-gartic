@@ -36,13 +36,21 @@
     return best && best[1] > 0 ? best[0] : '';
   }
 
+  // Chrome's detector, made once and kept; asked again while it isn't there yet
+  let detector = null;
   async function detect(text) {
     try {
-      if ('LanguageDetector' in self && (await LanguageDetector.availability()) === 'available') {
-        const [top] = await (await LanguageDetector.create()).detect(text);
+      if ('LanguageDetector' in self) {
+        if (!detector) detector = LanguageDetector.availability().then((a) => (a === 'available' ? LanguageDetector.create() : null));
+        const d = await detector;
+        if (!d) detector = null;
+        const [top] = d ? await d.detect(text) : [];
         if (top && top.confidence > 0.6) return top.detectedLanguage;
       }
-    } catch (e) { ps.log.warn('translate', 'Chrome\'s language detector failed, guessing instead', e); }
+    } catch (e) {
+      detector = null;
+      ps.log.warn('translate', 'Chrome\'s language detector failed, guessing instead', e);
+    }
     return guess(text);
   }
 
@@ -86,6 +94,37 @@
     update({ from: r.from || '', translated: r.translated || '', status: r.status });
   }
 
+  // languages being downloaded, key -> { pair, ready: Set }: one watch every few seconds for all
+  // of them, however many times Download or Try again is pressed
+  const waiting = new Map();
+  let watch = 0, looking = false;
+  function stopWatch() { if (!waiting.size && watch) { clearInterval(watch); watch = 0; } }
+  function watchFor(need, ready) {
+    const w = waiting.get(need.key) || { pair: need.pair, ready: new Set() };
+    w.ready.add(ready);
+    waiting.set(need.key, w);
+    if (watch) return;
+    watch = setInterval(async () => {
+      if (looking) return;
+      looking = true;
+      try {
+        for (const [key, w] of [...waiting]) {
+          try {
+            if ((await Translator.availability(w.pair)) !== 'available') continue;
+            if (!translators[key]) translators[key] = await Translator.create(w.pair);
+            [...w.ready].forEach((f) => f());
+          } catch (_) {}
+        }
+      } finally { looking = false; }
+      stopWatch();
+    }, 3000);
+  }
+  function unwatch(key, ready) {
+    const w = waiting.get(key);
+    if (w) { w.ready.delete(ready); if (!w.ready.size) waiting.delete(key); }
+    stopWatch();
+  }
+
   // must run from a click; which: a text() result (default: the prompt's). Chrome's create()
   // resolves once the language is downloaded, but it can also hang or refuse (no click, no
   // room): the download is watched, and when the language is there the current text is done again
@@ -98,18 +137,11 @@
     const ready = async () => {
       if (done) return;
       done = true;
-      clearInterval(watch);
+      unwatch(need.key, ready);
       ps.log.info('translate', 'Language pack ' + need.key + ' ready');
       if (own) await run(prompt.original || need.text);
     };
-    // every few seconds: is it there yet?
-    const watch = setInterval(async () => {
-      try {
-        if ((await Translator.availability(need.pair)) !== 'available' || done) return;
-        if (!translators[need.key]) translators[need.key] = await Translator.create(need.pair);
-        ready();
-      } catch (_) {}
-    }, 3000);
+    watchFor(need, ready);
     try {
       const t = await Translator.create({
         ...need.pair,
@@ -124,7 +156,7 @@
       if (!translators[need.key]) translators[need.key] = t;
       await ready();
     } catch (e) {
-      clearInterval(watch);
+      unwatch(need.key, ready);
       if (done) return;
       ps.log.error('translate', 'Could not download ' + need.key, e);
       if (own) {

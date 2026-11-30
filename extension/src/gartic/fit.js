@@ -28,12 +28,17 @@
   let lastScale = 0;
   let freeArea = null;
 
-  // real resizes would reset Gartic's scale
+  // A real resize resets Gartic's scale (_app: K() reads innerWidth at once). It goes on to
+  // everyone, other extensions too, and ours is put back once they've all had it: in an animation
+  // frame, which comes before the next paint, so the paper never shows at Gartic's size. (Not a
+  // microtask: the browser runs those between one listener and the next, before Gartic's.)
   window.addEventListener('resize', (e) => {
     if (!e.isTrusted || !on) return;
-    e.stopImmediatePropagation();
-    lastScale = 0;
-    ps.fit.update();
+    requestAnimationFrame(() => {
+      if (!on) return;
+      lastScale = 0;
+      ps.fit.update();
+    });
   }, true);
 
   function centre() {

@@ -8,9 +8,9 @@
     : k.kind === 'theirs' ? ps.t('keep.theirs', { turn: k.turn + 1 })
       : k.by ? ps.t('keep.albumBy', { name: k.by }) : ps.t('keep.album'));
 
-  // a picture of each kept drawing, made once
-  const urls = new WeakMap();
-  const url = (k) => { if (!urls.has(k.canvas)) urls.set(k.canvas, k.canvas.toDataURL('image/png')); return urls.get(k.canvas); };
+  // small pictures from features/keep-drawings.js; the big one is drawn while it's shown
+  const small = (k, alt) => ps.keep.thumb(k, el('img', { alt }));
+  const big = (k, alt) => el('img', { src: ps.keep.picture(k).toDataURL('image/png'), alt });
 
   // one drawing big, the others a click or an arrow key away
   function view(list, i) {
@@ -24,7 +24,7 @@
       return [
         el('div', { class: 'viewer' },
           more ? el('button', { class: 'btn viewer-go', title: ps.t('keep.prev'), 'aria-label': ps.t('keep.prev'), onclick: () => go(-1) }, icon('prev')) : null,
-          el('div', { class: 'viewer-stage' }, el('img', { src: url(k), alt: k.title || what(k) })),
+          el('div', { class: 'viewer-stage' }, big(k, k.title || what(k))),
           more ? el('button', { class: 'btn viewer-go', title: ps.t('keep.next'), 'aria-label': ps.t('keep.next'), onclick: () => go(1) }, icon('next')) : null),
         el('div', { class: 'viewer-foot' },
           el('div', { class: 'kept-text' }, el('b', null, k.title || what(k)), k.title ? el('small', null, what(k)) : null),
@@ -46,7 +46,7 @@
   function card(k, i, list) {
     const copied = el('span');
     return el('div', { class: 'kept' },
-      el('button', { class: 'kept-open', title: ps.t('keep.open'), 'aria-label': ps.t('keep.open'), onclick: () => view(list, i) }, el('img', { src: url(k), alt: k.title || what(k) })),
+      el('button', { class: 'kept-open', title: ps.t('keep.open'), 'aria-label': ps.t('keep.open'), onclick: () => view(list, i) }, small(k, k.title || what(k))),
       el('div', { class: 'kept-text' },
         el('b', null, k.title || what(k)),
         k.title ? el('small', null, what(k)) : null),
@@ -115,7 +115,7 @@
       node.replaceChildren(...[
         el('h2', null, icon('album'), ps.t('keep.title'), el('span', { class: 'aside' }, ps.t('album.keep.count', { n: all.length }))),
         all.length ? el('div', { class: 'al-thumbs' }, all.map((x, i) => el('button', { class: 'al-thumb' + (i === at ? ' on' : ''), title: x.title || what(x), 'aria-label': x.title || what(x), onclick: () => { at = i; draw(); view(all, i); } },
-          el('img', { src: url(x), alt: '' })))) : null,
+          small(x, '')))) : null,
         el('div', { class: 'al-kept-what' }, k ? (k.title || what(k)) : ps.t('album.keep.none')),
         el('div', { class: 'al-kept-actions' },
           el('button', { class: 'btn line small', disabled: !k, onclick: () => ps.keep.save(k) }, icon('save'), ps.t('keep.save')),

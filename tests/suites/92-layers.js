@@ -48,6 +48,46 @@ const fakeReact = () => {
   window.__props = props;
 };
 
+// the same with one socket; upload: bytes a second the line takes, seen in bufferedAmount (0: no limit)
+const fakeCanvas = (upload) => {
+  const ws = new EventTarget();
+  Object.setPrototypeOf(ws, WebSocket.prototype);
+  Object.defineProperty(ws, 'readyState', { value: 1 });
+  if (upload) {
+    let backlog = 0, at = performance.now();
+    const drain = () => { const now = performance.now(); backlog = Math.max(0, backlog - ((now - at) / 1000) * upload); at = now; };
+    Object.defineProperty(ws, 'bufferedAmount', { get: () => { drain(); return backlog; } });
+    const push = __sent.push;
+    __sent.push = function (x) { drain(); backlog += x[1].length; return push.apply(this, arguments); };
+  }
+  const props = { data: [], setData(fn) { props.data = fn(props.data); }, emit(d, v) { ws.send('42[2,7,' + JSON.stringify({ t: 0, d, v }) + ']'); } };
+  document.querySelector('.drawingContainer canvas').__reactFiber$test = { memoizedProps: props, return: null };
+  window.__ws = ws;
+  ws.send('40');
+};
+
+// n fills of about kb KB kept on the waiting layer picked, as the brushes keep theirs
+const keepFills = (g, n, kb) => g.ps(([count, size]) => {
+  const fill = (k) => { const v = [8, 0, ['#ff0000', 10]]; for (let i = 0; i < size * 70; i++) v.push(20 + k * 8, 100 + (i % 600), 6, 1, 0); return v; };
+  return new Promise((res) => PsOnGartic.pen.action(async () => { const n = PsOnGartic.pen.keep(Array.from({ length: count }, (_, k) => fill(k))); res(n); return n; }));
+}, [n, kb]);
+
+// Gartic's clock props (chunk 69); speed 4 starts the clock only when someone finishes, then a quarter of the time
+const clock = (g, props) => g.ps((p) => {
+  document.querySelector('.draw .time').__reactFiber$test = { memoizedProps: { className: 'time' }, return: { memoizedProps: { speed: 2, screen: 5, turnNum: 1, turnMax: 4, reduced: false, ...p, elapsedTime: performance.now() - (p.elapsed || 0) }, return: null } };
+}, props);
+const fillsSent = (g) => g.ps(() => __sent.filter(([, d]) => d.startsWith('42[2,7,{"t":0,"d":1,"v":[8,')).map(([at]) => at));
+// when the fills leave a line that uploads this many bytes a second, one message after the other
+const fillsGone = (g, upload) => g.ps((upload) => {
+  let free = 0;
+  const out = [];
+  for (const [at, d] of __sent) {
+    free = Math.max(free, at) + (d.length / upload) * 1000;
+    if (d.startsWith('42[2,7,{"t":0,"d":1,"v":[8,')) out.push(free);
+  }
+  return out;
+}, upload);
+
 module.exports = {
   'switching to Classic sends what is waiting, and Gartic draws on Drawing again': async (t) => {
     const g = t.page(await open({ storage: settings() }));
@@ -167,6 +207,52 @@ module.exports = {
     await g.page.waitForTimeout(2500);
     t.ok((await g.ps(() => __g.data.length)) >= 1, 'sent with 4 seconds left');
     t.eq(await g.ps((l) => PsOnGartic.layers.pieces(l), id), 0, 'nothing left waiting');
+  },
+
+  'a big waiting layer starts early enough to be out before the time runs out': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    await g.ps((s) => new Function('return ' + s)()(128 * 1024), fakeCanvas.toString());
+    const id = await newLayer(g);
+    // 2.4 MB on a 1 Mbit/s upload: about 19 s, more than the pieces alone would take
+    t.eq(await keepFills(g, 40, 60), 40, '40 fills of 60 KB waiting');
+    t.eq((await fillsSent(g)).length, 0, 'nothing sent yet');
+    const end = await g.ps(() => performance.now() + 32000);
+    await clock(g, { timeStarted: true, value: 60000, elapsed: 28000 });
+    let sent = [];
+    for (let i = 0; i < 36 && sent.length < 40; i++) { await g.page.waitForTimeout(1000); sent = await fillsSent(g); }
+    t.eq(sent.length, 40, 'all of them out');
+    const gone = await fillsGone(g, 128 * 1024);
+    t.ok(end - gone[gone.length - 1] > 3000, 'the last off the line with time to spare (' + Math.round((end - gone[gone.length - 1]) / 1000) + ' s)');
+    t.eq(await g.ps((l) => PsOnGartic.layers.pieces(l), id), 0, 'nothing left waiting');
+  },
+
+  'speeds whose clock starts late: the waiting layers go when someone else finishes': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    await g.ps((s) => new Function('return ' + s)()(0), fakeCanvas.toString());
+    await newLayer(g);
+    await keepFills(g, 20, 1);
+    await clock(g, { speed: 4, reduced: true, timeStarted: false, value: 60000 });
+    await g.page.waitForTimeout(2500);
+    t.eq((await fillsSent(g)).length, 0, 'no clock yet, nothing sent');
+    await g.ps(() => __ws.dispatchEvent(new MessageEvent('message', { data: '42[2,15,{"user":9,"ready":true}]' })));
+    await g.page.waitForTimeout(400);
+    t.ok((await fillsSent(g)).length >= 1, 'sent as soon as another player is done');
+  },
+
+  'speeds whose clock starts late: as soon as it starts, with a warning when a quarter of the time is too short': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    await g.ps((s) => new Function('return ' + s)()(0), fakeCanvas.toString());
+    await newLayer(g);
+    await keepFills(g, 40, 1);
+    await clock(g, { speed: 4, reduced: true, timeStarted: false, value: 60000 });
+    await g.page.waitForTimeout(1500);
+    t.eq((await fillsSent(g)).length, 0, 'nothing before the clock');
+    // Gartic's event 25: the clock starts with 60 s / 4 left
+    await clock(g, { speed: 4, reduced: true, timeStarted: true, value: 60000, elapsed: 8000 });
+    await g.ps(() => __ws.dispatchEvent(new MessageEvent('message', { data: '42[2,25]' })));
+    await g.page.waitForTimeout(400);
+    t.ok((await fillsSent(g)).length >= 1, 'sent at once');
+    t.ok(await g.ps(() => PsOnGartic.log.entries().some((e) => e.area === 'layers' && e.level === 'warn' && e.message.includes('may not make it'))), 'warned: 40 pieces need longer than the 7 s left');
   },
 
   'select and move: a line on a waiting layer is moved, undone, and goes out where it ends up': async (t) => {

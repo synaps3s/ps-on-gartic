@@ -103,6 +103,27 @@ module.exports = {
     t.ok((await g.page.locator('.turn-screen .lb-right').innerText()).includes('Describe the drawing'), 'turn 3 of Normal: describe');
   },
 
+  'Ready and Edit take a slow click: the button isn\'t remade under the mouse at each redraw': async (t) => {
+    const g = t.page(await open());
+    await turn(g, { page: 'start' });
+    await g.page.locator('.turn-screen .tu-big').fill('a whale playing the violin');
+    const slow = async () => {
+      const b = await g.page.locator('.turn-screen .bar .tu-ready').boundingBox();
+      await g.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await g.page.mouse.down();
+      await g.page.waitForTimeout(400);
+      await g.page.mouse.up();
+      await g.page.waitForTimeout(400);
+    };
+    const same = await shadow(g, (sr) => { window.__ready = sr.querySelector('.turn-screen .tu-ready').firstElementChild; return true; });
+    await g.page.waitForTimeout(700);
+    t.eq(await shadow(g, (sr) => sr.querySelector('.turn-screen .tu-ready').firstElementChild === window.__ready), same, 'its icon stays the same element');
+    await slow();
+    t.eq((await calls(g, 15)).pop(), [15, true], 'Ready reached Gartic');
+    await slow();
+    t.eq((await calls(g, 15)).pop(), [15, false], 'and Edit');
+  },
+
   'scores: this round with shared places, the host goes on, a guest waits': async (t) => {
     const g = t.page(await open());
     await turn(g, { page: 'rank' });

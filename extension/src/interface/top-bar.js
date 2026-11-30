@@ -6,14 +6,21 @@
 
   let introBtn = null, signBtn = null;
   let bar = null, promptBox = null, clock = null, ring = null, themeButton = null, doneButton = null;
+  let promptKey = '';
+  const c = {}; // the clock's parts, made once
 
-  function promptContent() {
+  // redrawn only when it changes: a button swapped between press and release loses the click
+  function drawPrompt() {
     const p = ps.translate.current();
     const own = ps.gartic.headerText();
     const original = p.original || own;
     const showBoth = p.status === 'done' && ps.settings.get('showOriginal');
     // this screen may be on stream: banned words covered (features/words.js)
     const main = ps.words.cover(p.status === 'done' ? p.translated : original, p.status === 'done' ? original : null).text;
+    const sub = showBoth ? ps.words.cover(original).text : null;
+    const key = JSON.stringify([p.status, p.from, p.progress, main, sub, ps.settings.get('showOriginal'), ps.settings.get('translateTo'), ps.i18n.current()]);
+    if (key === promptKey) return;
+    promptKey = key;
     const extra = [];
     if (p.status === 'needs-download') {
       extra.push(el('button', { class: 'btn line small', onclick: () => ps.translate.download() },
@@ -35,12 +42,11 @@
         onclick: () => ps.settings.set('showOriginal', !ps.settings.get('showOriginal')),
       }, icon('translate'), p.from.toUpperCase() + ' → ' + ps.settings.get('translateTo').toUpperCase()));
     }
-    return [
+    promptBox.replaceChildren(
       el('div', { class: 'prompt-text' },
         el('div', { class: 'prompt-main', title: main }, main || ps.t('prompt.none')),
-        showBoth ? el('div', { class: 'prompt-sub' }, ps.words.cover(original).text) : null),
-      ...extra,
-    ];
+        sub !== null ? el('div', { class: 'prompt-sub' }, sub) : null),
+      ...extra);
   }
 
   function makeRing() {
@@ -56,10 +62,22 @@
   const hms = (ms) => { const n = Math.floor(ms / 1000), h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, s = n % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
   const mmss = (ms) => { const n = Math.ceil(ms / 1000); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
 
+  // Done pressed, and the layers and the signature still going out before Gartic gets it
+  // (features/confirm-done.js; presses meanwhile are left out)
+  const sending = () => !!(ps.doneGuard && ps.doneGuard.pending && ps.doneGuard.pending());
+  let pressedOn = null; // handed in or not when Done was pressed, while it's on its way
+
   function build() {
     promptBox = el('div', { class: 'prompt' });
-    clock = el('div', { class: 'clock' });
+    promptKey = '';
     ring = makeRing();
+    clock = el('div', { class: 'clock' },
+      c.count = el('span', { class: 'ready-count hidden', title: ps.t('bar.ready.note') }, icon('check'), c.ready = el('b')),
+      c.step = el('span', { class: 'hidden' }),
+      ring,
+      c.left = el('b', { class: 'hidden', title: ps.t('bar.timeLeft') }),
+      c.goneWord = el('span', { class: 'gone hidden' }, ps.t('bar.gone')),
+      c.gone = el('b', { class: 'hidden', title: ps.t('bar.gone.note') }));
     bar = el('header', { class: 'bar' },
       el('div', { class: 'brand' }, el('img', { class: 'logo', src: ps.logo, alt: '' }), ps.name),
       el('div', { class: 'divider' }),
@@ -72,7 +90,7 @@
       // the intro and the signature by hand (features/signature.js), when you want them now
       introBtn = el('button', { class: 'btn square', 'aria-label': ps.t('sign.now.intro'), onclick: () => { ps.signature.introByHand(); update(); } }, icon('intro')),
       signBtn = el('button', { class: 'btn square', 'aria-label': ps.t('sign.now.sign'), onclick: () => { ps.signature.signByHand(); update(); } }, icon('sign')),
-      doneButton = el('button', { class: 'btn main', onclick: () => ps.controls.done() }, icon('check'), el('span', null, ps.t('bar.done'))));
+      doneButton = el('button', { class: 'btn main', onclick: () => { if (sending()) return; pressedOn = ps.gartic.handedIn(); ps.controls.done(); update(); } }, icon('check'), el('span', null, ps.t('bar.done'))));
     update();
     return bar;
   }
@@ -88,44 +106,59 @@
     return of && ps.socket.turn() ? { n: Math.min(of, ps.socket.ready()), of } : null;
   }
 
+  const show = (node, on) => node.classList.toggle('hidden', !on);
+  const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+  const attr = (node, k, v) => { if (node.getAttribute(k) !== v) node.setAttribute(k, v); };
+
   function update() {
     if (!bar) return;
-    promptBox.replaceChildren(...promptContent());
+    drawPrompt();
 
     // handed in: pressing again takes it back, as Gartic's own button says
     if (doneButton) {
-      const back = ps.gartic.handedIn();
+      const handed = ps.gartic.handedIn();
+      if (!sending()) pressedOn = null;
+      else if (pressedOn === null) pressedOn = handed;
+      // Sending till Gartic shows the press: handed in, or taken back
+      const going = pressedOn !== null && handed === pressedOn;
+      const back = !going && handed;
       // nothing on the paper yet (Gartic's drawing and the waiting layers): Done looks quieter
       const n = ps.inject.count();
-      const empty = !back && n === 0 && !ps.layers.waiting();
+      const empty = !going && !back && n === 0 && !ps.layers.waiting();
+      doneButton.classList.toggle('sending', going);
       doneButton.classList.toggle('handed-in', back);
       doneButton.classList.toggle('empty', empty);
-      doneButton.title = back ? ps.t('bar.edit.note') : empty ? ps.t('bar.empty.note') : '';
+      attr(doneButton, 'aria-disabled', String(going));
+      attr(doneButton, 'title', going ? ps.t('bar.sending.note') : back ? ps.t('bar.edit.note') : empty ? ps.t('bar.empty.note') : '');
       // only when it changes, and leaving a theme's animation on it (theme-fx.js) in place
-      if (doneButton.dataset.back !== String(back)) {
-        doneButton.dataset.back = String(back);
-        for (const c of [...doneButton.children]) if (!c.classList.contains('fx')) c.remove();
-        doneButton.append(icon(back ? 'redo' : 'check'), el('span', null, ps.t(back ? 'bar.edit' : 'bar.done')));
+      const state = going ? 'sending' : back ? 'back' : 'done';
+      if (doneButton.dataset.state !== state) {
+        doneButton.dataset.state = state;
+        for (const x of [...doneButton.children]) if (!x.classList.contains('fx')) x.remove();
+        doneButton.append(icon({ sending: 'wait', back: 'redo', done: 'check' }[state]), el('span', null, ps.t({ sending: 'bar.sending', back: 'bar.edit', done: 'bar.done' }[state])));
       }
     }
     const step = ps.gartic.stepText(), t = ps.gartic.time();
     // no countdown: the time gone by since the round began, counting up
     const gone = t ? null : ps.gartic.elapsed();
-    if (t) ring.lastChild.setAttribute('stroke-dasharray', ((t.left / t.total) * RING).toFixed(1) + ' ' + RING.toFixed(1));
+    if (t) attr(ring.lastChild, 'stroke-dasharray', ((t.left / t.total) * RING).toFixed(1) + ' ' + RING.toFixed(1));
     for (const [b, st, name] of [[introBtn, ps.signature.introNow(), 'sign.now.intro'], [signBtn, ps.signature.signNow(), 'sign.now.sign']]) {
       b.disabled = !st.ok;
       const title = ps.t(name) + ': ' + ps.t(st.why);
       if (b.title !== title) b.title = title;
     }
+    // the clock's parts stay put, only their text changes: their tips stay up under the mouse
     const r = readyNow();
-    const count = r && r.of > 1 ? el('span', { class: 'ready-count', title: ps.t('bar.ready.note') }, icon('check'), el('b', null, r.n + '/' + r.of)) : '';
-    clock.replaceChildren(
-      count,
-      step ? el('span', null, ps.t('bar.turn', { step })) : '',
-      t ? ring : '',
-      t ? el('b', { title: ps.t('bar.timeLeft') }, mmss(t.left)) : '',
-      gone !== null ? el('span', { class: 'gone' }, ps.t('bar.gone')) : '',
-      gone !== null ? el('b', { title: ps.t('bar.gone.note') }, hms(gone)) : '');
+    show(c.count, !!(r && r.of > 1));
+    if (r && r.of > 1) put(c.ready, r.n + '/' + r.of);
+    show(c.step, !!step);
+    if (step) put(c.step, ps.t('bar.turn', { step }));
+    show(ring, !!t);
+    show(c.left, !!t);
+    if (t) put(c.left, mmss(t.left));
+    show(c.goneWord, gone !== null);
+    show(c.gone, gone !== null);
+    if (gone !== null) put(c.gone, hms(gone));
   }
 
   ps.on('prompt', update);

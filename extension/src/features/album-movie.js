@@ -176,7 +176,8 @@
       if (p.pieces) {
         const pad = 14 * k;
         const fit = Math.min((card.w - pad * 2) / data.width, (card.h - pad * 2) / 848);
-        if (!players.has(p)) players.set(p, replayer(p.pieces, data.width, fit));
+        // pages come in order: only the one on show keeps its canvases
+        if (!players.has(p)) { players.clear(); players.set(p, replayer(p.pieces, data.width, fit)); }
         const view = players.get(p)(t / DRAW_S);
         ctx.drawImage(view, card.x + (card.w - view.width) / 2, card.y + (card.h - view.height) / 2);
       } else {
@@ -253,9 +254,30 @@
   }
 
   // ----- GIF: frames made one by one, a palette of 256, LZW -----
+  // Nothing piles up: the palette comes from a first look at some frames, then each frame is
+  // drawn, compared with the one before and written, and the file grows in fixed chunks.
 
-  function lzw(indices, minCode) {
-    const out = [];
+  function writer() {
+    const parts = [];
+    let buf = new Uint8Array(1 << 16), n = 0;
+    const byte = (v) => {
+      if (n === buf.length) { parts.push(buf); buf = new Uint8Array(1 << 16); n = 0; }
+      buf[n++] = v;
+    };
+    return {
+      byte,
+      bytes: (list) => { for (const v of list) byte(v); },
+      word: (v) => { byte(v & 255); byte((v >> 8) & 255); },
+      blob: (type) => new Blob([...parts, buf.subarray(0, n)], { type }),
+    };
+  }
+
+  // the codes, in sub-blocks of 255
+  function lzw(out, indices, minCode) {
+    const block = new Uint8Array(255);
+    let fill = 0;
+    const flush = () => { out.byte(fill); for (let i = 0; i < fill; i++) out.byte(block[i]); fill = 0; };
+    const put = (b) => { block[fill++] = b; if (fill === 255) flush(); };
     let cur = 0, bits = 0;
     const clear = 1 << minCode, eoi = clear + 1;
     let size = minCode + 1, next = eoi + 1;
@@ -263,8 +285,9 @@
     const emit = (code) => {
       cur |= code << bits;
       bits += size;
-      while (bits >= 8) { out.push(cur & 255); cur >>>= 8; bits -= 8; }
+      while (bits >= 8) { put(cur & 255); cur >>>= 8; bits -= 8; }
     };
+    out.byte(minCode);
     emit(clear);
     let prefix = indices[0];
     for (let i = 1; i < indices.length; i++) {
@@ -286,30 +309,30 @@
     }
     emit(prefix);
     emit(eoi);
-    if (bits > 0) out.push(cur & 255);
-    // in sub-blocks of 255
-    const blocks = [minCode];
-    for (let i = 0; i < out.length; i += 255) { const part = out.slice(i, i + 255); blocks.push(part.length, ...part); }
-    blocks.push(0);
-    return blocks;
+    if (bits > 0) put(cur & 255);
+    if (fill) flush();
+    out.byte(0);
   }
 
-  // the commonest colours of the frames (4 bits a channel), as one palette
-  function palette(frames) {
+  // the commonest colours of the frames it's shown (4 bits a channel), as one palette
+  function colours() {
     const counts = new Map();
-    for (const f of frames) {
-      const d = f.data;
-      for (let i = 0; i < d.length; i += 4 * 7) {
-        const key = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
-        const c = counts.get(key) || [0, 0, 0, 0];
-        c[0] += d[i]; c[1] += d[i + 1]; c[2] += d[i + 2]; c[3]++;
-        counts.set(key, c);
-      }
-    }
-    const top = [...counts.values()].sort((a, b) => b[3] - a[3]).slice(0, 256);
-    const pal = top.map((c) => [Math.round(c[0] / c[3]), Math.round(c[1] / c[3]), Math.round(c[2] / c[3])]);
-    while (pal.length < 256) pal.push([0, 0, 0]);
-    return pal;
+    return {
+      add(d) {
+        for (let i = 0; i < d.length; i += 4 * 7) {
+          const key = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+          const c = counts.get(key) || [0, 0, 0, 0];
+          c[0] += d[i]; c[1] += d[i + 1]; c[2] += d[i + 2]; c[3]++;
+          counts.set(key, c);
+        }
+      },
+      palette() {
+        const top = [...counts.values()].sort((a, b) => b[3] - a[3]).slice(0, 256);
+        const pal = top.map((c) => [Math.round(c[0] / c[3]), Math.round(c[1] / c[3]), Math.round(c[2] / c[3])]);
+        while (pal.length < 256) pal.push([0, 0, 0]);
+        return pal;
+      },
+    };
   }
 
   function indexer(pal) {
@@ -337,26 +360,31 @@
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const paint = await stage(data, w, h);
     const n = Math.ceil(tl.length * fps);
-    const frames = [];
-    for (let f = 0; f <= n; f++) {
+    const frame = (f) => {
       const now = at(tl, Math.min(f / fps, tl.length));
       paint(now.scene, now.t, now.i, data.pages.length)(ctx);
-      frames.push(ctx.getImageData(0, 0, w, h));
-      if (f % 10 === 0) { progress(0.5 * f / n); await new Promise((r) => setTimeout(r, 0)); }
+      return ctx.getImageData(0, 0, w, h).data;
+    };
+    const breathe = () => new Promise((r) => setTimeout(r, 0));
+
+    // the palette from one frame in three
+    const seen = colours();
+    for (let f = 0; f <= n; f += 3) {
+      seen.add(frame(f));
+      if (f % 30 === 0) { progress(0.25 * f / n); await breathe(); }
     }
-    const pal = palette(frames.filter((_, i) => i % 3 === 0));
+    const pal = seen.palette();
     const idx = indexer(pal);
-    const bytes = [];
-    const word = (v) => bytes.push(v & 255, (v >> 8) & 255);
-    bytes.push(...'GIF89a'.split('').map((c) => c.charCodeAt(0)));
-    word(w); word(h);
-    bytes.push(0xf7, 0, 0); // global palette of 256
-    for (const [r, g, b] of pal) bytes.push(r, g, b);
-    bytes.push(0x21, 0xff, 11, ...'NETSCAPE2.0'.split('').map((c) => c.charCodeAt(0)), 3, 1, 0, 0, 0); // loop forever
-    let prev = null;
-    for (let f = 0; f < frames.length; f++) {
-      const px = frames[f].data;
-      // only what changed since the frame before; the same frame again just waits longer
+
+    const out = writer();
+    out.bytes('GIF89a'.split('').map((c) => c.charCodeAt(0)));
+    out.word(w); out.word(h);
+    out.bytes([0xf7, 0, 0]); // global palette of 256
+    for (const [r, g, b] of pal) out.bytes([r, g, b]);
+    out.bytes([0x21, 0xff, 11, ...'NETSCAPE2.0'.split('').map((c) => c.charCodeAt(0)), 3, 1, 0, 0, 0]); // loop forever
+
+    // only what changed since the frame written before; the same frame again just waits longer
+    function write(px, prev, same) {
       let x0 = w, y0 = h, x1 = -1, y1 = -1;
       if (prev) {
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -364,8 +392,6 @@
           if (px[i] !== prev[i] || px[i + 1] !== prev[i + 1] || px[i + 2] !== prev[i + 2]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
         }
       } else { x0 = 0; y0 = 0; x1 = w - 1; y1 = h - 1; }
-      let same = 1;
-      while (f + same < frames.length && sameFrame(frames[f + same].data, px)) same++;
       if (x1 < 0) { x0 = 0; y0 = 0; x1 = 0; y1 = 0; }
       const fw = x1 - x0 + 1, fh = y1 - y0 + 1;
       const ind = new Uint8Array(fw * fh);
@@ -374,16 +400,25 @@
         ind[y * fw + x] = idx(px[i], px[i + 1], px[i + 2]);
       }
       const delay = Math.round(100 * same / fps);
-      bytes.push(0x21, 0xf9, 4, 0x04, delay & 255, (delay >> 8) & 255, 0, 0);
-      bytes.push(0x2c); word(x0); word(y0); word(fw); word(fh); bytes.push(0);
-      const enc = lzw(ind, 8);
-      for (let i = 0; i < enc.length; i += 65536) bytes.push(...enc.slice(i, i + 65536));
-      prev = px;
-      f += same - 1;
-      if (f % 10 < same) { progress(0.5 + 0.5 * f / frames.length); await new Promise((r) => setTimeout(r, 0)); }
+      out.bytes([0x21, 0xf9, 4, 0x04, delay & 255, (delay >> 8) & 255, 0, 0]);
+      out.byte(0x2c); out.word(x0); out.word(y0); out.word(fw); out.word(fh); out.byte(0);
+      lzw(out, ind, 8);
     }
-    bytes.push(0x3b);
-    return new Blob([new Uint8Array(bytes)], { type: 'image/gif' });
+
+    let written = null, held = null, same = 0;
+    for (let f = 0; f <= n; f++) {
+      const px = frame(f);
+      if (held && sameFrame(px, held)) same++;
+      else {
+        if (held) { write(held, written, same); written = held; }
+        held = px;
+        same = 1;
+      }
+      if (f % 10 === 0) { progress(0.25 + 0.75 * f / n); await breathe(); }
+    }
+    write(held, written, same);
+    out.byte(0x3b);
+    return out.blob('image/gif');
   }
 
   function sameFrame(a, b) {

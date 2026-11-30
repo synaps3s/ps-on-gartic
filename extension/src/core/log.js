@@ -57,7 +57,9 @@
   });
 
   // Read-only probe for strumenti/guarda-gartic.js (runs via AppleScript, outside the
-  // page's JS world): fires 'ps-on-gartic:probe', reads the answer from data-ps-probe.
+  // page's JS world): fires 'ps-on-gartic:probe', reads the answer from data-ps-probe, which
+  // is gone again after a few seconds. Private settings are already out of the log (settings.js).
+  let probeTimer = 0;
   document.addEventListener('ps-on-gartic:probe', () => {
     const out = { version: ps.version, url: location.href, lang: document.documentElement.lang };
     try {
@@ -76,6 +78,8 @@
     } catch (e) { out.error = e.message + ' ' + e.stack; }
     out.log = entries.slice(-80).map((e) => new Date(e.time).toTimeString().slice(0, 8) + ' ' + e.level + ' ' + e.area + ': ' + e.message + (e.data ? ' ' + String(e.data).slice(0, 300) : ''));
     document.documentElement.setAttribute('data-ps-probe', JSON.stringify(out));
+    clearTimeout(probeTimer);
+    probeTimer = setTimeout(() => document.documentElement.removeAttribute('data-ps-probe'), 3000);
   });
 
   add('info', 'app', 'Ps On Gartic ' + ps.version + ' loaded');

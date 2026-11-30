@@ -6,6 +6,7 @@
     ps.i18n.use(ps.settings.get('language'));
     ps.ui.mount();
     ps.ui.frame().append(ps.modScreen.build());
+    ps.emit('mod-start');
     ps.log.info('app', 'Ready, moderator\'s page');
   }
 

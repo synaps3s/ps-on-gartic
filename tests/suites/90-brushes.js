@@ -30,6 +30,14 @@ function valid(v) {
   });
 }
 
+// as the server checks it (ps-on-gartic-lab/docs/gartic-fills.md): whole numbers, the first rect
+// pointing at itself, every other at another one it shares an edge with
+function rooted(v) {
+  if (v[7] !== 0) return false;
+  for (let i = 3; i < v.length; i += 5) if (!v.slice(i, i + 5).every(Number.isInteger) || (i > 3 && v[i + 4] === i - 3)) return false;
+  return valid(v);
+}
+
 async function stroke(g) {
   const p = await g.ps(() => { const r = document.querySelector('.draw .core').getBoundingClientRect(); return { x: r.left, y: r.top }; });
   await g.page.mouse.move(p.x + 150, p.y + 150);
@@ -67,6 +75,49 @@ module.exports = {
       counts.push(id + ' ' + fills.length);
       t.ok(fills.length >= 1 && fills.length <= 12 && fills.every(valid), id + ': ' + fills.length + ' pieces, all valid');
     }
+  },
+
+  'a patch too big for one message is cut into connected pieces, each one valid': async (t) => {
+    const g = t.page(await open());
+    const r = await g.ps(() => {
+      // a lattice over the whole paper, like the crosshatch over half of it
+      const W = 1516, H = 848, C = 14, L = 3;
+      const alpha = new Float32Array(W * H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) alpha[y * W + x] = (((x - y) % C + C) % C < L || (x + y) % C < L) ? 1 : 0;
+      const t0 = performance.now();
+      const groups = PsOnGartic.brushes.patches(alpha, W, H, 0, 0, 12, (a) => a >= 0.5);
+      const pieces = groups.flatMap((gr) => PsOnGartic.brushes.patchRects(gr.runs));
+      const ms = performance.now() - t0;
+      const cover = new Uint8Array(W * H);
+      for (const p of pieces) for (let i = 0; i < p.length; i += 5) for (let x = p[i]; x < p[i] + p[i + 2]; x++) cover[p[i + 1] * W + x]++;
+      let same = true;
+      for (let i = 0; i < W * H && same; i++) if (cover[i] !== alpha[i]) same = false;
+      return { ms, same, lengths: pieces.map((p) => p.length), pieces: pieces.map((p) => [8, 1, ['#000000', 10], ...p]) };
+    });
+    t.ok(r.lengths.length >= 2 && r.lengths.every((n) => n <= 200000), 'cut up: ' + r.lengths.join(', ') + ' numbers');
+    t.ok(r.pieces.every(rooted), 'every piece as the server wants it');
+    t.ok(r.same, 'together they cover the patch once');
+    t.ok(r.ms < 600, 'in ' + Math.round(r.ms) + ' ms');
+  },
+
+  'a big textured stroke: never one huge message': async (t) => {
+    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ brush: 'cross' }) } }));
+    await g.ps((s) => new Function('return ' + s)()(), fakeReact.toString());
+    await g.ps(() => PsOnGartic.controls.setSize(36));
+    const p = await g.ps(() => { const r = document.querySelector('.draw .core').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+    await g.page.mouse.move(p.x + 10, p.y + 10);
+    await g.page.mouse.down();
+    for (let row = 0; row < 14; row++) {
+      const y = p.y + 10 + row * (p.h - 20) / 13;
+      const [a, b] = row % 2 ? [p.w - 10, 10] : [10, p.w - 10];
+      for (let i = 0; i <= 12; i++) await g.page.mouse.move(p.x + a + (b - a) * i / 12, y);
+    }
+    await g.page.mouse.up();
+    await g.page.waitForTimeout(2500);
+    const fills = await g.ps(() => __sent.map(([, d]) => d).filter((d) => d.startsWith('42[2,7,')).map((d) => JSON.parse(d.slice(2))[2].v).filter((v) => v[0] === 8));
+    t.ok(fills.reduce((n, v) => n + v.length, 0) > 200003, 'more than one message\'s worth');
+    t.ok(fills.every((v) => v.length <= 200003), 'none over 200k numbers: ' + fills.map((v) => v.length).join(', '));
+    t.ok(fills.every(rooted), 'all valid');
   },
 
   'brushes follow the symmetry': async (t) => {

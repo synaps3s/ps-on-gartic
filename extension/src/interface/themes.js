@@ -213,7 +213,10 @@
     for (const k of ['toolsOpen', 'panelsOpen']) if (typeof l[k] === 'boolean') out[k] = l[k];
     return Object.keys(out).length ? out : null;
   }
-  function fromCode(text) {
+  // within the editor's sliders (settings/look.js)
+  const within = (v, min, max) => Math.max(min, Math.min(max, v));
+  // the theme a code brings, not added yet; null if it isn't one
+  function readCode(text) {
     const t = String(text || '').trim();
     if (!t.startsWith(CODE)) return null;
     try {
@@ -221,10 +224,23 @@
       if (!d || !d.c || !['bar', 'panel', 'desk', 'text', 'strong'].every((k) => valid(d.c[k]))) return null;
       const link = d.bg && typeof d.bg.link === 'string' && /^https?:\/\//.test(d.bg.link) ? d.bg.link : null;
       const bg = link ? { ...BG, where: d.bg.where === 'all' ? 'all' : 'desk', fit: ['fill', 'fit', 'tile'].includes(d.bg.fit) ? d.bg.fit : 'fill',
-        dim: +d.bg.dim || 0, blur: +d.bg.blur || 0, see: +d.bg.see || 85, link, kind: ps.themeFx.linkKind(link), animated: /\.(gif|webp|apng)(\?|#|$)/i.test(link) } : null;
-      return create(d.base === 'light' ? 'light' : 'dark', { name: String(d.name || ps.t('theme.newName')).slice(0, 40), base: d.base === 'light' ? 'light' : 'dark', c: d.c, bg,
-        style: cleanStyle(d.style), fx: cleanFx(d.fx), layout: cleanLayout(d.layout) });
+        dim: within(+d.bg.dim || 0, 0, 80), blur: within(+d.bg.blur || 0, 0, 20), see: within(+d.bg.see || 85, 40, 100),
+        link, kind: ps.themeFx.linkKind(link), animated: /\.(gif|webp|apng)(\?|#|$)/i.test(link) } : null;
+      return { name: String(d.name || ps.t('theme.newName')).slice(0, 40), base: d.base === 'light' ? 'light' : 'dark', c: d.c, bg,
+        style: cleanStyle(d.style), fx: cleanFx(d.fx), layout: cleanLayout(d.layout) };
     } catch (_) { return null; }
+  }
+  function fromCode(text) {
+    const d = readCode(text);
+    return d ? create(d.base, d) : null;
+  }
+
+  // the sites a theme loads pictures or videos from: they see who uses it, and when
+  function sites(theme) {
+    const links = [theme && theme.bg && theme.bg.link, ...Object.values((theme && theme.fx) || {}).map((r) => r && r.link)];
+    const out = new Set();
+    for (const l of links) { try { if (l) out.add(new URL(l).hostname); } catch (_) {} }
+    return [...out];
   }
 
   // the light/dark button: between Ps On Gartic's two, from a theme of yours to the other side of its base
@@ -250,5 +266,5 @@
   }
   ps.on('settings', () => { const f = ps.ui.frame && ps.ui.frame(); if (f) f.querySelectorAll('.theme-flip').forEach(sync); });
 
-  ps.themes = { button, own, byId, builtIn, colours, resolve, picture, setFile, setLink, save, create, remove, dropPicture, code, fromCode, localFiles, flip, isLight: () => resolve(s.get('theme')).light };
+  ps.themes = { button, own, byId, builtIn, colours, resolve, picture, setFile, setLink, save, create, remove, dropPicture, code, readCode, fromCode, sites, localFiles, flip, isLight: () => resolve(s.get('theme')).light };
 })();

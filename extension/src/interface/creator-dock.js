@@ -8,6 +8,7 @@
   const C = () => ps.creator;
 
   let dock = null, key = '';
+  const WORDS = ['wordsOn', 'wordsLists', 'wordsAllowed', 'wordsMine', 'wordsTricks', 'wordsInside', 'wordsCover'];
 
   // which part fits this screen
   function part() {
@@ -35,20 +36,26 @@
     return [
       el('p', { class: 'cr-note' }, ps.t('creator.verify.how', { word: s.get('verifyWord') })),
       el('div', { class: 'cr-big' }, el('b', null, (players.length - missing.length) + '/' + players.length), el('span', { class: 'cr-note' }, ps.t('creator.verify.done'))),
-      C().wroteNotIn().length ? el('p', { class: 'cr-note' }, ps.t('creator.verify.notIn', { names: C().wroteNotIn().slice(0, 6).join(', ') })) : null,
+      C().wroteNotIn().length ? el('p', { class: 'cr-note' }, ps.t('creator.verify.notIn', { names: C().wroteNotIn().slice(0, 6).map((n) => ps.words.nick(n)).join(', ') })) : null,
       missing.length ? el('p', { class: 'cr-note' }, ps.t('creator.verify.missing', { names: missing.slice(0, 8).map((u) => ps.words.nick(u.nick)).join(', ') + (missing.length > 8 ? '…' : '') })) : null,
     ];
   }
 
+  // the chat's words go on stream as the players' nicks do: banned ones covered, and not usable
   function phrases() {
     const list = C().phrases();
     if (!list.length) return [el('p', { class: 'cr-note' }, ps.t('creator.phrases.none'))];
     return [
       el('p', { class: 'cr-note' }, ps.t('creator.phrases.how')),
-      el('ul', { class: 'cr-list' }, list.map((p, i) => el('li', null,
-        el('span', { title: p.text }, p.text, ' ', el('small', null, p.name)),
-        el('button', { class: 'btn line small', onclick: () => C().usePhrase(i) }, ps.t('creator.phrases.use')),
-        el('button', { class: 'btn square small', title: ps.t('creator.phrases.drop'), 'aria-label': ps.t('creator.phrases.drop'), onclick: () => C().dropPhrase(i) }, icon('close')))).reverse()),
+      el('ul', { class: 'cr-list' }, list.map((p, i) => {
+        const text = ps.words.cover(p.text).text;
+        const banned = !!ps.words.find(p.text);
+        return el('li', null,
+          el('span', { title: text }, text, ' ', el('small', null, ps.words.nick(p.name))),
+          banned ? el('span', { class: 'cr-note', title: ps.t('creator.phrases.banned.note') }, ps.t('creator.phrases.banned'))
+            : el('button', { class: 'btn line small', onclick: () => C().usePhrase(i) }, ps.t('creator.phrases.use')),
+          el('button', { class: 'btn square small', title: ps.t('creator.phrases.drop'), 'aria-label': ps.t('creator.phrases.drop'), onclick: () => C().dropPhrase(i) }, icon('close')));
+      }).reverse()),
     ];
   }
 
@@ -93,8 +100,10 @@
     dock.classList.toggle('hidden', !what);
     if (!what) { key = ''; return; }
     const folded = !!s.get('creatorFolded');
+    // the banned words in use: what's covered changes with them
+    const words = WORDS.map((k) => s.get(k)).concat(ps.words.language());
     const now = JSON.stringify([what, folded, C().state(), C().verifiedCount(), C().phrases(), C().showing(), C().results().map((d) => [d.n, d.votes]),
-      what === 'verify' ? [ps.lobby.players().map((u) => u.nick), C().wroteNotIn()] : 0, s.get('verifyWord'), s.get('twitchChannel'), s.get('language')]);
+      what === 'verify' ? [ps.lobby.players().map((u) => u.nick), C().wroteNotIn()] : 0, s.get('verifyWord'), s.get('twitchChannel'), s.get('language'), words]);
     if (now === key) return;
     key = now;
     dock.classList.toggle('folded', folded);

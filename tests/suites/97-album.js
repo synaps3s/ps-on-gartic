@@ -241,3 +241,112 @@ module.exports['another extension\'s buttons on Gartic\'s album page: Gartic\'s 
   await g.page.waitForTimeout(500);
   t.eq([await g.ps(() => document.documentElement.classList.contains('ps-album')), await g.page.locator('.album-screen').isVisible(), await g.page.locator('.album-back').isVisible()], [true, true, false], 'and ours back');
 };
+
+module.exports['streamer mode: what\'s on stream lasts the game (other albums, a reload), and the next game starts with nothing'] = async (t) => {
+  const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ streamer: true, introReplay: false }) } }));
+  await book(g);
+  const paper = () => g.page.locator('.al-paper').innerText();
+  const album = async (n, text) => {
+    await g.ps((a) => { Object.assign(__data, { bookNum: a.n, bookAutomatic: true, bookAuthor: a.u, timeline: [] }); __page({ id: 0, user: a.u, type: 2, active: true, data: a.text }); }, { n, text, u: user(1) });
+    await g.page.waitForTimeout(700);
+  };
+  await album(0, 'game one first album');
+  t.ok((await paper()).includes('Waiting for you'), 'game one: the page waits');
+  await g.page.keyboard.press('Space');
+  await g.page.waitForTimeout(400);
+  t.ok((await paper()).includes('game one first album'), 'Space: on stream');
+  await album(1, 'game one second album');
+  t.ok((await paper()).includes('Waiting for you'), 'the next album waits again');
+  await album(0, 'game one first album');
+  t.ok((await paper()).includes('game one first album'), 'back to the first album: still on stream');
+  // the next game, its start not seen: Gartic's numbers are the same, the page isn't
+  await album(0, 'GAME TWO SECRET');
+  t.ok((await paper()).includes('Waiting for you'), 'another game\'s page with the same numbers waits');
+  t.eq(await g.page.locator('.al-strip .al-tile.held').count(), 1, 'held');
+  t.ok(!(await g.page.locator('.album-screen').innerText()).includes('GAME TWO SECRET'), 'not a word of it on screen');
+  await g.page.reload();
+  await g.page.waitForTimeout(700);
+  await book(g);
+  await album(0, 'game one first album');
+  t.ok((await paper()).includes('game one first album'), 'after a reload of the tab: still on stream');
+  // the next game, seen: nothing on stream, even the same sentence in the same place
+  await g.ps(() => PsOnGartic.emit('game'));
+  await album(0, 'game one first album');
+  t.ok((await paper()).includes('Waiting for you'), 'a new game starts with nothing on stream');
+};
+
+module.exports['Copy on the album: copied, said for a moment, no error'] = async (t) => {
+  const g = t.page(await open());
+  await book(g);
+  await g.ps((a) => { Object.assign(__data, { bookNum: 0, bookAutomatic: true, bookAuthor: a.u }); __page({ id: 0, user: a.u, type: 1, active: true, data: [a.line] }); }, { u: user(1), line: LINE });
+  await g.page.waitForTimeout(900);
+  const flash = () => shadow(g, (sr) => sr.querySelector('.al-opts > .muted').textContent);
+  await g.page.click('.al-opts button:has-text("Copy")');
+  await g.page.waitForTimeout(500);
+  t.eq(await flash(), 'Copied', 'said');
+  await g.page.waitForTimeout(2300);
+  t.eq(await flash(), '', 'and gone after a moment');
+};
+
+module.exports['on Gartic\'s album page, a language change leaves one way back, not two'] = async (t) => {
+  const g = t.page(await open());
+  await book(g);
+  await g.ps(() => { const row = document.createElement('div'); row.setAttribute('data-gp-bulk-row', ''); document.querySelector('.book').append(row); });
+  await g.page.waitForTimeout(500);
+  await g.page.click('.album-screen .al-opts button:has-text("Gartic\'s album")');
+  await g.page.waitForTimeout(400);
+  await g.ps(() => { PsOnGartic.i18n.use('it'); PsOnGartic.settings.set('language', 'it'); });
+  await g.page.waitForTimeout(700);
+  const backs = () => shadow(g, (sr) => [...sr.querySelectorAll('.album-back')].map((b) => (b.classList.contains('hidden') ? 'hidden' : 'shown') + ': ' + b.textContent.trim()));
+  t.eq(await backs(), ['shown: Album di Ps On Gartic'], 'one button, in the new language');
+  await g.ps(() => { document.querySelector('.book').closest('.screen').innerHTML = '<div><div class="lobby"></div></div>'; });
+  await g.page.waitForTimeout(700);
+  t.eq(await backs(), ['hidden: Album di Ps On Gartic'], 'and it goes with the album');
+};
+
+module.exports['Pause and Next album stay the same buttons while nothing changes, so a click isn\'t lost'] = async (t) => {
+  const g = t.page(await open());
+  await book(g);
+  await g.ps((a) => { Object.assign(__data, { bookNum: 0, bookAutomatic: true, bookAuthor: a.u }); __page({ id: 0, user: a.u, type: 1, active: true, data: [a.line] }); __page({}); }, { u: user(1), line: LINE });
+  // the replay over: nothing changes from here
+  await g.page.waitForTimeout(2500);
+  await shadow(g, (sr) => { sr.querySelector('.al-nav .btn.main svg').dataset.mark = 'next'; sr.querySelector('.al-opts .btn.square svg').dataset.mark = 'pause'; });
+  await g.page.waitForTimeout(1500);
+  t.eq(await shadow(g, (sr) => [...sr.querySelectorAll('[data-mark]')].map((x) => x.dataset.mark).sort()), ['next', 'pause'], 'the same icons after a few ticks');
+  let pressed = 0;
+  for (let i = 0; i < 6; i++) {
+    const box = await g.page.locator('.al-nav button:has-text("Next album") svg').boundingBox();
+    const before = (await calls(g)).filter((c) => c[0] === 16).length;
+    await g.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await g.page.mouse.down();
+    await g.page.waitForTimeout(350);
+    await g.page.mouse.up();
+    await g.page.waitForTimeout(80);
+    if ((await calls(g)).filter((c) => c[0] === 16).length > before) pressed++;
+  }
+  t.eq(pressed, 6, 'held down across a tick, on the icon: every click counts');
+};
+
+module.exports['the strip\'s pictures are made once per page, not again when the strip changes'] = async (t) => {
+  const g = t.page(await open());
+  await book(g);
+  await g.ps(() => {
+    window.__png = 0;
+    const to = HTMLCanvasElement.prototype.toDataURL;
+    // the strip's size: a fifth of the paper
+    HTMLCanvasElement.prototype.toDataURL = function (...a) { if (this.width === 303) window.__png++; return to.apply(this, a); };
+  });
+  await g.ps((a) => {
+    Object.assign(__data, { bookNum: 0, bookAutomatic: false, bookAuthor: a.u });
+    __page({ id: 0, user: a.u, type: 1, active: true, data: [a.line] });
+    __page({ id: 1, user: { ...a.u, id: 2, nick: 'esprit' }, type: 1, active: true, data: [a.line, a.line] });
+  }, { u: user(1), line: LINE });
+  await g.page.waitForTimeout(900);
+  const first = await g.ps(() => __png);
+  await g.page.click('.al-strip button.al-tile >> nth=0');
+  await g.page.waitForTimeout(400);
+  await g.page.click('.al-strip button.al-tile >> nth=1');
+  await g.page.waitForTimeout(1200);
+  t.eq(first, 2, 'one small picture per drawing');
+  t.eq(await g.ps(() => __png), first, 'none made again while looking back and forth');
+};

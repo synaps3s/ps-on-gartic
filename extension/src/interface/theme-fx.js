@@ -75,15 +75,31 @@
     return urls.get(ref.file);
   }
 
-  // files no theme uses any more
+  // files no theme uses any more. Another Gartic tab shares these files: what it saved counts
+  // too, and a file kept in the last few minutes may be one it hasn't saved a theme with yet
+  const FRESH = 10 * 60 * 1000;
+  const keptAt = (id) => parseInt(String(id).slice(1, 9), 36); // 'm' + Date.now() in base 36 + 4 random
+  function savedThemes() {
+    try {
+      const list = JSON.parse(localStorage.getItem('ps-on-gartic:settings') || '{}').customThemes;
+      return Array.isArray(list) ? list : [];
+    } catch (_) { return []; }
+  }
   async function tidy() {
     const used = new Set();
-    for (const t of ps.themes.own()) {
+    for (const t of [...ps.themes.own(), ...savedThemes()]) {
+      if (!t || typeof t !== 'object') continue;
       for (const ref of Object.values(t.fx || {})) if (ref && ref.file) used.add(ref.file);
       if (t.bg && t.bg.file) used.add(t.bg.file);
     }
     const keys = await run('readonly', (st) => st.getAllKeys()).catch(() => []);
-    for (const k of keys || []) if (!used.has(k)) { await run('readwrite', (st) => st.delete(k)).catch(() => {}); urls.delete(k); }
+    for (const k of keys || []) {
+      if (used.has(k) || Date.now() - keptAt(k) < FRESH) continue;
+      await run('readwrite', (st) => st.delete(k)).catch(() => {});
+      const url = urls.get(k);
+      urls.delete(k);
+      if (url) url.then((u) => { if (u) { URL.revokeObjectURL(u); frames.delete(u); } });
+    }
   }
 
   // ----- on screen -----
@@ -268,7 +284,7 @@
     if (['theme', 'customThemes', '*'].includes(k)) { applyStyle(); applyFx(); }
     if (k === 'theme' && s.get('theme') !== lastTheme) { lastTheme = s.get('theme'); applyLayout(ps.themes.byId(lastTheme)); }
   });
-  ps.on('start', () => { applyStyle(); applyFx(); });
+  ps.on('start', () => { applyStyle(); applyFx(); setTimeout(() => tidy().catch(() => {}), 30000); });
   ps.on('language', () => setTimeout(() => { applyStyle(); applyFx(); }, 0));
   ps.on('gartic-changed', () => applyFx());
 

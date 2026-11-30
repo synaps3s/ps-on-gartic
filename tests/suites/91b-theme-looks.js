@@ -2,7 +2,9 @@
 
 const fs = require('fs');
 const path = require('path');
-const { open } = require('../lib');
+const { open, getBrowser } = require('../lib');
+
+const MOCK = path.join(__dirname, '..', 'mock');
 
 const GIF = fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'stripes.gif')).toString('base64');
 const MP4 = fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'clip.mp4')).toString('base64');
@@ -21,6 +23,8 @@ const putFile = (g, id, slot, b64, type) => g.ps(async ([themeId, place, data, m
   PsOnGartic.themes.save({ ...th, fx: { ...(th.fx || {}), [place]: { ...ref, op: 80, fit: 'cover' } } });
   return true;
 }, [id, slot, b64, type]);
+// the clock some minutes on: files kept just now are left alone a little while
+const later = (g, minutes) => g.ps((m) => { const real = Date.now; Date.now = () => real() + m * 60000; }, minutes);
 const stored = (g) => g.ps(() => new Promise((done) => {
   const req = indexedDB.open('ps-on-gartic', 1);
   req.onsuccess = () => { const k = req.result.transaction('media').objectStore('media').getAllKeys(); k.onsuccess = () => done(k.result.length); };
@@ -139,7 +143,38 @@ module.exports = {
     t.eq(await stored(g), 1, 'one file kept');
     await g.ps(() => PsOnGartic.themes.remove(PsOnGartic.settings.get('theme')));
     await g.page.waitForTimeout(400);
-    t.eq(await stored(g), 0, 'gone with its theme');
+    t.eq(await stored(g), 1, 'kept a few minutes: another tab may be about to use it');
+    await later(g, 11);
+    await g.ps(() => PsOnGartic.themeFx.tidy());
+    t.eq(await stored(g), 0, 'then gone with its theme');
+  },
+
+  'two Gartic tabs: one throwing away unused files leaves the other\'s new ones': async (t) => {
+    const b = await getBrowser();
+    const ctx = await b.newContext({ viewport: { width: 1600, height: 900 } });
+    const pages = [];
+    for (let i = 0; i < 2; i++) {
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto('file://' + path.join(MOCK, 'page.html'));
+      pages.push(t.page({ page, errors, ps: (fn, arg) => page.evaluate(fn, arg), close: async () => {} }));
+    }
+    t.page({ errors: [], close: () => ctx.close() });
+    const [A, B] = pages;
+    await A.page.waitForTimeout(800);
+    // A: a GIF on a theme of its own, saved; B was open before and doesn't know that theme
+    const id = await A.ps(() => PsOnGartic.themes.create('dark').id);
+    await putFile(A, id, 'top', GIF, 'image/gif');
+    // B as it was before hearing of it: none of its own themes uses that GIF
+    await B.ps(() => { PsOnGartic.themes.own = () => []; });
+    // B: a file of its own nobody uses, and its own clean-up, long after both were kept
+    await B.ps(async () => { const blob = await fetch('data:image/gif;base64,R0lGODlhAQABAAAAACw=').then((r) => r.blob()); await PsOnGartic.themeFx.keep(new File([blob], 'y', { type: 'image/gif' })); });
+    t.eq(await stored(B), 2, 'two files kept');
+    await later(B, 11);
+    await B.ps(() => PsOnGartic.themeFx.tidy());
+    t.eq(await stored(B), 1, 'B\'s unused one gone, A\'s still there');
+    t.eq(await A.ps((i) => PsOnGartic.themeFx.urlOf(PsOnGartic.themes.byId(i).fx.top).then((u) => !!u), id), true, 'A\'s theme still has its GIF');
   },
 
   'a theme with its layout puts it back when picked': async (t) => {

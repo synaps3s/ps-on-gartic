@@ -158,3 +158,53 @@ module.exports['no time limit: the top bar shows how long the round has been goi
   const text = await g.page.locator('header.bar .clock').innerText();
   t.ok(/gone by/.test(text) && /1:02:0[5-9]/.test(text), 'an hour and two minutes gone: ' + JSON.stringify(text));
 };
+
+// A resize of the window reaches everyone, other extensions too (they place their pieces with it);
+// Gartic's own scale, which the resize resets, is ours again before the next paint
+module.exports['a resize of the window: other extensions hear it, and the paper never shows at Gartic\'s own size'] = async (t) => {
+  const { open } = require('../lib');
+  const g = t.page(await open({ before: () => {
+    // as another extension's script, after ours: what it hears, and the paper as it will be painted
+    // (its animation frame comes after ours)
+    window.addEventListener('DOMContentLoaded', () => {
+      window.__heard = [0, 0];
+      window.__widths = [];
+      const look = () => __widths.push(document.querySelector('.draw .core').getBoundingClientRect().width);
+      window.addEventListener('resize', (e) => { if (!e.isTrusted) return; __heard[0]++; requestAnimationFrame(() => { look(); requestAnimationFrame(look); }); });
+      window.addEventListener('resize', (e) => { if (e.isTrusted) __heard[1]++; }, true);
+    });
+  } }));
+  await g.page.setViewportSize({ width: 1500, height: 850 });
+  await g.page.waitForTimeout(400);
+  await g.page.setViewportSize({ width: 1400, height: 820 });
+  await g.page.waitForTimeout(400);
+  const r = await g.ps(() => {
+    const core = document.querySelector('.draw .core');
+    // Gartic's own: min((innerWidth - 180) / 1150, innerHeight / 766), on its unscaled paper
+    const own = (w, h) => core.offsetWidth * Math.min((w - 180) / 1150, h / 766);
+    return { heard: __heard, widths: __widths.map(Math.round), gartics: [own(1500, 850), own(1400, 820)].map(Math.round), now: core.getBoundingClientRect().width, target: PsOnGartic.fit.target().width };
+  });
+  t.ok(r.heard[0] >= 2 && r.heard[1] >= 2, 'the other extension heard both resizes: ' + r.heard);
+  t.ok(r.widths.length >= 4 && !r.widths.some((w) => r.gartics.includes(w)), 'no frame painted at Gartic\'s own size (' + r.widths + '; Gartic\'s ' + r.gartics + ')');
+  t.ok(Math.abs(r.now - r.target) < 3, 'ours at the end (' + Math.round(r.now) + ')');
+};
+
+// pages/draw stacks a background (some games) and the frame before (Animation) under the drawing's
+// canvas, and the line being drawn over it: the paper is the drawing's own canvas
+module.exports['the paper is the drawing\'s own canvas, with a background and the frame before under it'] = async (t) => {
+  const { open } = require('../lib');
+  const g = t.page(await open());
+  const r = await g.ps(() => {
+    const box = document.querySelector('.draw .drawingContainer');
+    const mine = box.querySelector('canvas');
+    const alone = PsOnGartic.gartic.canvas() === mine;
+    const fiber = (props) => ({ memoizedProps: {}, return: { memoizedProps: props, return: null } });
+    const under = (props) => { const c = document.createElement('canvas'); c.__reactFiber$t = fiber(props); return c; };
+    mine.__reactFiber$t = fiber({ data: [], hidden: false, eraserAlpha: true, cache: true });
+    box.prepend(under({ data: [], background: true }), under({ data: [], opacity: 0.25, eraserAlpha: true }));
+    mine.after(under({ data: [], notes: true }));
+    return { alone, stacked: PsOnGartic.gartic.canvas() === mine };
+  });
+  t.ok(r.alone, 'the only canvas');
+  t.ok(r.stacked, 'the drawing\'s canvas, not the background or the frame before');
+};

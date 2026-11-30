@@ -65,3 +65,87 @@ module.exports = {
     t.eq(await g.ps(() => __confirmed), 1, 'confirmed with about 3 s left');
   },
 };
+
+// the moderator's page between turns, as Gartic's _app lays it out: its page in #content, its
+// popups next to it in #__next. here() stands in for the mod.garticphone.com address.
+const waiting = () => {
+  document.getElementById('__next').innerHTML = '<div id="content"><div class="screen"><div><h1>GARTIC PHONE MOD</h1><p>WAITING FOR THE NEXT TURN</p><p>THE GAME IS <b>IN THE ALBUM</b></p></div></div></div>';
+  PsOnGartic.modPage.here = () => true;
+  PsOnGartic.ui.frame().append(PsOnGartic.modScreen.build());
+  PsOnGartic.modScreen.tick();
+};
+const between = async (g) => { await g.ps((f) => new Function('return ' + f)()(), waiting.toString()); await g.page.waitForTimeout(500); };
+const seen = (g) => g.ps(() => ({
+  ours: !document.querySelector('ps-on-gartic').shadowRoot.querySelector('.mod-screen').classList.contains('hidden'),
+  mod: document.documentElement.classList.contains('ps-mod'),
+  gartic: getComputedStyle(document.getElementById('content')).visibility,
+}));
+
+module.exports['between turns: Gartic\'s message on our page, though Gartic\'s page is hidden under it'] = async (t) => {
+  const g = t.page(await open({ storage: settings() }));
+  await between(g);
+  t.eq(await seen(g), { ours: true, mod: true, gartic: 'hidden' }, 'ours over Gartic\'s');
+  t.eq(await g.ps(() => PsOnGartic.modPage.message()), ['WAITING FOR THE NEXT TURN', 'THE GAME IS IN THE ALBUM'], 'its lines read all the same');
+  const desk = await g.page.locator('.mod-screen .md-wait').innerText();
+  t.ok(desk.includes('WAITING FOR THE NEXT TURN') && desk.includes('THE GAME IS IN THE ALBUM'), 'and on our page: ' + JSON.stringify(desk));
+};
+
+module.exports['a popup of Gartic\'s shows over ours; cards we can\'t read leave Gartic\'s page in charge'] = async (t) => {
+  // our popups don't run on the moderator's page
+  const g = t.page(await open({ storage: settings({ studioPopups: false }) }));
+  await between(g);
+  await g.ps(() => {
+    const w = document.createElement('div');
+    w.className = 'popup-wrapper';
+    w.innerHTML = '<div class="content"><div class="content-inner"><p>INVALID CODE</p></div></div>';
+    document.getElementById('__next').append(w);
+  });
+  await g.page.waitForTimeout(500);
+  t.eq((await seen(g)).ours, false, 'ours steps aside');
+  t.eq(await g.ps(() => getComputedStyle(document.querySelector('.popup-wrapper')).visibility), 'visible', 'Gartic\'s popup in view');
+  await g.ps(() => document.querySelector('.popup-wrapper').remove());
+  await g.page.waitForTimeout(500);
+  t.eq((await seen(g)).ours, true, 'and comes back when it\'s gone');
+  // a rating page that's changed: cards with nothing we know behind them
+  await g.ps(() => { document.querySelector('#content .screen').innerHTML = '<div class="optionRate"><p>a sentence</p></div><div class="optionRate"><p>another</p></div>'; });
+  await g.page.waitForTimeout(500);
+  t.eq(await seen(g), { ours: false, mod: false, gartic: 'visible' }, 'Gartic\'s own page, not a locked door');
+  t.ok(await g.ps(() => PsOnGartic.log.entries().some((e) => e.level === 'warn' && e.area === 'mod')), 'and the Debug log says why');
+};
+
+module.exports['Settings › Gartic turns our moderator page off; a button brings it back'] = async (t) => {
+  const g = t.page(await open({ storage: settings() }));
+  await between(g);
+  await g.ps(() => PsOnGartic.settingsWindow.open('gartic'));
+  await g.page.waitForTimeout(300);
+  await g.page.click('.window .switch[aria-label="Our moderator page"]');
+  await g.page.keyboard.press('Escape');
+  await g.page.waitForTimeout(500);
+  t.eq(await seen(g), { ours: false, mod: false, gartic: 'visible' }, 'off: Gartic\'s page as it comes');
+  t.ok(await g.page.locator('.mod-back').isVisible(), 'with a way back');
+  await g.page.click('.mod-back');
+  await g.page.waitForTimeout(500);
+  t.eq(await seen(g), { ours: true, mod: true, gartic: 'hidden' }, 'and ours again');
+  t.eq(await g.page.locator('.mod-back').isVisible(), false, 'the button gone');
+};
+
+module.exports['the clock ticks without drawing the cards again'] = async (t) => {
+  const g = t.page(await open({ storage: settings() }));
+  await g.ps(() => {
+    window.__png = 0;
+    const to = HTMLCanvasElement.prototype.toDataURL;
+    // a card's picture: 0.4 of the paper
+    HTMLCanvasElement.prototype.toDataURL = function (...a) { if (this.width === 606) window.__png++; return to.apply(this, a); };
+  });
+  const drawing = (i) => [[1, 1, ['#ff0000', 30, 10], 100 + i * 20, 300, 200, 0, 0, 150]];
+  const list = Array.from({ length: 6 }, (_, i) => ({ id: i, user: { nick: 'p' + i }, type: 1, data: drawing(i) }));
+  await g.ps((a) => new Function('return ' + a[0])()(a[1]), [fakeMod.toString(), list]);
+  await g.page.waitForTimeout(600);
+  const clock = () => g.page.locator('.mod-screen .al-ring strong').innerText();
+  const a = [await g.ps(() => __png), await clock()];
+  await g.page.waitForTimeout(3000);
+  const b = [await g.ps(() => __png), await clock()];
+  t.eq(a[0], 6, 'one picture per drawing');
+  t.eq(b[0], a[0], 'none made again in 3 s');
+  t.ok(a[1] !== b[1], 'while the clock went on: ' + a[1] + ' then ' + b[1]);
+};

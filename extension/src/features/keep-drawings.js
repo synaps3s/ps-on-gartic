@@ -1,25 +1,51 @@
-// Keeps every drawing of the game (own, the one to describe, album), re-rendered from
-// the server's pieces (gartic/render.js). In memory only.
+// Keeps every drawing of this game (own, the one to describe, album) as the server's pieces, and
+// draws them (gartic/render.js) only when they're looked at, saved or copied. In memory only,
+// emptied when the next game starts.
 
 (() => {
   const ps = window.PsOnGartic;
+  // a 16-player game has about 150 drawings: past this, the oldest not yours go
+  const MOST = 200;
+  const THUMB = 0.3;
 
-  const kept = [];  // { key, kind: 'mine' | 'theirs' | 'album', turn, title, by, canvas, sign }
-  const prompts = new Map(); // turn -> prompt text
+  let kept = [];  // { key, kind: 'mine' | 'theirs' | 'album', turn, title, by, sign, pieces }
+  let prompts = new Map(); // turn -> prompt text
+  const thumbs = new Map(); // kept drawing -> { url, waiting }
+  let turnNow = null, lastTurn = -1;
+  let book = 0, lastId = -1; // which album, and the last page seen in it
+  let full = false;
 
   // dedupe: own drawing comes back in the album
   // with the start of the last piece, so two drawings with as many pieces aren't taken for one
   const signOf = (pieces) => pieces.length + ':' + pieces[0][1] + ':' + pieces[pieces.length - 1][1] + ':' + JSON.stringify(pieces[pieces.length - 1]).slice(0, 80);
 
+  const picture = (k, scale = 1) => ps.render.picture(k.pieces, { scale });
+
+  function forget(k) {
+    const t = thumbs.get(k);
+    if (t && t.url) URL.revokeObjectURL(t.url);
+    thumbs.delete(k);
+  }
+
   function add(item, pieces) {
     item.sign = signOf(pieces);
-    const same = kept.find((k) => k.key === item.key || k.sign === item.sign);
+    const same = kept.find((k) => k.sign === item.sign);
     if (same) {
       if (item.by && !same.by) { same.by = item.by; ps.emit('kept'); }
       return;
     }
-    item.canvas = ps.render.picture(pieces);
+    // the same turn or page number with another drawing: left from a game whose start we missed
+    const old = kept.findIndex((k) => k.key === item.key);
+    if (old >= 0) { forget(kept[old]); kept.splice(old, 1); }
+    item.pieces = pieces;
     kept.push(item);
+    if (kept.length > MOST) {
+      const i = Math.max(0, kept.findIndex((k) => k.kind !== 'mine'));
+      forget(kept[i]);
+      kept.splice(i, 1);
+      if (!full) ps.log.info('keep', 'More than ' + MOST + ' drawings this game: the oldest go');
+      full = true;
+    }
     ps.log.info('keep', 'Kept ' + item.key + ' (' + pieces.length + ' pieces)');
     ps.emit('kept', item);
   }
@@ -32,6 +58,21 @@
     }
   }
 
+  function reset() {
+    for (const k of kept) forget(k);
+    kept = [];
+    prompts = new Map();
+    book = 0;
+    lastId = -1;
+    turnNow = null;
+    lastTurn = -1;
+    full = false;
+    ps.emit('kept');
+  }
+
+  // a new game: Gartic counts turns and albums from 0 again
+  ps.on('game', reset);
+
   ps.on('prompt', () => {
     const turn = ps.socket.turn();
     if (!turn || ps.gartic.screen() !== 'draw') return;
@@ -41,6 +82,10 @@
   });
 
   ps.on('turn', (turn) => {
+    // turns only go up in a game: a lower one is the next game
+    if (turn.turnNum < lastTurn) reset();
+    lastTurn = turn.turnNum;
+    turnNow = turn;
     keepMine(turn.turnNum);
     const prev = turn.previous;
     if (prev && ps.render.isDrawing(prev.data)) {
@@ -50,7 +95,6 @@
 
   // a page's id starts again from 0 in every album and the event doesn't say which album:
   // a page not after the last one means another album
-  let book = 0, lastId = -1;
   ps.on('album-page', (page) => {
     keepMine(null);
     if (!page) return;
@@ -59,6 +103,24 @@
     const by = page.user && (page.user.nick || page.user.name) || '';
     add({ key: 'album-' + book + '-' + (page.id != null ? page.id : kept.length), kind: 'album', turn: null, title: '', by }, page.data);
   });
+
+  // a small PNG of a kept drawing in img, made the first time it's shown
+  function thumb(k, img) {
+    let t = thumbs.get(k);
+    if (!t) {
+      t = { url: '', waiting: [] };
+      thumbs.set(k, t);
+      picture(k, THUMB).toBlob((blob) => {
+        if (thumbs.get(k) !== t || !blob) return;
+        t.url = URL.createObjectURL(blob);
+        for (const x of t.waiting) x.src = t.url;
+        t.waiting = [];
+      }, 'image/png');
+    }
+    if (t.url) img.src = t.url;
+    else t.waiting.push(img);
+    return img;
+  }
 
   // ----- saving -----
 
@@ -86,12 +148,12 @@
     }, 'image/png'));
   }
 
-  const save = (k) => saveCanvas(k.canvas, fileName(k));
-  const copy = (k) => copyCanvas(k.canvas);
+  const save = (k) => saveCanvas(picture(k), fileName(k));
+  const copy = (k) => copyCanvas(picture(k));
 
   // spaced out: browsers drop simultaneous downloads
   async function saveAll() {
-    for (const k of kept) { save(k); await new Promise((r) => setTimeout(r, 350)); }
+    for (const k of kept.slice()) { save(k); await new Promise((r) => setTimeout(r, 350)); }
   }
 
   // pages already in the album when the page loads (back after a reload) never come as events:
@@ -107,10 +169,13 @@
   }
   setInterval(fromBook, 2000);
 
+  // the drawing to describe now: found by what it is, not by its turn's number
   function now() {
-    const turn = ps.socket.turn();
-    return turn ? kept.find((k) => k.key === 'theirs-' + turn.turnNum) || null : null;
+    const prev = turnNow && turnNow.previous;
+    if (!prev || !ps.render.isDrawing(prev.data)) return null;
+    const sign = signOf(prev.data);
+    return kept.find((k) => k.sign === sign) || null;
   }
 
-  ps.keep = { all: () => kept.slice(), signOf, now, save, copy, saveAll, saveCanvas, copyCanvas };
+  ps.keep = { all: () => kept.slice(), signOf, now, picture, thumb, save, copy, saveAll, saveCanvas, copyCanvas, MOST };
 })();

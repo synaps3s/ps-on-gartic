@@ -24,8 +24,11 @@
   let panel = null, chip = null;
   const buttons = {};
 
+  // Animation games have no bucket and no filled shapes (pages/draw: fillBlock)
+  const has = (cls) => !ps.gartic.book() || !!ps.gartic.toolButton(cls);
+
   function garticTool(name) {
-    if (SHAPES[name]) return SHAPES[name][ps.settings.get('filledShapes') ? 1 : 0];
+    if (SHAPES[name]) { const [outline, full] = SHAPES[name]; return ps.settings.get('filledShapes') && has(full) ? full : outline; }
     return name;
   }
 
@@ -176,9 +179,14 @@
       symmetry: !!ps.pen.settings.sym,
       snap: !!ps.settings.get('perfectShapes'),
     };
+    const missing = { fil: !has('fil'), filled: !has('rec') };
     for (const [name, b] of Object.entries(buttons)) {
       if (name === 'fold') continue;
-      const on = name in modes ? modes[name] : name === now;
+      if (name in missing && b.disabled !== missing[name]) {
+        b.disabled = missing[name];
+        b.title = missing[name] ? label(name) + ': ' + ps.t('tool.notHere') : (ps.keys.of(name) ? label(name) + ' (' + ps.keys.of(name) + ')' : label(name));
+      }
+      const on = (name in modes ? modes[name] : name === now) && !missing[name];
       b.classList.toggle('on', on);
       b.classList.toggle('dipped', on && name !== 'filled' && name !== 'snap');
       b.setAttribute('aria-pressed', String(on));

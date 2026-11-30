@@ -12,46 +12,58 @@ const openSettings = async (g, section) => {
 };
 
 module.exports = {
-  'pieces go out under the server\'s limit, in order, Done last': async (t) => {
+  'pieces go out under the server\'s limit, all in the order given, Done after every piece': async (t) => {
     const g = t.page(await open());
     const out = await g.ps(async () => {
       const ws = Object.create(WebSocket.prototype);
       Object.defineProperty(ws, 'readyState', { value: 1 });
       __sent.length = 0;
+      const given = [];
+      const send = (d) => { given.push(d); ws.send(d); };
       const t0 = performance.now();
-      for (let i = 0; i < 20; i++) ws.send('42[2,7,{"t":0,"d":' + (i % 2 ? 3 : 1) + ',"v":[1,' + i + ']}]');
-      for (let i = 20; i < 40; i++) ws.send('42[2,7,{"t":0,"d":1,"v":[8,' + i + ']}]');
+      // pen lines as Gartic sends them: new at the press, updated at the release
+      for (let i = 0; i < 10; i++) { send('42[2,7,{"t":0,"d":1,"v":[1,' + i + ']}]'); send('42[2,7,{"t":0,"d":3,"v":[1,' + i + ',5,5]}]'); }
       ws.send('3');
-      ws.send('42[2,15,true]');
-      await new Promise((r) => setTimeout(r, 9500));
-      return __sent.map(([at, d]) => [Math.round(at - t0), d]);
+      for (let i = 10; i < 30; i++) send('42[2,7,{"t":0,"d":1,"v":[8,' + i + ']}]');
+      send('42[2,7,{"t":0,"d":2,"v":29}]');
+      send('42[2,15,true]');
+      send('42[2,37]');
+      await new Promise((r) => setTimeout(r, 9000));
+      return { given, sent: __sent.map(([at, d]) => [Math.round(at - t0), d]) };
     });
-    const draws = out.filter(([, d]) => d.startsWith('42[2,7,'));
-    t.eq(draws.length, 40, 'all sent');
-    t.eq(draws.map(([, d]) => +d.match(/,(\d+)\]\}\]$/)[1]), Array.from({ length: 40 }, (_, i) => i), 'in order');
-    const starts = draws.filter(([, d]) => d.includes('"d":1,')).map(([at]) => at);
+    const sent = out.sent.filter(([, d]) => d !== '3');
+    t.eq(sent.map(([, d]) => d), out.given, 'every message, in the order given');
+    const starts = sent.filter(([, d]) => d.includes('"d":1,')).map(([at]) => at);
     const most = (w) => Math.max(...starts.map((a) => starts.filter((b) => b >= a && b < a + w).length));
     t.ok(most(2000) <= 12, 'at most 12 new pieces in any 2 s (' + most(2000) + ')');
-    t.ok(out.find(([, d]) => d === '3')[0] < 50, 'pings never wait');
-    t.eq(out[out.length - 1][1], '42[2,15,true]', 'Done after the pieces');
+    t.ok(most(700) <= 4, 'at most 4 in any 0.7 s (' + most(700) + ')');
+    const done = sent.findIndex(([, d]) => d === '42[2,15,true]');
+    const pieces = sent.filter(([, d]) => d.startsWith('42[2,7,'));
+    t.ok(sent.slice(done).every(([, d]) => !d.startsWith('42[2,7,')), 'Done after every piece');
+    t.ok(sent[done][0] >= pieces[pieces.length - 1][0], 'not sooner than the last');
+    t.ok(out.sent.find(([, d]) => d === '3')[0] < 50, 'pings never wait');
   },
 
   'the album check counts what made it': async (t) => {
     const g = t.page(await open());
-    const stats = await g.ps(async () => {
+    const r = await g.ps(async () => {
+      const lost = [];
+      PsOnGartic.on('pieces-lost', (x) => lost.push(x));
       const ws = new EventTarget();
       Object.setPrototypeOf(ws, WebSocket.prototype);
       Object.defineProperty(ws, 'readyState', { value: 1 });
       const pieces = [1, 2, 3, 4].map((id) => [1, id, ['#000000', 12, 10], 10 * id, 10, 5, 5]);
       for (const v of pieces) ws.send('42[2,7,' + JSON.stringify({ t: 7, d: 3, v }) + ']');
-      await new Promise((r) => setTimeout(r, 1200));
+      await new Promise((res) => setTimeout(res, 1200));
       const page = { id: 0, user: { nick: 'someone' }, data: pieces.slice(0, 3) };
       ws.dispatchEvent(new MessageEvent('message', { data: '42[2,9,' + JSON.stringify(page) + ']' }));
-      return PsOnGartic.stats.all();
+      return { stats: PsOnGartic.stats.all(), losses: PsOnGartic.socket.losses(), lost };
     });
-    t.eq(stats['album: last check'], '3 / 4', 'three of four made it');
-    t.eq(stats['album: pieces missing'], 1, 'one missing');
+    t.eq(r.stats['album: last check'], '3 / 4', 'three of four made it');
+    t.eq(r.stats['album: pieces missing'], 1, 'one missing');
     t.ok(await g.ps(() => PsOnGartic.log.entries().some((e) => e.level === 'warn' && e.message.includes('1 of 4'))), 'written in the log');
+    t.eq([r.losses.dropped, r.losses.missing, r.losses.last > 0], [0, 1, true], 'counted in the losses');
+    t.eq(r.lost, [{ dropped: 0, late: 0, missing: 1 }], 'and told');
   },
 
   'debug, inside the settings: log, numbers, report': async (t) => {

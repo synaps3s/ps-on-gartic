@@ -93,6 +93,56 @@ module.exports = {
     t.eq(await g.page.locator('header.bar .prompt-main').innerText(), 'IT: a dog playing the piano', 'the second time it does');
   },
 
+  'a download that never answers, asked for again and again: one watch for it, not one each time': async (t) => {
+    const before = { content: '(' + (() => {
+      // the translation's watches: the intervals that ask Chrome whether the language is there
+      window.__watches = new Set();
+      const si = window.setInterval, ci = window.clearInterval;
+      window.setInterval = (f, ms, ...a) => { const id = si(f, ms, ...a); if (String(f).includes('availability')) window.__watches.add(id); return id; };
+      window.clearInterval = (id) => { window.__watches.delete(id); return ci(id); };
+      let state = 'downloadable';
+      window.__arrive = () => { state = 'available'; };
+      Object.defineProperty(window, 'Translator', { configurable: true, value: {
+        availability: async () => state,
+        create: () => (state === 'available' ? Promise.resolve({ translate: async (s) => 'IT: ' + s }) : new Promise(() => {})),
+      } });
+    }).toString() + ')()' };
+    const g = t.page(await open({ before, storage: { 'ps-on-gartic:settings': JSON.stringify({ translateTo: 'it' }) } }));
+    for (const text of ['a dog playing the piano', 'a cat riding a motorbike', 'a fish in the rain']) {
+      await turn(g, text);
+      await until(g, () => g.page.locator('header.bar .prompt button').count());
+      await g.page.click('header.bar .prompt button');
+      await g.page.waitForTimeout(300);
+    }
+    t.eq(await g.ps(() => window.__watches.size), 1, 'three downloads asked, one watch');
+    await g.ps(() => window.__arrive());
+    await until(g, async () => (await g.page.locator('header.bar .prompt-main').innerText()).startsWith('IT:'), 8000);
+    t.eq(await g.page.locator('header.bar .prompt-main').innerText(), 'IT: a fish in the rain', 'once the language is there, the text of now');
+    await g.page.waitForTimeout(300);
+    t.eq(await g.ps(() => window.__watches.size), 0, 'and no watch left');
+  },
+
+  'Chrome\'s language detector is made once, for every text': async (t) => {
+    const before = { content: '(' + (() => {
+      window.__made = 0;
+      Object.defineProperty(window, 'LanguageDetector', { configurable: true, value: {
+        availability: async () => 'available',
+        create: async () => { window.__made++; return { detect: async () => [{ detectedLanguage: 'en', confidence: 0.9 }] }; },
+      } });
+      Object.defineProperty(window, 'Translator', { configurable: true, value: {
+        availability: async () => 'available',
+        create: async () => ({ translate: async (s) => 'IT: ' + s }),
+      } });
+    }).toString() + ')()' };
+    const g = t.page(await open({ before, storage: { 'ps-on-gartic:settings': JSON.stringify({ translateTo: 'it' }) } }));
+    for (const text of ['a dog playing the piano', 'a cat riding a motorbike', 'a fish in the rain']) {
+      await turn(g, text);
+      await until(g, async () => (await g.page.locator('header.bar .prompt-main').innerText()) === 'IT: ' + text);
+    }
+    t.eq(await g.page.locator('header.bar .prompt-main').innerText(), 'IT: a fish in the rain', 'every text translated');
+    t.eq(await g.ps(() => window.__made), 1, 'one detector');
+  },
+
   'reference: only a window to look at, to move, resize and close': async (t) => {
     const g = t.page(await open());
     t.eq(await g.page.locator('.float').isVisible(), false, 'closed at first');
