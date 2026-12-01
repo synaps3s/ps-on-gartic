@@ -2,6 +2,21 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.0.0',
+    date: '2026-12-01',
+    changes: [
+      'Two looks: Studio, the screens you know, or the Gartic look (Settings › Gartic, the first card): Gartic\'s own drawing screen, its palette on the left and its tools on the right, its icons and its notebook, with a bigger paper and every tool of Ps On Gartic. A tool\'s options open next to it, so nothing on screen moves; the extra tools are behind +; the layers, the paper\'s view and This game sit under the boxes',
+      'In the Gartic look the lobby, the album, the turns, Gartic\'s popups and the moderator\'s page are Gartic\'s own, and their switches in Settings › Gartic wait for the Studio look',
+      'The first time you open Gartic, a window in its style asks which look you want. Settings › Gartic changes it any time',
+      'Themes in the Gartic look change only the colours and the picture: corners, font, buttons, animations and layout stay Gartic\'s, and the theme editor and Layout say so',
+      'In Classic, the way back to Ps On Gartic sits under Gartic\'s tools, dressed like them, no longer on the paper',
+      'New brushes: a Manga group with hatching that has no edge, a fine mesh, a screentone and speed lines, and Sumi, the Japanese brush: wide when you go slowly, thin when you go fast, and as its ink runs out it opens into dry streaks, like an ensō',
+      'The faint veil under pencil, charcoal and dry brush is at Gartic\'s lowest opacity, 10%',
+      'Textured brushes finish a stroke about six times quicker, and painting with any brush redraws only what changed: far fewer stalls on slower computers',
+      'In the Gartic look, Garticverse\'s gear and NataDeGallery\'s badge sit in the notebook\'s header, off the chat and the tools',
+    ],
+  },
+  {
     version: '0.29.0',
     date: '2026-11-30',
     changes: [
