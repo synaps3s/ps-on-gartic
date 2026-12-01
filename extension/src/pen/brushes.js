@@ -11,26 +11,35 @@
   // size: multiple of the toolbar size; bands: [min alpha, Gartic opacity];
   // grain: share of the coat taken out, in specks of grainSize px; most: patches kept per copy, largest first.
   // Every patch is a piece, so grainy coats keep few: under ~35% grain the coat stays mostly in one piece.
+  // The veil under a grainy coat (pencil, charcoal, bristle) is at Gartic's lowest opacity, 10%: it only
+  // just fills the gaps.
   const BRUSHES = {
     pen: { group: 'general', kind: 'line' },
     soft: { group: 'general', coats: [{ size: 2.2, hard: 0.15, flow: 0.35, spacing: 0.12, bands: [[0.06, 3], [0.35, 4], [0.72, 9]] }] },
     air: { group: 'general', coats: [{ size: 4, hard: 0, flow: 0.08, spacing: 0.08, bands: [[0.05, 2], [0.3, 2], [0.6, 3]] }] },
     marker: { group: 'general', coats: [{ size: 1.6, hard: 0.9, flow: 1, spacing: 0.08, bands: [[0.5, 5]] }] },
     pencil: { group: 'dry', coats: [
-      { size: 0.5, hard: 1, flow: 1, spacing: 0.12, bands: [[0.5, 4]] },
+      { size: 0.5, hard: 1, flow: 1, spacing: 0.12, bands: [[0.5, 1]] },
       { size: 0.5, hard: 1, flow: 1, spacing: 0.12, bands: [[0.5, 8]], grain: 0.28, most: 6 }] },
     chalk: { group: 'dry', coats: [{ size: 1.4, hard: 0.9, flow: 1, spacing: 0.12, bands: [[0.5, 9]], grain: 0.33, most: 4 }] },
     charcoal: { group: 'dry', coats: [
-      { size: 2.4, hard: 0.5, flow: 1, spacing: 0.1, bands: [[0.25, 2]] },
+      { size: 2.4, hard: 0.5, flow: 1, spacing: 0.1, bands: [[0.25, 1]] },
       { size: 2.2, hard: 0.8, flow: 1, spacing: 0.1, bands: [[0.5, 9]], grain: 0.36, grainSize: [6, 1], most: 5 }] },
     crayon: { group: 'dry', coats: [{ size: 1.6, hard: 0.9, flow: 1, spacing: 0.1, bands: [[0.5, 10]], grain: 0.3, grainSize: [3, 3], most: 4 }] },
     water: { group: 'wet', coats: [{ size: 2, hard: 0.85, flow: 1, spacing: 0.1, bands: [[0.5, 3]], rim: [1.6, 4] }] },
     ink: { group: 'wet', coats: [{ size: 2.2, tip: 'flat', ratio: 0.22, angle: -45, hard: 1, flow: 1, spacing: 0.04, bands: [[0.5, 10]] }] },
+    // ink: how far it goes, in brush widths, before it's dry
+    sumi: { group: 'wet', coats: [{ size: 2.4, tip: 'sumi', bristles: 11, thin: 0.085, ink: 34, hard: 1, flow: 1, spacing: 0.06, bands: [[0.5, 10]], most: 12 }] },
     paint: { group: 'wet', coats: [{ size: 1.8, hard: 0.75, flow: 0.9, spacing: 0.08, bands: [[0.15, 5], [0.6, 10]] }] },
     // textures that stay in one piece: lines held together by a thin edge, a lattice, a dot screen
     hatch: { group: 'texture', coats: [{ size: 2.6, hard: 1, flow: 1, spacing: 0.08, bands: [[0.5, 10]], pattern: 'hatch', most: 2 }] },
     cross: { group: 'texture', coats: [{ size: 2.6, hard: 1, flow: 1, spacing: 0.08, bands: [[0.5, 10]], pattern: 'cross' }] },
     dots: { group: 'texture', coats: [{ size: 2.6, hard: 1, flow: 1, spacing: 0.08, bands: [[0.5, 10]], pattern: 'dots' }] },
+    // manga: no edge and no veil. Lines apart are pieces apart: they reach the others a few a second
+    mangaHatch: { group: 'manga', coats: [{ size: 2.6, hard: 1, flow: 1, spacing: 0.08, bands: [[0.5, 10]], pattern: 'lines' }] },
+    mesh: { group: 'manga', coats: [{ size: 2.6, hard: 1, flow: 1, spacing: 0.08, bands: [[0.5, 10]], pattern: 'mesh', most: 2 }] },
+    tone: { group: 'manga', coats: [{ size: 2.6, hard: 1, flow: 1, spacing: 0.08, bands: [[0.5, 7]], pattern: 'tone', most: 2 }] },
+    speed: { group: 'manga', coats: [{ size: 2.4, tip: 'rake', bristles: 5, thin: 0.07, hard: 1, flow: 1, spacing: 0.05, bands: [[0.5, 10]] }] },
     // Big Canvas's pen effects: Gartic's pen, plus lines drawn when you lift it (pen/engine.js)
     glass: { group: 'special', kind: 'line', effect: 'glass' },
     neon: { group: 'special', kind: 'line', effect: 'neon' },
@@ -42,10 +51,10 @@
       { size: 4.5, hard: 0, flow: 0.1, spacing: 0.08, bands: [[0.05, 2], [0.25, 3]] },
       { size: 0.7, hard: 0.95, flow: 1, spacing: 0.1, bands: [[0.5, 10]] }] },
     bristle: { group: 'special', coats: [
-      { size: 1.8, hard: 0.9, flow: 1, spacing: 0.1, bands: [[0.5, 2]] },
+      { size: 1.8, hard: 0.9, flow: 1, spacing: 0.1, bands: [[0.5, 1]] },
       { size: 1.8, tip: 'bristle', bristles: 7, hard: 1, flow: 1, spacing: 0.05, bands: [[0.5, 9]], most: 8 }] },
   };
-  const GROUPS = ['general', 'dry', 'wet', 'texture', 'special'];
+  const GROUPS = ['general', 'dry', 'wet', 'texture', 'manga', 'special'];
 
   const brush = () => BRUSHES[ps.settings.get('brush')] || BRUSHES.pen;
   const painting = () => brush().kind !== 'line';
@@ -100,20 +109,28 @@
     const coats = b.coats.map((c) => {
       const mask = document.createElement('canvas');
       mask.width = w; mask.height = h;
-      const bristles = c.tip === 'bristle' ? Array.from({ length: c.bristles }, (_, i) => [rand(i + 1) * 2 - 1, 0.7 + 0.5 * rand(i + 40)]) : null;
+      // a rake: lines evenly apart across the tip
+      const bristles = c.tip === 'bristle' ? Array.from({ length: c.bristles }, (_, i) => [rand(i + 1) * 2 - 1, 0.7 + 0.5 * rand(i + 40)])
+        : c.tip === 'sumi' ? Array.from({ length: c.bristles }, (_, i) => [i === 0 ? -0.97 : i === 1 ? 0.97 : rand(i + 1) * 2 - 1, 0.7 + 0.6 * rand(i + 40)])
+        : c.tip === 'rake' ? Array.from({ length: c.bristles }, (_, i) => [c.bristles > 1 ? -1 + (2 * i) / (c.bristles - 1) : 0, 1]) : null;
       return { c, mask, ctx: mask.getContext('2d'), box: [Infinity, Infinity, -Infinity, -Infinity], radius: Math.max(1.2, size * c.size / 2), bristles };
     });
     return { brush: b, coats, w, h, maps, pressure, colour, op, last: at, dir: [1, 0] };
   }
 
+  // box: all the coat has reached; dirty: what changed since it was last shown
   function grow(k, x, y, r) {
     k.box = [Math.min(k.box[0], x - r), Math.min(k.box[1], y - r), Math.max(k.box[2], x + r), Math.max(k.box[3], y + r)];
+    const d = k.dirty || [Infinity, Infinity, -Infinity, -Infinity];
+    k.dirty = [Math.min(d[0], x - r), Math.min(d[1], y - r), Math.max(d[2], x + r), Math.max(d[3], y + r)];
   }
 
   function stamp(s, k, f, at, r) {
     const c = k.c, ctx = k.ctx;
     ctx.fillStyle = `rgba(0,0,0,${c.flow})`;
-    if (c.tip === 'flat') {
+    if (c.tip === 'sumi') {
+      sumi(s, k, f, at, r);
+    } else if (c.tip === 'flat') {
       const a = (c.angle * Math.PI) / 180;
       const u = along(f, at, [Math.cos(a) * r, Math.sin(a) * r]);
       const [x, y] = f(at);
@@ -121,16 +138,33 @@
       ctx.ellipse(x, y, r, Math.max(0.8, r * c.ratio), Math.atan2(u[1], u[0]), 0, Math.PI * 2);
       ctx.fill();
       grow(k, x, y, r);
-    } else if (c.tip === 'bristle') {
+    } else if (c.tip === 'bristle' || c.tip === 'rake') {
       const side = [-s.dir[1], s.dir[0]];
+      // a rake's lines go from one dab to the next, so they stay whole round bends (one piece each)
+      const rake = c.tip === 'rake';
+      const prev = rake ? (k.prev || (k.prev = new Map())).get(f) : null;
+      const now = [];
       for (const [o, q] of k.bristles) {
         const [x, y] = f([at[0] + side[0] * o * r, at[1] + side[1] * o * r]);
-        const br = Math.max(0.8, r * 0.16 * q);
+        const br = Math.max(0.8, r * (c.thin || 0.16) * q);
+        const from = prev && prev[now.length];
+        now.push([x, y]);
         ctx.beginPath();
-        ctx.arc(x, y, br, 0, Math.PI * 2);
-        ctx.fill();
+        if (from) {
+          ctx.lineWidth = br * 2;
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = ctx.fillStyle;
+          ctx.moveTo(from[0], from[1]);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+          grow(k, from[0], from[1], br);
+        } else {
+          ctx.arc(x, y, br, 0, Math.PI * 2);
+          ctx.fill();
+        }
         grow(k, x, y, br);
       }
+      if (rake) k.prev.set(f, now);
     } else {
       const [x, y] = f(at);
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
@@ -147,13 +181,70 @@
 
   function dab(s, k, at, pressure) {
     const r = Math.max(1, k.radius * (s.pressure ? 0.35 + 0.65 * pressure : 1));
+    if (k.c.tip === 'sumi') {
+      const st = k.sumi || (k.sumi = { travel: 0, last: at });
+      st.travel += Math.hypot(at[0] - st.last[0], at[1] - st.last[1]);
+      st.last = at;
+    }
     for (const f of s.maps) stamp(s, k, f, at, r);
+  }
+
+  // The zen brush: a full body, wider slow and thinner fast, that thins as the ink runs out and opens
+  // into dry streaks along the stroke. The body is one piece, each streak apart another (most: the
+  // longest are kept). Specks and single hairs would be hundreds of pieces: left out.
+  function sumi(s, k, f, at, r) {
+    const c = k.c, ctx = k.ctx, st = k.sumi;
+    const ink = Math.max(0, 1 - st.travel / (k.radius * 2 * c.ink));
+    const wet = ink * ink * (3 - 2 * ink);
+    // the width follows the speed gently: pressed at the start, thinner as the hand speeds up
+    const v = (s.speed || 0) / Math.max(1, k.radius);
+    const target = Math.max(0.5, Math.min(1.15, 1.15 - 0.6 * v));
+    st.width = st.width == null ? 0.85 : st.width + (target - st.width) * 0.2;
+    const width = st.width;
+    const body = Math.max(0.8, r * width * (0.22 + 0.78 * wet));
+    const [x, y] = f(at);
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.arc(x, y, body, 0, Math.PI * 2);
+    ctx.fill();
+    grow(k, x, y, body);
+    // each streak dries in patches of its own length along the stroke, the outer ones first, more
+    // of them as the ink goes
+    const side = [-s.dir[1], s.dir[0]];
+    const prevs = (k.prev || (k.prev = new Map())).get(f) || [];
+    const now = [];
+    k.bristles.forEach(([o, q], i) => {
+      const seg = Math.max(4, r * (0.5 + 1.1 * rand(i + 21)));
+      const patch = Math.floor((st.travel + rand(i + 7) * seg) / seg);
+      if (rand(i * 131 + patch * 17) < 0.8 * (1 - wet) * (0.55 + 0.6 * Math.abs(o)) - 0.05) { now.push(null); return; }
+      const [bx, by] = f([at[0] + side[0] * o * r * width, at[1] + side[1] * o * r * width]);
+      const br = Math.max(0.8, r * c.thin * q);
+      const from = prevs[i];
+      ctx.beginPath();
+      if (from) {
+        ctx.lineWidth = br * 2;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#000';
+        ctx.moveTo(from[0], from[1]);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+        grow(k, from[0], from[1], br);
+      } else {
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      grow(k, bx, by, br);
+      now.push([bx, by]);
+    });
+    k.prev.set(f, now);
   }
 
   function paintTo(s, x, y, pressure) {
     const [lx, ly] = s.last;
     const d = Math.hypot(x - lx, y - ly);
     if (d > 0.5) s.dir = [(x - lx) / d, (y - ly) / d];
+    // how fast the hand goes, smoothed: the zen brush thins with it
+    s.speed = s.speed == null ? d : s.speed * 0.7 + d * 0.3;
     for (const k of s.coats) {
       const step = Math.max(0.6, k.radius * 2 * k.c.spacing);
       const n = Math.max(1, Math.ceil(d / step));
@@ -266,23 +357,49 @@
   const grainAt = (x, y) => { const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return n - Math.floor(n); };
 
   // a pattern cut out of the coat, made so the coat stays one patch: diagonal lines with the
-  // stroke's edge to hold them, a lattice, or a screen of round holes
+  // stroke's edge to hold them, a lattice, or a screen of round holes. The manga ones: lines alone
+  // (each its own patch), a tight lattice of thin lines, a light screen of big holes
   // scale: the pattern grows with the brush, so a big stroke isn't thousands of tiny rects
   function texture(alpha, bw, bh, ox, oy, kind, scale = 1) {
-    const P = Math.round(7 * scale), L = Math.max(2, Math.round(2 * scale)), C = Math.round(8 * scale), R = 2 * scale;
-    const inside = Uint8Array.from(alpha, (a) => (a >= 0.5 ? 1 : 0));
-    const at = (x, y) => (x < 0 || y < 0 || x >= bw || y >= bh ? 0 : inside[y * bw + x]);
-    // within 2 px of the outside, any way: an edge thick enough to stay joined round tight bends
-    const edge = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (!at(x + dx, y + dy)) return true; return false; };
-    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
-      const i = y * bw + x;
-      if (!inside[i]) continue;
-      const X = x + ox, Y = y + oy;
-      let keep;
-      if (kind === 'hatch') keep = ((X - Y) % P + P) % P < L || edge(x, y);
-      else if (kind === 'cross') keep = ((X - Y) % C + C) % C < L || (X + Y) % C < L;
-      else { const u = (X % P) - (P - 1) / 2, v = (Y % P) - (P - 1) / 2; keep = u * u + v * v > R * R; }
-      if (!keep) alpha[i] = 0;
+    let P = Math.round(7 * scale), L = Math.max(2, Math.round(2 * scale)), C = Math.round(8 * scale), R = 2 * scale;
+    // 2 px is the thinnest a diagonal line can be and still hold together
+    if (kind === 'lines') { P = Math.max(6, Math.round(10 * scale)); L = Math.max(2, Math.round(1.6 * scale)); }
+    if (kind === 'mesh') { C = Math.max(5, Math.round(5 * scale)); L = 2; }
+    if (kind === 'tone') { P = Math.max(6, Math.round(4 * scale)); R = P / 2 - 1.2; }
+    const n = bw * bh;
+    // hatch: within 2 px of the outside, any way, is edge, thick enough to stay joined round tight
+    // bends. The 5 x 5 look-around in two passes (a row, then a column), outside the box counts as out
+    let edge = null;
+    if (kind === 'hatch') {
+      const row = new Uint8Array(n);
+      for (let y = 0; y < bh; y++) {
+        const base = y * bw;
+        for (let x = 0; x < bw; x++) {
+          let all = x >= 2 && x < bw - 2 ? 1 : 0;
+          for (let dx = -2; all && dx <= 2; dx++) if (!(alpha[base + x + dx] >= 0.5)) all = 0;
+          row[base + x] = all;
+        }
+      }
+      edge = new Uint8Array(n);
+      for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+        let all = y >= 2 && y < bh - 2 ? 1 : 0;
+        for (let dy = -2; all && dy <= 2; dy++) if (!row[(y + dy) * bw + x]) all = 0;
+        edge[y * bw + x] = all ? 0 : 1;
+      }
+    }
+    for (let y = 0; y < bh; y++) {
+      const Y = y + oy;
+      for (let x = 0; x < bw; x++) {
+        const i = y * bw + x;
+        if (!(alpha[i] >= 0.5)) continue;
+        const X = x + ox;
+        let keep;
+        if (kind === 'hatch') keep = ((X - Y) % P + P) % P < L || edge[i] === 1;
+        else if (kind === 'lines') keep = ((X - Y) % P + P) % P < L;
+        else if (kind === 'cross' || kind === 'mesh') keep = ((X - Y) % C + C) % C < L || (X + Y) % C < L;
+        else { const u = (X % P) - (P - 1) / 2, v = (Y % P) - (P - 1) / 2; keep = u * u + v * v > R * R; }
+        if (!keep) alpha[i] = 0;
+      }
     }
   }
 
@@ -301,7 +418,7 @@
       const [gx, gy] = c.grainSize || [1, 1];
       for (let i = 0; i < alpha.length; i++) {
         let a = data[i * 4 + 3] / 255;
-        if (c.grain && grainAt(Math.floor((x0 + (i % bw)) / gx), Math.floor((y0 + ((i / bw) | 0)) / gy)) < c.grain) a = 0;
+        if (a > 0 && c.grain && grainAt(Math.floor((x0 + (i % bw)) / gx), Math.floor((y0 + ((i / bw) | 0)) / gy)) < c.grain) a = 0;
         alpha[i] = a;
       }
       if (c.pattern) texture(alpha, bw, bh, x0, y0, c.pattern, Math.max(1, k.radius / 14));
@@ -336,28 +453,62 @@
 
   // ----- what you see while painting -----
 
+  // the tint is brought up to date only where the coat changed since last time; the overlay is drawn
+  // again over the stroke's whole box, whose border is clear, so no seam shows where old and new meet.
+  // A short stroke no longer redraws the whole paper at every move.
   function showStroke(s) {
     const ctx = ps.pen.overlay('ps-pen-paint');
     const p = ps.pen.paper();
     if (!ctx || !p) return;
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.restore();
+    const box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const k of s.coats) {
+      if (k.box[0] === Infinity) continue;
+      box[0] = Math.min(box[0], k.box[0]); box[1] = Math.min(box[1], k.box[1]); box[2] = Math.max(box[2], k.box[2]); box[3] = Math.max(box[3], k.box[3]);
+    }
+    const r = snap(box, s);
+    if (!r) return;
+    const [x0, y0, w, h] = r;
+    const u = (W / s.w) * p.unit;
+    const at = [p.rect.left, p.rect.top, u].join();
+    if (s.shownAt !== at) {
+      s.shownAt = at;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.restore();
+    } else ctx.clearRect(p.rect.left + x0 * u, p.rect.top + y0 * u, w * u, h * u);
     ctx.save();
     ctx.globalAlpha = s.op / 10;
-    for (const k of s.coats) ctx.drawImage(tinted(s, k), p.rect.left, p.rect.top, W * p.unit, H * p.unit);
+    for (const k of s.coats) ctx.drawImage(tinted(s, k), x0, y0, w, h, p.rect.left + x0 * u, p.rect.top + y0 * u, w * u, h * u);
     ctx.restore();
   }
 
+  // whole pixels, 2 more round it, inside the paper; null if nothing
+  function snap(b, s) {
+    if (!b || b[0] === Infinity) return null;
+    const x0 = Math.max(0, Math.floor(b[0]) - 2), y0 = Math.max(0, Math.floor(b[1]) - 2);
+    const x1 = Math.min(s.w, Math.ceil(b[2]) + 2), y1 = Math.min(s.h, Math.ceil(b[3]) + 2);
+    return x1 - x0 >= 1 && y1 - y0 >= 1 ? [x0, y0, x1 - x0, y1 - y0] : null;
+  }
+
+  // the coat in the stroke's colour, brought up to date where it changed
   function tinted(s, k) {
-    if (!k.tint) { k.tint = document.createElement('canvas'); k.tint.width = s.w; k.tint.height = s.h; }
+    if (!k.tint) { k.tint = document.createElement('canvas'); k.tint.width = s.w; k.tint.height = s.h; k.dirty = k.box; }
+    const r = snap(k.dirty, s);
+    k.dirty = null;
+    if (!r) return k.tint;
+    const [x, y, w, h] = r;
     const t = k.tint.getContext('2d');
-    t.globalCompositeOperation = 'copy';
-    t.drawImage(k.mask, 0, 0);
+    t.save();
+    t.beginPath();
+    t.rect(x, y, w, h);
+    t.clip();
+    t.clearRect(x, y, w, h);
+    t.drawImage(k.mask, x, y, w, h, x, y, w, h);
     t.globalCompositeOperation = 'source-in';
     t.fillStyle = s.colour;
-    t.fillRect(0, 0, s.w, s.h);
+    t.fillRect(x, y, w, h);
+    t.restore();
     return k.tint;
   }
 

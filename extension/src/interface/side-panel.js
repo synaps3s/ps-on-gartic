@@ -97,15 +97,15 @@
     p.layers = el('div', { class: 'layers' });
 
     panel = el('aside', { class: 'side', 'aria-label': ps.t('panel.title') },
-      el('section', { 'aria-label': ps.t('colour.title') },
+      p.colourSection = el('section', { 'aria-label': ps.t('colour.title') },
         el('h2', null, ps.t('colour.title'), el('span', { class: 'aside' }, p.chip, p.hex), p.fold),
         p.sv, p.hue, p.custom,
         el('div', { class: 'pal-head' }, el('span', { class: 'small-name' }, ps.t('palette.label')), p.palPick), p.palette, p.credit, p.recentName, p.recent),
-      ps.animationPanel.build(),
-      el('section', { class: 'grow brushes-section', 'aria-label': ps.t('brush.title') },
+      p.animSection = ps.animationPanel.build(),
+      p.brushSection = el('section', { class: 'grow brushes-section', 'aria-label': ps.t('brush.title') },
         el('h2', null, ps.t('brush.title'), p.brushName),
         p.brushes, p.replay),
-      el('section', { class: 'grow layers-section', 'aria-label': ps.t('layer.title') },
+      p.layerSection = el('section', { class: 'grow layers-section', 'aria-label': ps.t('layer.title') },
         el('h2', { title: ps.t('layer.note') }, ps.t('layer.title'), el('span', { class: 'aside' }), p.addLayer),
         p.layers));
     drawLayers();
@@ -316,6 +316,7 @@
     pickAny: () => p.custom && p.custom.click(),
     paletteList,
     FALLBACK,
+    sections: () => ({ colour: p.colourSection, animation: p.animSection, brushes: p.brushSection, layers: p.layerSection }),
     width: () => (panel ? panel.offsetWidth : 0),
   };
 })();

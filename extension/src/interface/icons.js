@@ -279,6 +279,8 @@ window.PsOnGartic.icons = {
   podium: `<rect class="s" x="9" y="5.6" width="6" height="15.4" rx=".8"/><rect class="t" x="2.6" y="10.8" width="6.4" height="10.2" rx=".8"/><rect class="t" x="15" y="13.4" width="6.4" height="7.6" rx=".8"/>`,
   merge: `<path class="s" d="M12 2.8a1.2 1.2 0 0 1 1.2 1.2v6.6l2-2a1.2 1.2 0 1 1 1.7 1.7l-4 4a1.2 1.2 0 0 1-1.7 0l-4-4a1.2 1.2 0 1 1 1.7-1.7l2 2V4A1.2 1.2 0 0 1 12 2.8z"/><rect class="t" x="3.5" y="15.6" width="17" height="5.4" rx="1.4"/>`,
   grip: `<circle class="t" cx="9" cy="6" r="1.8"/><circle class="t" cx="15" cy="6" r="1.8"/><circle class="t" cx="9" cy="12" r="1.8"/><circle class="t" cx="15" cy="12" r="1.8"/><circle class="t" cx="9" cy="18" r="1.8"/><circle class="t" cx="15" cy="18" r="1.8"/>`,
+  // sheets on top of each other
+  layers: `<path class="t" d="M12 3.2 21 7.8l-9 4.6-9-4.6z"/><path class="ls" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round" d="M3.8 12 12 16.2l8.2-4.2M3.8 16.2 12 20.4l8.2-4.2"/>`,
   // a small keyboard
   keys: `<rect class="ls" stroke-width="1.8" x="2.4" y="5.4" width="19.2" height="13.2" rx="2.2"/><path class="s" d="M5.4 8.2h2.4v2.4H5.4zM9.2 8.2h2.4v2.4H9.2zM13 8.2h2.4v2.4H13zM16.8 8.2h2.4v2.4h-2.4zM7.2 11.6h2.4V14H7.2zM11 11.6h2.4V14H11zM14.8 11.6h2.4V14h-2.4z"/><rect class="t" x="7.4" y="15" width="9.2" height="1.6" rx=".6"/>`,
 

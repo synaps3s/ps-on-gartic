@@ -519,12 +519,21 @@ window.PsOnGartic.styles = {
     .meter i { width: calc(var(--s) * 7px); height: calc(var(--s) * 16px); border-radius: 1.5px; background: var(--soft); }
     .meter i.used { background: var(--text); }
 
-    .corner, .album-back, .mod-back {
+    .album-back, .mod-back {
       position: absolute; display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px 0 10px;
       border: 0; border-radius: 6px; font-size: 14px; font-weight: 600; background: rgba(44, 44, 44, .9); color: #f1f1f1;
     }
-    .corner:hover, .album-back:hover, .mod-back:hover { background: rgba(44, 44, 44, 1); }
-    .corner svg.icon, .album-back svg.icon, .mod-back svg.icon { width: 18px; height: 18px; }
+    .album-back:hover, .mod-back:hover { background: rgba(44, 44, 44, 1); }
+    .album-back svg.icon, .mod-back svg.icon { width: 18px; height: 18px; }
+    /* Classic: in the colours of Gartic's tools box, under it (interface/layout.js) */
+    .corner {
+      position: absolute; display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 10px;
+      border: 2px solid rgba(255, 110, 153, .3); border-radius: 9px; background: rgba(94, 24, 51, .6); box-shadow: 0 0 0 3px rgba(94, 24, 51, .6);
+      color: #fff; font-family: "Bold", var(--font); font-size: 14px; font-weight: 600; white-space: nowrap;
+    }
+    .corner:hover { border-color: #ff8eaf; background: rgba(94, 24, 51, .8); }
+    .corner.tight { padding: 0; }
+    .corner .logo { width: 22px; height: 22px; border-radius: 5px; flex: none; }
     .album-back, .mod-back { left: 50%; bottom: 8px; transform: translateX(-50%); }
 
     /* gallery */

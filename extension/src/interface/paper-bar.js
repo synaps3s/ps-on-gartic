@@ -80,5 +80,5 @@
   ps.on('settings', (k) => { if (['grid', 'gridStep', 'reference', '*'].includes(k)) update(); });
 
   ps.on('rotate', showTurn);
-  ps.paperBar = { build, update, tick };
+  ps.paperBar = { build, update, tick, sending: () => sending };
 })();

@@ -4,6 +4,8 @@
 
 A Chrome extension I made for [Gartic Phone](https://garticphone.com). It puts a cleaner, bigger drawing screen on top of Gartic: the paper as large as your window allows, the tools grouped and easy to reach, the prompts translated into your language, a reference picture and a grid when you need them. You can fold everything away, or go back to plain Gartic with one click.
 
+Or keep Gartic's own look: the drawing screen you know, with every tool of mine in it. The first time you open Gartic, it asks which one you want.
+
 It doesn't change the game. Nobody else needs it to see your drawings, and it can't do anything a player couldn't do by hand.
 
 **Chrome Web Store:** [Ps On Gartic](https://chromewebstore.google.com/detail/mceomipillfgiefohglglpphpiimdema) · **Website:** [synaps3s.github.io/ps-on-gartic](https://synaps3s.github.io/ps-on-gartic/)
@@ -14,6 +16,7 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 
 ## What it does
 
+- **Two looks.** Studio, the screens described below, or the **Gartic look**: Gartic's own drawing screen, its palette on the left, its tools on the right, its icons, fonts and notebook, but with a bigger paper and every tool of Ps On Gartic. A click on a tool picks it and opens its options next to it, so nothing on screen moves; the + opens the extra tools; the layers, the paper's view and This game sit under the boxes. In the Gartic look the lobby, the album and the other pages are Gartic's own. The first time you open Gartic a window asks which look you want, and Settings › Gartic changes it any time. Themes still recolour it, but the shapes stay Gartic's.
 - **A bigger paper.** Gartic keeps the paper small, inside its notebook. Here only the white paper shows, on a clean background, filling all the space between the panels, and if you fold the panels away it gets bigger still.
 - **A screen like a real paint program.** Tools in a column on one side, the colour panel on the other, and an options bar on top with size and opacity, like in Photoshop. Neutral greys all round, so the only colour on screen is the one you paint with, and the paper sits on mid grey so colours look the way they will on the white page.
 - **Its own icons.** The tool you're using takes your colour on its tip: the brush, the bucket, the inside of the shapes.
@@ -27,7 +30,7 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 - **Safe on stream:** hide a player from their row in the lobby or the album, and their album pages are skipped (streamer mode) or covered; players can hide themselves with !hideme in chat, and your moderators with !hide name. What you get in a turn can come covered too, to look at first in a window only you see.
 - **Keep every drawing.** Yours, the ones you describe and the whole album are kept while you play, under "This game", to see big, save as PNG or copy. Gartic doesn't let you save the drawing you're describing; this does. A whole album can be saved as a video or a GIF, each page replayed on Gartic's violet desk.
 - **Your signature,** written once and added to every drawing as real pen lines, so in the album everyone sees it being written by hand, with the pen style you pick (marker, brush, nib, outline, shadow, glow). And an intro if you like: a black page with your signature before each of your drawings, or before every drawing of the album on your screen only.
-- **Brushes that paint,** in a list to scroll like in Photoshop: soft round, airbrush, marker, pencil, chalk, charcoal, wax crayon, watercolour, ink nib, paint, glow, dry brush, hatching, cross-hatching, a dot screen, and the special ones from Big Canvas (glass, neon, outline, shadow, rainbow, 8-bit). Gartic has only hard lines, but its bucket fill is any patch of one colour at any opacity: each stroke becomes a few of those patches laid over each other, so the edge comes out soft, and everyone sees exactly what you painted. They follow the symmetry too.
+- **Brushes that paint,** in a list to scroll like in Photoshop: soft round, airbrush, marker, pencil, chalk, charcoal, wax crayon, watercolour, ink nib, Sumi, paint, glow, dry brush, hatching, cross-hatching, a dot screen, the special ones from Big Canvas (glass, neon, outline, shadow, rainbow, 8-bit), and a Manga group: hatching with no edge, a fine mesh, a screentone and speed lines. Sumi is the Japanese brush: wide when you go slowly, thin when you go fast, and as its ink runs out it opens into dry streaks, like an ensō. Gartic has only hard lines, but its bucket fill is any patch of one colour at any opacity: each stroke becomes a few of those patches laid over each other, so the edge comes out soft, and everyone sees exactly what you painted. They follow the symmetry too.
 - **Layers:** a Sketch only you see, the Drawing everyone sees, and as many waiting layers as you like. Gartic draws pieces in the order they arrive, so nothing can go under what's already sent: what you draw on a waiting layer stays on your screen and goes out on top of everything when you press Done, when you send it, or by itself before the time runs out. Lines over colours, the way you'd do it in a paint program. Drawing moves among them too: put it over a waiting layer and what you draw on it waits as well, so it lands on top of that layer, and at Done everything goes out from the bottom up. Drag them into a new order, hide them, rename them, and move what's on them with Select and move.
 - **Tools your way.** Drag them into the order your hand likes, hide the ones you never use, put them in two columns so they're closer together, and give each one a key (B pen, E eraser, P curve, and so on), all in Settings › Tools and keys. Colours have keys too: Q for the one before, Shift + 1-8 for your recent ones, [ and ] along the palette.
 - **Zoom, move and turn** the paper: Gartic's own zoom, and the paper turned 15° at a time like in Procreate (Shift + [ and ]). Only your view changes, so your lines still land under the pen and reach everyone straight.
@@ -61,18 +64,24 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 |---|---|
 | ![The lobby: players, Gartic's games and every rule](docs/images/lobby.png) | ![An album page with the strip of pages](docs/images/album.png) |
 
-| Settings | Classic: plain Gartic |
+| The Gartic look | Its tools, a click away |
 |---|---|
-| ![The settings window](docs/images/window-settings.png) | ![Classic mode, Gartic as it comes](docs/images/screen-classic.png) |
+| ![The Gartic look: Gartic's own drawing screen with a bigger paper](docs/images/screen-gartic.png) | ![The Gartic look with the pen's brushes and options open next to its button](docs/images/screen-gartic-tools.png) |
+
+| The first visit | Classic: plain Gartic |
+|---|---|
+| ![The window that asks which look you want, Studio or Gartic](docs/images/choice.png) | ![Classic mode, Gartic as it comes](docs/images/screen-classic.png) |
 
 ## Settings
 
-The gear in the top bar opens the settings, one section at a time:
+The gear in the top bar opens the settings, one section at a time (in the Gartic look, it's in the notebook's header):
+
+![The settings window](docs/images/window-settings.png)
 
 - **Look:** dark, light, Gartic or a theme of yours (colours, details, animations, layout), how big buttons and text are, and whether animations stop while you draw.
-- **Layout:** Normal or Compact, which side the tools go, the colour panel's width, which panels start open, and whether a drawing turn starts in Ps On Gartic or in Classic.
+- **Layout:** Normal or Compact, which side the tools go, the colour panel's width, which panels start open, and whether a drawing turn starts in Ps On Gartic or in Classic. The Gartic look keeps Gartic's own layout.
 - **Tools and keys:** the order of the tools, the ones you see, one or two columns, and a key for each tool. It also lists the keys that always work.
-- **Gartic:** the logo behind the paper, the tab icon, whether Done asks first, and how many of your pieces were sent and made it to the album.
+- **Gartic:** first, the big Gartic Phone card that turns the Gartic look on and off. Then the logo behind the paper, the tab icon, the Studio lobby, album, pages, popups and moderator's page (in the Gartic look they're Gartic's own), whether Done asks first, and how many of your pieces were sent and made it to the album.
 - **Translation:** on or off, into which language, with or without the original. There's a box to try it, too.
 - **Pen** and **Signature:** how the pen feels, and your signature and intro.
 - **Words:** the word filter, its lists and your own words, with a box to try it.
@@ -187,7 +196,7 @@ npm install
 npm test
 ```
 
-`npm run screenshots` takes the pictures in this README again.
+`npm run screenshots` takes the pictures in this README again. The ones of the Gartic look are taken on Gartic's own page, which isn't in this repository.
 
 ## What's next
 

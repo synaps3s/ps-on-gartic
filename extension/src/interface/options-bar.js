@@ -157,5 +157,5 @@
   ps.on('pen', update);
   ps.on('settings', (k) => { if (['gradientTo', 'gradientFade', 'gradientSteps', 'fillGaps', 'shapeKind', 'shapeSides', 'filledShapes', '*'].includes(k)) update(); });
 
-  ps.optionsBar = { build, update, height: () => (bar ? bar.offsetHeight : 0) };
+  ps.optionsBar = { build, update, node: () => bar, height: () => (bar ? bar.offsetHeight : 0) };
 })();

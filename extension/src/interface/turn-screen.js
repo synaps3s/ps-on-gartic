@@ -502,7 +502,7 @@
     drawUnder();
   }
 
-  const on = () => !!(s.get('studioTurns') && T().here() && T().state());
+  const on = () => !!(ps.studio('studioTurns') && T().here() && T().state());
 
   function tick() {
     if (!root) return;

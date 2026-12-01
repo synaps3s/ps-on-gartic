@@ -140,7 +140,7 @@
 
   function tick() {
     if (!layer) return;
-    const on = !!s.get('studioPopups');
+    const on = ps.studio('studioPopups');
     let countdown = null, popup = null, info = null;
     for (const w of document.querySelectorAll('.popup-wrapper')) {
       if (!on || !live(w)) { w.removeAttribute(MARK); continue; }

@@ -83,6 +83,13 @@ module.exports = {
     t.eq(classic, { on: false, tools: 'visible', translate: '' }, 'plain Gartic');
     t.eq(await g.page.locator('header.bar').isVisible(), false, 'our bar gone');
     t.eq(await g.page.locator('button.corner').innerText(), 'Ps On Gartic', 'button to come back');
+    const where = await g.ps(() => {
+      const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+      return { corner: box(document.querySelector('ps-on-gartic').shadowRoot.querySelector('.corner')), paper: box(document.querySelector('.draw .core')), tools: box(document.querySelector('.draw .tools > div')) };
+    });
+    const apart = (a, b) => a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t;
+    t.ok(apart(where.corner, where.paper), 'not on the paper: ' + JSON.stringify(where));
+    t.ok(where.corner.t > where.tools.b && Math.abs(where.corner.l - where.tools.l) < 1, 'under Gartic\'s tools');
     await g.page.click('button.corner');
     await g.page.waitForTimeout(400);
     t.eq(await g.page.locator('header.bar').isVisible(), true, 'back to Ps On Gartic');

@@ -6,6 +6,8 @@
     langFollows: false,         // 0.8.4 migration flag
     language: 'auto',           // 'auto' (Gartic's), 'en', 'it', 'es'
     mode: 'ps',                 // 'ps' or 'classic' (Gartic's own UI)
+    look: 'studio',             // 'studio', or 'gartic': our screens dressed as Gartic's (interface/gartic-look.js)
+    lookChosen: false,          // asked once on Gartic's home page (interface/look-choice.js)
     theme: 'dark',              // 'dark', 'light', 'gartic' or one of customThemes
     size: 'M',                  // UI scale: 'S', 'M', 'L', 'XL'
     layout: 'right',            // panels side: 'right' or 'left'
@@ -218,4 +220,6 @@
     },
   };
   ps.classic = () => ps.settings.get('mode') === 'classic';
+  // our lobby, album, turns, popups and moderator page: off in the Gartic look, where they're Gartic's own
+  ps.studio = (key) => ps.settings.get('look') !== 'gartic' && (key === 'studioMod' ? ps.settings.get(key) !== false : !!ps.settings.get(key));
 })();

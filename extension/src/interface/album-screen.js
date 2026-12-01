@@ -820,7 +820,7 @@
   }
 
   let garticPage = false;
-  const on = () => !!(s.get('studioAlbum') && B().here() && B().state());
+  const on = () => !!(ps.studio('studioAlbum') && B().here() && B().state());
   const guestButtons = () => !!document.querySelector('[data-gp-bulk-row]');
 
   function tick() {

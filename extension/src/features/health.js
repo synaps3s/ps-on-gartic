@@ -25,8 +25,8 @@
   const has = (o, f) => !!o && typeof o[f] === 'function';
   const penProblems = () => (has(ps.pen, 'problems') ? ps.pen.problems() || [] : []);
   // Gartic's lobby data, while our lobby is on
-  const lobbyData = () => { const st = s.get('studioLobby') && ps.lobby.here() && ps.lobby.store(); return st && st.data ? st.data : null; };
-  const modOn = () => ps.modPage.site() && s.get('studioMod') !== false;
+  const lobbyData = () => { const st = ps.studio('studioLobby') && ps.lobby.here() && ps.lobby.store(); return st && st.data ? st.data : null; };
+  const modOn = () => ps.modPage.site() && ps.studio('studioMod');
 
   // pieces of ours that never got to Gartic, or not into the album (gartic/socket.js): the ones
   // lost over the last two minutes, so a single one now and then is no alarm
@@ -65,7 +65,7 @@
     { id: 'lobby.players', when: () => { const d = lobbyData(); return !!(d && Array.isArray(d.users) && d.users.length); }, ok: () => ps.lobby.players().some((u) => !u.empty), fix: 'lobby' },
     { id: 'book.store', when: () => ps.book.here() && react($('.book')), ok: () => !!ps.book.state(), fix: 'album' },
     { id: 'turn.store', when: () => ps.turnPage.here() && react(document.querySelector('.first, .write, .result')), ok: () => !!ps.turnPage.state(), fix: 'turns' },
-    { id: 'popups', when: () => !!s.get('studioPopups') && !!$('.popup-wrapper'), ok: () => ps.popups.readable(), fix: 'popups' },
+    { id: 'popups', when: () => ps.studio('studioPopups') && !!$('.popup-wrapper'), ok: () => ps.popups.readable(), fix: 'popups' },
     // the moderator's page (gartic/mod.js): the cards' data, the cards and Confirm
     { id: 'mod.rate', when: () => modOn() && react($('[class*="Rate_rate"]')), ok: () => !!ps.modPage.state(), fix: 'mod' },
     { id: 'mod.cards', when: () => { const st = modOn() && ps.modPage.state(); return !!st && st.cards.length > 0; },

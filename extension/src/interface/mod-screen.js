@@ -192,7 +192,7 @@
   function tick() {
     if (!root) return;
     const here = M().here() && !!document.querySelector('#__next');
-    const wanted = here && s.get('studioMod') !== false;
+    const wanted = here && ps.studio('studioMod');
     const can = wanted && M().readable();
     if (wanted && !can && !lost) ps.log.warn('mod', 'Could not read Gartic\'s moderator page: Gartic\'s own is on show');
     lost = wanted && !can;

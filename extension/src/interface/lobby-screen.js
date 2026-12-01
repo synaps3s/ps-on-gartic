@@ -303,8 +303,8 @@
 
   function tick() {
     if (!root) return;
-    const on = s.get('studioLobby') && L().here() && !ps.popups.foreign();
-    const under = !!(s.get('studioLobby') && L().here());
+    const on = ps.studio('studioLobby') && L().here() && !ps.popups.foreign();
+    const under = !!(ps.studio('studioLobby') && L().here());
     document.documentElement.classList.toggle('ps-lobby', under);
     // out of reach of the mouse and the keyboard, still there for code (Gartic's goes when it leaves)
     const lobby = document.querySelector('.lobby');

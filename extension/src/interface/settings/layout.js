@@ -31,20 +31,24 @@
     id: 'layout', icon: 'layout', title: 'settings.layout',
     build: (f) => {
       const width = el('span', { class: 'value' }, s.get('panelsWidth') + ' px');
+      // the Gartic look has Gartic's layout (interface/gartic-look.js)
+      const locked = ps.garticLook();
+      const lock = (g) => { if (locked && g) { g.classList.add('gk-locked'); g.setAttribute('inert', ''); } return g; };
       return [
         f.head(ps.t('settings.layout'), ps.t('settings.layout.note')),
-        f.group(ps.t('settings.layout.mode'), el('div', { class: 'cards' },
+        locked ? el('div', { class: 'theme-rule gk-lock' }, ps.ui.icon('classic'), ps.t('gk.locked.layout')) : null,
+        lock(f.group(ps.t('settings.layout.mode'), el('div', { class: 'cards' },
           modeCard(false, ps.t('settings.layout.normal'), ps.t('settings.layout.normal.note')),
-          modeCard(true, ps.t('settings.layout.compact'), ps.t('settings.layout.compact.note')))),
-        f.group(ps.t('settings.layout.sides'), el('div', { class: 'cards' },
-          layoutCard('right'), layoutCard('left'))),
-        f.group(ps.t('settings.layout.panels'),
+          modeCard(true, ps.t('settings.layout.compact'), ps.t('settings.layout.compact.note'))))),
+        lock(f.group(ps.t('settings.layout.sides'), el('div', { class: 'cards' },
+          layoutCard('right'), layoutCard('left')))),
+        lock(f.group(ps.t('settings.layout.panels'),
           f.row(ps.t('settings.toolsOpen'), ps.t('settings.toolsOpen.note'), f.toggle('toolsOpen', ps.t('settings.toolsOpen'))),
           f.row(ps.t('settings.panelsOpen'), ps.t('settings.panelsOpen.note'), f.toggle('panelsOpen', ps.t('settings.panelsOpen'))),
           f.row(ps.t('settings.panelsWidth'), ps.t('settings.panelsWidth.note'), el('div', { class: 'inline' },
             el('input', { type: 'range', min: '240', max: '520', value: String(s.get('panelsWidth')), 'aria-label': ps.t('settings.panelsWidth'),
               oninput: (e) => { width.textContent = e.target.value + ' px'; }, onchange: (e) => s.set('panelsWidth', +e.target.value) }),
-            width))),
+            width)))),
         f.group(ps.t('settings.layout.start'),
           f.row(ps.t('settings.mode'), ps.t('settings.mode.note'),
             el('div', { class: 'choices' }, f.choice('mode', 'ps', ps.t('corner.ps')), f.choice('mode', 'classic', ps.t('corner.classic'))))),

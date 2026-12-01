@@ -195,6 +195,10 @@
     const glowOn = st.glow !== 'off' || st.pick === 'glow';
     const FONT_LOOK = { atkinson: '"Ps Atkinson", sans-serif', system: 'system-ui, sans-serif', rounded: 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif', serif: 'ui-serif, Georgia, serif', mono: 'ui-monospace, Menlo, monospace' };
 
+    // the Gartic look keeps Gartic's shapes: only the colours and the picture count (interface/gartic-look.js)
+    const locked = ps.garticLook();
+    const lock = (g) => { if (locked && g) { g.classList.add('gk-locked'); g.setAttribute('inert', ''); } return g; };
+
     return el('div', { class: 'theme-editor' },
       el('div', null,
         f.group(null,
@@ -203,7 +207,8 @@
             (v) => set({ base: v, c: COLOURS.reduce((o, k) => ({ ...o, [k]: ps.styles.themes[v][k] }), {}) })))),
         f.group(ps.t('theme.colours'), ...COLOURS.map(colourRow)),
 
-        f.group(ps.t('theme.looks'),
+        locked ? el('div', { class: 'theme-rule gk-lock' }, icon('classic'), ps.t('gk.locked.theme')) : null,
+        lock(f.group(ps.t('theme.looks'),
           f.row(ps.t('theme.corners'), null, seg(st.corners, ['square', 'round', 'soft', 'pill'].map((k) => [k, ps.t('theme.corners.' + k)]), (v) => setStyle({ corners: v }))),
           f.row(ps.t('theme.pick'), ps.t('theme.pick.note'), seg(st.pick, ['fill', 'outline', 'glow'].map((k) => [k, ps.t('theme.pick.' + k)]), (v) => setStyle({ pick: v }))),
           f.row(ps.t('theme.glow'), ps.t('theme.glow.note'), seg(st.glow, ['off', 'main', 'all'].map((k) => [k, ps.t('theme.glow.' + k)]), (v) => setStyle({ glow: v }))),
@@ -211,7 +216,7 @@
           st.glow !== 'off' ? f.row(ps.t('theme.pulse'), ps.t('theme.pulse.note'), yesNo(st.pulse, (v) => setStyle({ pulse: v }))) : null,
           f.row(ps.t('theme.lines'), ps.t('theme.lines.note'), yesNo(st.lines, (v) => setStyle({ lines: v }))),
           f.row(ps.t('theme.shadow'), ps.t('theme.shadow.note'), yesNo(st.shadow, (v) => setStyle({ shadow: v }))),
-          f.row(ps.t('theme.font'), null, seg(st.font, FX().FONTS.map((k) => [k, ps.t('theme.font.' + k), { fontFamily: FONT_LOOK[k] }]), (v) => setStyle({ font: v })))),
+          f.row(ps.t('theme.font'), null, seg(st.font, FX().FONTS.map((k) => [k, ps.t('theme.font.' + k), { fontFamily: FONT_LOOK[k] }]), (v) => setStyle({ font: v }))))),
 
         f.group(ps.t('theme.picture'),
           el('div', { class: 'theme-rule' }, icon('check'), ps.t('theme.rule')),
@@ -228,15 +233,15 @@
             bg.where === 'all' ? f.row(ps.t('theme.see'), ps.t('theme.see.note'), slider('see', 40, 100, '%')) : null,
           ] : null),
 
-        f.group(ps.t('theme.fx'),
+        lock(f.group(ps.t('theme.fx'),
           el('p', { class: 'group-note' }, ps.t('theme.fx.note')),
-          ...FX().SLOTS.flatMap(fxRow)),
+          ...FX().SLOTS.flatMap(fxRow))),
 
-        f.group(ps.t('theme.layout'),
+        lock(f.group(ps.t('theme.layout'),
           f.row(ps.t('theme.layout'), ps.t(theme.layout ? 'theme.layout.has' : 'theme.layout.none'),
             el('span', { class: 'inline wrap' },
               el('button', { class: 'btn line', onclick: () => { set({ layout: FX().layoutNow() }); say(ps.t('theme.layout.saved'), refresh); } }, icon('layout'), ps.t('theme.layout.save')),
-              theme.layout ? el('button', { class: 'btn line danger', onclick: () => set({ layout: null }) }, ps.t('theme.picture.remove')) : null))),
+              theme.layout ? el('button', { class: 'btn line danger', onclick: () => set({ layout: null }) }, ps.t('theme.picture.remove')) : null)))),
 
         f.group(ps.t('theme.share'),
           f.row(ps.t('theme.copy'), ps.t('theme.copy.note'), el('button', { class: 'btn line', onclick: () => share(theme, refresh) }, icon('copy'), ps.t('theme.copy'))),

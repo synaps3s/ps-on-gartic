@@ -177,5 +177,5 @@
   ps.on('ready', update);
   ps.on('settings', (k) => { if (['showOriginal', 'translateTo', 'theme', '*'].includes(k) || k.startsWith('words')) update(); });
 
-  ps.topBar = { build, update, height: () => (bar ? bar.offsetHeight : 0) };
+  ps.topBar = { build, update, readyNow, height: () => (bar ? bar.offsetHeight : 0), parts: () => ({ prompt: promptBox, done: doneButton, intro: introBtn, sign: signBtn }) };
 })();

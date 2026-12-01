@@ -33,7 +33,7 @@
     if (root) return root;
     host = document.createElement('ps-on-gartic');
     root = host.attachShadow({ mode: 'open' });
-    root.append(el('style', null, ps.styles.shadow));
+    root.append(el('style', null, ps.styles.shadow + (ps.styles.garticLook || '')));
     frame = el('div', { class: 'ps' });
     root.append(frame);
     document.documentElement.append(host);

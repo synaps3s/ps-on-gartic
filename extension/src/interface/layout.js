@@ -62,7 +62,9 @@
     parts.lobby = ps.lobbyScreen.build();
     parts.album = ps.albumScreen.build();
     parts.turns = ps.turnScreen.build();
-    ps.ui.frame().append(...parts.masks, parts.turnDesk, parts.cover, parts.edge, parts.grid, parts.bar, parts.opts, parts.tools, parts.toolsTab, parts.side, parts.colours, parts.sideTab, parts.handle, parts.paperBar, parts.reference, parts.corner, parts.keeper, parts.lobby, parts.album, parts.turns);
+    // after the parts it borrows from (interface/gartic-look.js)
+    parts.gartic = ps.garticScreen.build();
+    ps.ui.frame().append(...parts.masks, parts.turnDesk, parts.cover, parts.edge, parts.grid, parts.gartic, parts.bar, parts.opts, parts.tools, parts.toolsTab, parts.side, parts.colours, parts.sideTab, parts.handle, parts.paperBar, parts.reference, parts.corner, parts.keeper, parts.lobby, parts.album, parts.turns);
     arrange();
   }
 
@@ -74,14 +76,28 @@
   function arrange(live) {
     const onDraw = ps.gartic.screen() === 'draw' && !!ps.gartic.book();
     const psMode = onDraw && s.get('mode') === 'ps';
+    // the Gartic look: the same screen in Gartic's dress (interface/gartic-look.js)
+    const gk = psMode && ps.garticLook();
     if (psMode && !document.documentElement.classList.contains('ps-on')) entering = performance.now();
     document.documentElement.classList.toggle('ps-on', psMode);
-    for (const k of ['bar', 'opts', 'tools', 'toolsTab', 'side', 'colours', 'sideTab', 'handle', 'paperBar', 'reference', 'edge']) show(parts[k], psMode);
+    for (const k of ['bar', 'opts', 'tools', 'toolsTab', 'side', 'colours', 'sideTab', 'handle', 'paperBar']) show(parts[k], psMode && !gk);
+    show(parts.edge, psMode);
+    show(parts.reference, psMode && !!s.get('reference').open);
     show(parts.corner, onDraw && !psMode);
     for (const m of parts.masks) show(m, psMode);
+    ps.garticScreen.show(gk);
     if (!psMode) { free = null; entering = 0; show(parts.turnDesk, false); show(parts.cover, false); show(parts.grid, false); ps.fit.set(null); placeCorner(); return; }
 
     const W = document.documentElement.clientWidth, H = document.documentElement.clientHeight;
+    if (gk) {
+      free = { x: room.l, y: 0, w: W - room.l - room.r, h: H };
+      const area = ps.garticScreen.arrange(W, H, room);
+      ps.rotate.room(area);
+      ps.fit.set(area);
+      placeMasks();
+      if (entering) requestAnimationFrame(settle);
+      return;
+    }
     const { tools: toolsSide, side: sideSide, compact } = ps.sides();
     const { l: roomL, r: roomR } = room;
     if (!live) { ps.toolsPanel.update(); ps.sidePanel.update(); ps.colourColumn.update(); ps.optionsBar.update(); }
@@ -96,7 +112,6 @@
     // Compact: the colour column stands in for the closed side panel
     show(parts.colours, compact && !s.get('panelsOpen'));
     show(parts.sideTab, !compact && !s.get('panelsOpen'));
-    show(parts.reference, !!s.get('reference').open);
 
     const toolsW = s.get('toolsOpen') ? parts.tools.offsetWidth : TAB;
     const sideW = s.get('panelsOpen') ? parts.side.offsetWidth : compact ? parts.colours.offsetWidth : TAB;
@@ -142,11 +157,15 @@
     const straight = angle ? ps.rotate.layoutRect(ps.gartic.core()) : r;
     box(parts.edge, straight.left, straight.top, straight.width, straight.height);
     parts.edge.style.transform = ps.rotate.css();
+    // Gartic look: its notebook round the paper first, the turned paper's corners inside it
+    const gk = ps.garticScreen.on();
+    if (gk) ps.garticScreen.place(r);
     show(parts.turnDesk, !!angle);
     if (angle) {
-      box(parts.turnDesk, free.x, free.y, free.w, free.h);
+      const d = (gk && ps.garticScreen.inside()) || free;
+      box(parts.turnDesk, d.x, d.y, d.w, d.h);
       const pts = ps.rotate.corners();
-      if (pts) pts.forEach(([x, y], i) => { parts.turnDesk.style.setProperty('--t' + (i + 1) + 'x', (x - free.x) + 'px'); parts.turnDesk.style.setProperty('--t' + (i + 1) + 'y', (y - free.y) + 'px'); });
+      if (pts) pts.forEach(([x, y], i) => { parts.turnDesk.style.setProperty('--t' + (i + 1) + 'x', (x - d.x) + 'px'); parts.turnDesk.style.setProperty('--t' + (i + 1) + 'y', (y - d.y) + 'px'); });
     }
     box(parts.cover, r.left, r.top, r.width, r.height);
     // 1px overlap, or a line of Gartic's purple notebook shows at the edge
@@ -162,14 +181,34 @@
     f.style.setProperty('--paper-b', r.bottom + 'px');
   }
 
+  // Classic: the way back sits under Gartic's tools, dressed like them, never on the paper.
+  // Narrow windows have no tools column: then it's an icon in Gartic's header, left of the clock.
+  let cornerLook = '';
   function placeCorner() {
-    const r = ps.fit.paperRect();
-    const psMode = s.get('mode') === 'ps';
-    parts.corner.replaceChildren(icon('classic'), psMode ? ps.t('corner.classic') : ps.t('corner.ps'));
-    parts.corner.title = psMode ? ps.t('corner.classic.note') : ps.t('corner.ps.note');
-    if (!r) return;
-    parts.corner.style.top = (r.top + 8) + 'px';
-    parts.corner.style.left = (r.right - parts.corner.offsetWidth - 8) + 'px';
+    const c = parts.corner;
+    if (c.classList.contains('hidden')) return;
+    const rect = (q) => { const e = document.querySelector(q); const b = e && e.getBoundingClientRect(); return b && b.width > 0 && b.height > 0 ? b : null; };
+    const tools = rect('.draw .tools > div'), bottom = rect('.draw .bottom'), clock = rect('.draw .time');
+    const H = document.documentElement.clientHeight;
+    const RING = 3, GAP = 14, TALL = 40;
+    const room = tools && (bottom && bottom.top > tools.bottom ? bottom.top : H) - tools.bottom - GAP - RING * 2;
+    const under = !!tools && room >= TALL;
+    const wide = under && tools.width >= 120;
+    const look = [ps.i18n.current(), under, wide].join();
+    if (look !== cornerLook) {
+      cornerLook = look;
+      c.replaceChildren(el('img', { class: 'logo', src: ps.logo, alt: '' }), wide ? el('span', null, ps.t('corner.ps')) : '');
+      c.title = ps.t('corner.ps.note');
+      c.setAttribute('aria-label', ps.t('corner.ps'));
+      c.classList.toggle('tight', !wide);
+    }
+    if (under) {
+      Object.assign(c.style, { left: tools.left + 'px', top: (tools.bottom + RING + GAP) + 'px', width: tools.width + 'px' });
+    } else if (clock) {
+      Object.assign(c.style, { left: (clock.left - TALL - 10) + 'px', top: (clock.top + (clock.height - TALL) / 2) + 'px', width: TALL + 'px' });
+    } else {
+      Object.assign(c.style, { left: (document.documentElement.clientWidth - TALL - 10) + 'px', top: '10px', width: TALL + 'px' });
+    }
   }
 
   // polled: Gartic changes screen, paper, tool or colour on its own. Each screen's part on its
@@ -183,7 +222,7 @@
   };
   function tick() {
     makeRoom();
-    const key = [ps.gartic.screen(), !!ps.gartic.book(), s.get('mode'), document.documentElement.clientWidth, document.documentElement.clientHeight, room.l, room.r].join('|');
+    const key = [ps.gartic.screen(), !!ps.gartic.book(), s.get('mode'), s.get('look'), document.documentElement.clientWidth, document.documentElement.clientHeight, room.l, room.r].join('|');
     if (key !== last) {
       if (last.split('|')[0] !== key.split('|')[0]) {
         ps.log.info('layout', 'Screen: ' + ps.gartic.screen());
@@ -197,6 +236,7 @@
     screens.album();
     screens.turns();
     screens.guests();
+    ps.lookChoice.tick();
     if (ps.gartic.book()) screens.draw();
   }
 
@@ -210,6 +250,7 @@
     ps.paperBar.tick();
     ps.brushes.tick();
     ps.layers.tick();
+    if (ps.garticScreen.on()) ps.garticScreen.update();
     const state = [ps.gartic.selectedTool(), ps.controls.colour(), ps.controls.size(), ps.controls.opacity()].join('|');
     if (state !== garticState) { garticState = state; ps.emit('gartic-changed'); }
   }
@@ -239,16 +280,35 @@
   }
 
   // at the end of our second bar: Garticverse's gear (its menu under it), then NataDeGallery's badge;
-  // the bar keeps that end free. Garticverse's naming card: on the desk, above our bottom bar.
+  // the bar keeps that end free. Gartic look: in the notebook's header, before our icons, which keeps
+  // that room free. Garticverse's naming card: on the desk, above our bottom bar.
   function placeGuests() {
     const root = document.documentElement.style;
     const put = (k, v) => { if (root.getPropertyValue(k) !== v) root.setProperty(k, v); };
     const f = ps.ui.frame();
-    const bar = [...f.querySelectorAll('.opts')].find((b) => b.offsetHeight > 0);
+    const gk = ps.garticScreen.on();
+    const bar = gk ? null : [...f.querySelectorAll('.opts')].find((b) => b.offsetHeight > 0);
     const gear = document.querySelector('button.gp-icon-btn:not([hidden])');
     const badge = document.getElementById('natadegallery-installed-indicator');
     let end = 0;
-    if (bar) {
+    const icons = gk && [...f.querySelectorAll('.gk-head-side.right > *')].find((x) => x.offsetWidth > 0);
+    if (icons) {
+      const r = icons.getBoundingClientRect(), W = document.documentElement.clientWidth;
+      let right = W - r.left + 8;
+      if (gear) {
+        const h = gear.offsetHeight || 42;
+        put('--ps-gear-top', Math.round(r.top + (r.height - h) / 2) + 'px');
+        put('--ps-gear-right', Math.round(right) + 'px');
+        put('--ps-gear-menu-top', Math.round(r.top + (r.height + h) / 2 + 6) + 'px');
+        right += (gear.offsetWidth || 42) + 8;
+        end += (gear.offsetWidth || 42) + 8;
+      }
+      if (badge && badge.style.display !== 'none') {
+        put('--ps-badge-top', Math.round(r.top + (r.height - (badge.offsetHeight || 20)) / 2) + 'px');
+        put('--ps-badge-right', Math.round(right) + 'px');
+        end += (badge.offsetWidth || 105) + 8;
+      }
+    } else if (bar) {
       const r = bar.getBoundingClientRect(), W = document.documentElement.clientWidth;
       let right = W - r.right + 10;
       if (gear) {
@@ -276,7 +336,7 @@
   }
 
   ps.on('settings', (k) => {
-    if (['mode', 'layout', 'compact', 'toolsOpen', 'toolsColumns', 'toolsOrder', 'toolsHidden', 'panelsOpen', 'panelsWidth', 'size', 'reference', '*'].includes(k)) {
+    if (['mode', 'look', 'layout', 'compact', 'toolsOpen', 'toolsColumns', 'toolsOrder', 'toolsHidden', 'panelsOpen', 'panelsWidth', 'size', 'reference', '*'].includes(k)) {
       if (k === 'mode') ps.log.info('layout', 'Mode: ' + s.get('mode'));
       requestAnimationFrame(() => arrange());
     }

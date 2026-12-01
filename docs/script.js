@@ -104,12 +104,12 @@ render(reduced ? 1 : 0);
 onScroll();
 
 
-// Themes. The Gartic tab only shows up once images/screen-gartic.png exists.
+// Looks. The Gartic tab only shows up once images/screen-gartic.png exists.
 const captions = {
   dark: 'Dark, the one it starts with.',
   light: 'Light, with the grid on.',
   folded: 'Folded: both panels tucked away, all paper.',
-  gartic: 'Gartic’s own colours.',
+  gartic: 'The Gartic look: Gartic’s own screen, with every tool inside. The first visit asks which one you want.',
 };
 const probe = new Image();
 probe.onload = () => { $('[data-theme=gartic]').hidden = false; };
@@ -120,7 +120,7 @@ $$('.theme-tabs button').forEach((b) => b.addEventListener('click', () => {
   $$('.theme-tabs button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
   $('#themeMat').dataset.theme = name;
   $('#themeImage').src = `images/screen-${name}.png`;
-  $('#themeImage').alt = `Ps On Gartic, ${name} theme`;
+  $('#themeImage').alt = name === 'gartic' ? 'Ps On Gartic in the Gartic look' : `Ps On Gartic, ${name} theme`;
   $('#themeCaption').textContent = captions[name];
 }));
 

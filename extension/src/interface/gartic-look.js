@@ -1,0 +1,534 @@
+// Gartic look (Settings › Gartic): the drawing screen dressed as Gartic's own, with every tool of
+// ours still there. Measures and colours are read from Gartic's page, its tool icons are glyphs of the
+// "ico" font its page loads, its pictures come from its own site: nothing of Gartic's is copied here.
+// Our own parts (the prompt, Done, the options, the colour, brush and layer sections, what's being
+// sent) move into Gartic's boxes while this look is on, and go back to their place when it's off.
+// Styles: interface/gartic-styles.js. Placed by interface/layout.js.
+
+(() => {
+  const ps = window.PsOnGartic;
+  const { el, icon } = ps.ui;
+  const s = ps.settings;
+
+  ps.garticLook = () => s.get('look') === 'gartic';
+
+  // Gartic's tools box: [its tool, its glyph, our id for the key and the name]
+  const BOX = [
+    ['pen', '', 'pen'], ['ers', '', 'ers'],
+    ['reb', '', 'rect'], ['ellb', '', 'ellipse'],
+    ['rec', '', 'rect'], ['ell', '', 'ellipse'],
+    ['lin', '', 'lin'], ['fil', '', 'fil'],
+  ];
+  const GLYPH = { undo: '', redo: '', dropper: '' };
+  const FILLED = { rec: true, ell: true };
+  // ours, behind +
+  const MORE = ['curve', 'shapes', 'lasso', 'gradient', 'shift', 'select', 'ghost', 'symmetry', 'snap'];
+  const MODES = { curve: 'curve', shapes: 'shapes', lasso: 'lasso', gradient: 'gradient', shift: 'move', select: 'copy', ghost: 'ghost' };
+
+  let root = null;
+  const p = {};
+  const tools = {};   // Gartic's tool -> button
+  const more = {};    // our tool -> button in the + window
+  let swatchKey = '';
+  let k = 1;          // scale of everything, from the window's height
+  let geo = null;     // where things go: arrange() works it out, place() follows the paper
+
+  // ----- our parts, lent to Gartic's boxes -----
+
+  const homes = new Map(); // node -> [parent, next sibling]
+  function borrow(node, into) {
+    if (!node || !into) return;
+    if (!homes.has(node)) homes.set(node, [node.parentNode, node.nextSibling]);
+    if (node.parentNode !== into) into.append(node);
+  }
+  function giveBack(node) {
+    const h = homes.get(node);
+    if (!h) return;
+    homes.delete(node);
+    const [parent, next] = h;
+    if (!parent) { node.remove(); return; }
+    parent.insertBefore(node, next && next.parentNode === parent ? next : null);
+  }
+  // last lent first, so each finds the sibling it went back before
+  const giveAllBack = () => { closePop(); for (const node of [...homes.keys()].reverse()) giveBack(node); };
+
+  // Gartic's own font for its icons; ours when its page hasn't got it
+  let glyphs = null;
+  function hasGlyphs() {
+    if (glyphs) return true;
+    const face = document.fonts && [...document.fonts].find((f) => f.family.replace(/["']/g, '') === 'ico');
+    glyphs = !!face && face.status !== 'error';
+    return glyphs;
+  }
+  const mark = (glyph, ours) => (hasGlyphs() ? el('i', { class: 'gk-glyph', 'aria-hidden': 'true' }, glyph) : icon(ours));
+
+  const keyOf = (id) => (s.get('toolKeysShown') ? ps.keys.of(id) : null);
+  const badge = (id) => { const key = keyOf(id); return key ? el('span', { class: 'gk-key', 'aria-hidden': 'true' }, key.length > 1 ? key.slice(-1) : key) : null; };
+  const named = (id, label) => { const key = ps.keys.of(id); return key ? label + ' (' + key + ')' : label; };
+
+  // ----- building -----
+
+  function toolButton(cls, glyph, id) {
+    const label = ps.t('tool.' + id) + (FILLED[cls] ? ' · ' + ps.t('shapes.filled') : '');
+    const b = el('button', { class: 'gk-tool', 'data-tool': cls, 'data-id': id, title: named(id, label), 'aria-label': label,
+      onclick: () => pickGartic(cls, b) }, mark(glyph, FILLED[cls] ? 'filled' : id), badge(id));
+    tools[cls] = b;
+    return b;
+  }
+
+  function build() {
+    homes.clear();
+    for (const o of [tools, more]) for (const key of Object.keys(o)) delete o[key];
+    swatchKey = '';
+    glyphs = null;
+
+    // top left: the turn, who has finished, what's being sent
+    p.step = el('div', { class: 'gk-step' });
+    p.ready = el('div', { class: 'gk-ready hidden', title: ps.t('bar.ready.note') }, el('span', { class: 'gk-ready-icon' }, icon('check')), p.readyText = el('b'));
+    p.sent = el('div', { class: 'gk-sent' });
+    p.counter = el('div', { class: 'gk-counter' }, p.step, p.ready, p.sent);
+
+    // top right: Gartic's clock, or its padlock and the time gone by
+    p.pie = el('i', { class: 'gk-pie' });
+    p.time = el('p', { class: 'gk-time' });
+    p.clock = el('div', { class: 'gk-clock', title: ps.t('bar.timeLeft') }, el('div', { class: 'gk-dial' }, p.pie), p.time);
+
+    // the notebook: its header (our prompt in it), its rings, the paper's edge and the pages under it
+    p.download = el('button', { class: 'gk-icon', title: ps.t('gk.download'), 'aria-label': ps.t('gk.download'), onclick: download }, icon('save'));
+    p.settings = el('button', { class: 'gk-icon', title: ps.t('settings.title'), 'aria-label': ps.t('settings.title'), onclick: () => ps.settingsWindow.open() }, icon('settings'));
+    p.sound = ps.ui.soundButton(() => { const b = document.querySelector('.draw .sound'); if (b) b.click(); }, () => ps.lobby.stateOf(document.querySelector('.draw .sound')));
+    p.sound.className = 'gk-icon';
+    p.headLeft = el('div', { class: 'gk-head-side' }, p.download);
+    p.headRight = el('div', { class: 'gk-head-side right' }, p.sound, p.settings);
+    p.promptSlot = el('div', { class: 'gk-prompt' });
+    p.title = el('div', { class: 'gk-title hidden' });
+    p.head = el('div', { class: 'gk-head' }, p.headLeft, el('div', { class: 'gk-center' }, p.title, p.promptSlot), p.headRight);
+    p.book = el('div', { class: 'gk-book' }, p.head, el('div', { class: 'gk-pages', 'aria-hidden': 'true' }));
+    p.rings = el('div', { class: 'gk-rings', 'aria-hidden': 'true' });
+
+    // left: the palette, then the paper's view
+    p.palettes = el('button', { class: 'gk-palettes', title: ps.t('palette.title'), onclick: (e) => { e.stopPropagation(); ps.sidePanel.paletteList(p.palettes); } }, ps.t('gk.palettes'));
+    p.swatches = el('div', { class: 'gk-swatches' });
+    p.now = el('button', { class: 'gk-now', title: ps.t('gk.colour'), 'aria-label': ps.t('gk.colour'), onclick: () => togglePop('colour', p.now) });
+    p.colours = el('div', { class: 'gk-box gk-colours', role: 'group', 'aria-label': ps.t('colour.title') }, p.palettes, p.swatches, el('hr'), p.now);
+
+    const viewButton = (id, ic, label, go) => (p[id] = el('button', { class: 'gk-tool small', title: label, 'aria-label': label, onclick: go }, icon(ic)));
+    p.levels = el('button', { class: 'gk-levels', title: ps.t('gk.view.reset'), onclick: () => { ps.zoom.whole(); ps.rotate.reset(); } });
+    p.view = el('div', { class: 'gk-box gk-view', role: 'group', 'aria-label': ps.t('gk.view') },
+      viewButton('zoomOut', 'zoomOut', ps.t('zoom.out'), () => ps.zoom.zoomOut()), viewButton('zoomIn', 'zoomIn', ps.t('zoom.in'), () => ps.zoom.zoomIn()),
+      viewButton('turnLeft', 'turnLeft', ps.t('turn.left'), () => ps.rotate.by(-15)), viewButton('turnRight', 'turnRight', ps.t('turn.right'), () => ps.rotate.by(15)),
+      viewButton('grid', 'grid', ps.t('paper.grid'), () => s.set('grid', !s.get('grid'))),
+      viewButton('reference', 'picture', ps.t('paper.reference'), () => { const ref = s.get('reference'); s.set('reference', { ...ref, open: !ref.open }); }),
+      p.levels);
+    p.left = el('div', { class: 'gk-col' }, p.colours, p.view);
+
+    // right: Gartic's tools, then ours
+    p.more = el('button', { class: 'gk-tool', title: ps.t('gk.more'), 'aria-label': ps.t('gk.more'), onclick: () => togglePop('more', p.more) }, icon('plus'));
+    p.tools = el('div', { class: 'gk-box gk-tools', role: 'group', 'aria-label': ps.t('tools.title') },
+      BOX.map(([cls, glyph, id]) => toolButton(cls, glyph, id)),
+      el('button', { class: 'gk-tool', title: ps.t('paper.undo'), 'aria-label': ps.t('paper.undo'), onclick: () => ps.controls.undo() }, mark(GLYPH.undo, 'undo')),
+      el('button', { class: 'gk-tool', title: ps.t('paper.redo'), 'aria-label': ps.t('paper.redo'), onclick: () => ps.controls.redo() }, mark(GLYPH.redo, 'redo')),
+      tools.dropper = el('button', { class: 'gk-tool', 'data-id': 'dropper', title: named('dropper', ps.t('colour.dropper')), 'aria-label': ps.t('colour.dropper'), onclick: () => ps.toolsPanel.run('dropper') }, mark(GLYPH.dropper, 'dropper'), badge('dropper')),
+      p.more);
+    const wide = (ic, text, go, title) => el('button', { class: 'gk-wide', title: title || text, onclick: go }, icon(ic), el('span', null, text));
+    p.layersButton = wide('layers', ps.t('layer.title'), () => togglePop('layers', p.layersButton), ps.t('layer.note'));
+    p.layersCount = el('b', { class: 'gk-count hidden' });
+    p.layersButton.append(p.layersCount);
+    p.kept = wide('album', ps.t('gk.thisGame'), () => ps.gallery.open(), ps.t('keep.note'));
+    p.keptCount = el('b', { class: 'gk-count hidden' });
+    p.kept.append(p.keptCount);
+    p.extras = el('div', { class: 'gk-box gk-extras' }, p.layersButton, p.kept,
+      wide('classic', ps.t('corner.classic'), () => s.set('mode', 'classic'), ps.t('corner.classic.note')));
+    p.right = el('div', { class: 'gk-col' }, p.tools, p.extras);
+
+    // under the notebook: Gartic's sizes and opacity, and Done
+    p.sizes = el('div', { class: 'gk-sizes', role: 'group', 'aria-label': ps.t('size.title') },
+      ps.gartic.SIZES.map((n, i) => el('button', { class: 'gk-size', 'data-size': String(n), style: '--dot: ' + (i + 1), title: ps.t('size.title') + ': ' + n, 'aria-label': ps.t('size.title') + ' ' + n, onclick: () => ps.controls.setSize(n) })));
+    p.opacity = el('input', { type: 'range', min: '1', max: '10', class: 'gk-opacity', 'aria-label': ps.t('opacity.title'),
+      oninput: (e) => { paint(e.target); ps.controls.setOpacity(+e.target.value); } });
+    p.options = el('div', { class: 'gk-box gk-options' },
+      p.sizes,
+      el('div', { class: 'gk-op' }, el('i', { class: 'gk-op-lo', 'aria-hidden': 'true' }), p.opacity, el('i', { class: 'gk-op-hi', 'aria-hidden': 'true' })));
+    p.doneSlot = el('div', { class: 'gk-done' });
+    p.bottom = el('div', { class: 'gk-bottom' }, p.options, p.doneSlot);
+
+    // the window next to a button: a tool's options, the colour, the layers, our tools
+    p.popTitle = el('h2');
+    p.popBody = el('div', { class: 'gk-pop-body' });
+    p.pop = el('div', { class: 'gk-pop hidden', role: 'dialog' }, p.popTitle, p.popBody);
+
+    root = el('div', { class: 'gk hidden' },
+      el('div', { class: 'gk-frame', 'aria-hidden': 'true' }),
+      p.counter, p.clock, p.book, p.rings, p.left, p.right, p.bottom, p.pop);
+    return root;
+  }
+
+  const paint = (range) => range.style.setProperty('--v', (range.value - range.min) / (range.max - range.min));
+
+  function download() {
+    const b = document.querySelector('.draw button.download');
+    if (b) b.click();
+    else ps.log.warn('gartic-look', 'Gartic\'s download button is not on the page');
+  }
+
+  // ----- tools -----
+
+  function pickGartic(cls, button) {
+    if (button.disabled) return;
+    if (ps.pen.mode() !== 'draw') ps.pen.setMode('draw');
+    if (cls in { reb: 1, ellb: 1, rec: 1, ell: 1 }) {
+      const filled = !!FILLED[cls];
+      if (!!s.get('filledShapes') !== filled) s.set('filledShapes', filled);
+      ps.controls.tool(cls);
+    } else ps.toolsPanel.run(cls);
+    setTimeout(update, 80);
+    const open = pop && pop.kind === 'tool' && pop.anchor === button;
+    if (open) closePop(); else showPop('tool', button);
+  }
+
+  function pickMore(id) {
+    ps.toolsPanel.run(id);
+    setTimeout(() => { update(); if (pop && pop.kind === 'more') fillPop(); }, 80);
+  }
+
+  // ours the pen is in: the + button shows it
+  function ourTool() {
+    const mode = ps.pen.mode();
+    return Object.keys(MODES).find((id) => MODES[id] === mode) || null;
+  }
+
+  // ----- the window next to a button -----
+
+  let pop = null; // { kind, anchor }
+
+  function togglePop(kind, anchor) {
+    if (pop && pop.kind === kind) { closePop(); return; }
+    showPop(kind, anchor);
+  }
+
+  function showPop(kind, anchor) {
+    closePop();
+    pop = { kind, anchor };
+    anchor.classList.add('open');
+    fillPop();
+    p.popTitle.classList.toggle('hidden', kind === 'colour' || kind === 'layers');
+    p.pop.classList.remove('hidden');
+    placePop();
+  }
+
+  function fillPop() {
+    if (!pop) return;
+    const sec = ps.sidePanel.sections();
+    const opts = ps.optionsBar.node();
+    for (const node of [sec.colour, sec.brushes, sec.layers, sec.animation, opts]) if (node && node.parentNode === p.popBody) giveBack(node);
+    p.popBody.replaceChildren();
+    if (pop.kind === 'tool') {
+      const now = ps.gartic.selectedTool() || 'pen';
+      p.popTitle.textContent = ps.t('tool.' + ps.toolsPanel.current());
+      if (now === 'pen' && ps.pen.mode() === 'draw') borrow(sec.brushes, p.popBody);
+      borrow(opts, p.popBody);
+    } else if (pop.kind === 'more') {
+      p.popTitle.textContent = ps.t('gk.more');
+      p.popBody.append(el('div', { class: 'gk-more' }, MORE.filter((id) => !(s.get('toolsHidden') || []).includes(id)).map((id) => {
+        const b = el('button', { class: 'gk-tool', 'data-id': id, title: named(id, ps.toolsPanel.label(id)), 'aria-label': ps.toolsPanel.label(id), onclick: () => pickMore(id) }, icon(id), badge(id));
+        more[id] = b;
+        return b;
+      })));
+      if (ourTool()) borrow(opts, p.popBody);
+    } else if (pop.kind === 'colour') {
+      p.popTitle.textContent = ps.t('colour.title');
+      sec.colour.dataset.gk = 'colour';
+      borrow(sec.colour, p.popBody);
+    } else if (pop.kind === 'layers') {
+      p.popTitle.textContent = ps.t('layer.title');
+      if (sec.animation) borrow(sec.animation, p.popBody);
+      borrow(sec.layers, p.popBody);
+    }
+    update();
+    // the brushes' strokes are drawn at the width they're shown: once they're in the window
+    requestAnimationFrame(() => ps.sidePanel.update());
+  }
+
+  function placePop() {
+    if (!pop) return;
+    const W = document.documentElement.clientWidth, H = document.documentElement.clientHeight;
+    // beside the button's whole box, at the button's height
+    const a = pop.anchor.getBoundingClientRect();
+    const side = (pop.anchor.closest('.gk-box') || pop.anchor).getBoundingClientRect();
+    const box = p.pop.getBoundingClientRect();
+    const gap = 16 * k;
+    const toLeft = a.left + a.width / 2 > W / 2;
+    const left = toLeft ? side.left - gap - box.width : side.right + gap;
+    const top = Math.max(10, Math.min(H - box.height - 10, a.top - 12 * k));
+    p.pop.style.left = Math.max(10, Math.min(W - box.width - 10, left)) + 'px';
+    p.pop.style.top = top + 'px';
+  }
+
+  function closePop() {
+    if (!pop) return;
+    pop.anchor.classList.remove('open');
+    const sec = ps.sidePanel.sections();
+    for (const node of [sec.colour, sec.brushes, sec.layers, sec.animation, ps.optionsBar.node()]) if (node && node.parentNode === p.popBody) giveBack(node);
+    p.popBody.replaceChildren();
+    p.pop.classList.add('hidden');
+    pop = null;
+  }
+
+  // a press anywhere else closes it, the paper included (and the line still starts); lists opened
+  // from inside it (a picker, the palettes) are part of it
+  document.addEventListener('pointerdown', (e) => {
+    if (!pop) return;
+    const path = e.composedPath();
+    if (path.includes(p.pop) || path.includes(pop.anchor)) return;
+    if (path.some((n) => n.classList && (n.classList.contains('pick-list') || n.classList.contains('window')))) return;
+    closePop();
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (pop && e.key === 'Escape' && !ps.elsewhere(e)) { e.stopPropagation(); closePop(); }
+  }, true);
+
+  // ----- where things go -----
+
+  const on = () => !!root && !root.classList.contains('hidden');
+
+  // the paper's room, given the window: the columns, the notebook's header and the bottom row around it
+  function arrange(W, H, room) {
+    k = Math.max(0.68, Math.min(1.3, H / 900));
+    root.style.setProperty('--k', k);
+    const pad = 16 * k, gap = 24 * k, ring = 3 * k;
+    const col = 132 * k;
+    const head = 86 * k, side = 8 * k, pages = 26 * k, rings = 22 * k;
+    const bottom = 66 * k, under = 14 * k;
+    const leftX = room.l + pad + ring, rightX = W - room.r - pad - ring - col;
+    const x0 = leftX + col + ring + gap, x1 = rightX - ring - gap;
+    const top = pad + rings;
+    const yEnd = H - pad - bottom - under;
+    geo = { W, H, pad, col, head, side, pages, under, leftX, rightX, top, bottom, room };
+    const area = { x: x0 + side, y: top + head, w: Math.max(80, x1 - x0 - side * 2), h: Math.max(60, yEnd - pages - top - head) };
+    geo.area = area;
+
+    Object.assign(p.counter.style, { left: leftX + 'px', top: pad + 'px', width: col + 'px' });
+    Object.assign(p.clock.style, { left: rightX + 'px', top: pad + 'px', width: col + 'px' });
+    // under the turn and the clock, and what's being sent under the turn
+    const colTop = pad + 150 * k;
+    for (const [c, x] of [[p.left, leftX], [p.right, rightX]]) Object.assign(c.style, { left: x + 'px', top: colTop + 'px', width: col + 'px', height: Math.max(100, H - pad - colTop) + 'px' });
+    const frame = root.querySelector('.gk-frame');
+    Object.assign(frame.style, { left: (room.l + pad / 2) + 'px', top: (pad / 2) + 'px', width: (W - room.l - room.r - pad) + 'px', height: (H - pad) + 'px' });
+    return area;
+  }
+
+  // the notebook round the paper as it really is, the bottom row under it
+  function place(r) {
+    if (!geo || !r || !on()) return;
+    const g = geo;
+    const box = (node, x, y, w, h) => Object.assign(node.style, { left: x + 'px', top: y + 'px', width: Math.max(0, w) + 'px', height: Math.max(0, h) + 'px' });
+    const straight = ps.rotate.angle() ? ps.rotate.layoutRect(ps.gartic.core()) : r;
+    // turned, the paper fits inside the room the notebook had for it
+    const a = ps.rotate.angle() ? g.area : { x: straight.left, y: straight.top, w: straight.width, h: straight.height };
+    const x = a.x - g.side, y = a.y - g.head, w = a.w + g.side * 2, h = g.head + a.h + g.pages;
+    box(p.book, x, y, w, h);
+    p.book.style.setProperty('--paper-h', a.h + 'px');
+    const rw = Math.min(w * 0.67, 560 * k);
+    box(p.rings, x + (w - rw) / 2, y - 20 * k, rw, 59 * k);
+    const by = Math.min(g.H - g.pad - g.bottom, y + h + g.under);
+    box(p.bottom, x, by, w, g.bottom);
+    geo.book = { x, y, w, h };
+    if (pop) placePop();
+  }
+
+  // where the turned paper's corners show: inside the notebook only
+  const inside = () => (geo && geo.book ? { x: geo.book.x + geo.side, y: geo.book.y + geo.head, w: geo.book.w - geo.side * 2, h: geo.book.h - geo.head - geo.pages } : null);
+
+  function show(yes) {
+    if (!root) return;
+    root.classList.toggle('hidden', !yes);
+    const f = ps.ui.frame();
+    if (f) f.classList.toggle('gk-on', yes);
+    if (!yes) {
+      const had = homes.size;
+      giveAllBack();
+      // Done back in our own words
+      const done = ps.topBar.parts().done;
+      if (had && done) { delete done.dataset.state; ps.topBar.update(); }
+      return;
+    }
+    const top = ps.topBar.parts();
+    borrow(top.prompt, p.promptSlot);
+    borrow(top.intro, p.headLeft);
+    borrow(top.sign, p.headLeft);
+    borrow(top.done, p.doneSlot);
+    borrow(ps.paperBar.sending(), p.sent);
+    colours();
+    update();
+  }
+
+  // ----- what changes -----
+
+  const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+  const showIf = (node, yes) => node.classList.toggle('hidden', !yes);
+  const hms = (ms) => { const n = Math.floor(ms / 1000), h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, sec = n % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(sec).padStart(2, '0'); };
+  const mmss = (ms) => { const n = Math.ceil(ms / 1000); return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); };
+
+  function update() {
+    if (!on()) return;
+    // Gartic's header: its title (h4) over the sentence to draw (h3), or only the title
+    const h3 = document.querySelector('.draw .header h3'), h4 = document.querySelector('.draw .header h4');
+    const two = !!(h3 && h4 && h3.textContent.trim() && h4.textContent.trim());
+    showIf(p.title, two);
+    if (two) put(p.title, h4.textContent.trim());
+    p.head.classList.toggle('two', two);
+    gartics();
+
+    // the turn as Gartic writes it ("1/3"), who has finished
+    put(p.step, ps.gartic.stepText() || '');
+    const r = ps.topBar.readyNow();
+    showIf(p.ready, !!(r && r.of > 1));
+    if (r && r.of > 1) put(p.readyText, r.n + '/' + r.of);
+
+    // the clock: a pie that empties, or the padlock and the time gone by
+    const t = ps.gartic.time();
+    const gone = t ? null : ps.gartic.elapsed();
+    p.clock.classList.toggle('lock', !t);
+    p.pie.style.setProperty('--left', t ? (t.left / t.total).toFixed(3) : 0);
+    put(p.time, t ? mmss(t.left) : gone !== null ? hms(gone) : '');
+    p.clock.title = t ? ps.t('bar.timeLeft') : ps.t('bar.gone.note');
+
+    // tools: Gartic's picked one, or ours on +
+    const now = ps.gartic.selectedTool() || 'pen';
+    const ours = ourTool();
+    const missing = { fil: !ps.gartic.toolButton('fil') && !!ps.gartic.book(), rec: !ps.gartic.toolButton('rec') && !!ps.gartic.book(), ell: !ps.gartic.toolButton('ell') && !!ps.gartic.book() };
+    for (const [cls, b] of Object.entries(tools)) {
+      if (cls === 'dropper') continue;
+      const off = !!missing[cls];
+      if (b.disabled !== off) b.disabled = off;
+      b.classList.toggle('on', !ours && now === cls && !off);
+    }
+    p.more.classList.toggle('on', !!ours);
+    const moreIcon = ours || 'plus';
+    if (p.more.dataset.icon !== moreIcon) { p.more.dataset.icon = moreIcon; p.more.replaceChildren(icon(moreIcon)); }
+    for (const [id, b] of Object.entries(more)) {
+      const st = id === 'symmetry' ? !!ps.pen.settings.sym : id === 'snap' ? !!s.get('perfectShapes') : ours === id;
+      b.classList.toggle('on', st);
+      b.setAttribute('aria-pressed', String(st));
+    }
+
+    // colours: the palette in use, the one picked
+    const colour = ps.controls.colour();
+    const list = ps.palettes.current(ps.sidePanel.FALLBACK).c;
+    if (list.join() !== swatchKey) {
+      swatchKey = list.join();
+      p.swatches.replaceChildren(...list.map((c) => el('button', { class: 'gk-swatch', style: { background: c }, title: c, 'aria-label': c, 'data-colour': c, onclick: () => ps.controls.setColour(c) })));
+      put(p.palettes, ps.t('gk.palettes'));
+    }
+    for (const b of p.swatches.children) b.classList.toggle('on', b.dataset.colour.toLowerCase() === String(colour).toLowerCase());
+    p.now.style.background = colour;
+
+    // sizes and opacity
+    const size = ps.controls.size();
+    for (const b of p.sizes.children) b.classList.toggle('on', +b.dataset.size === size);
+    const root2 = ps.ui.host() && ps.ui.host().shadowRoot;
+    if (!root2 || root2.activeElement !== p.opacity) { p.opacity.value = String(ps.controls.opacity()); paint(p.opacity); }
+    p.opacity.disabled = now === 'ers';
+
+    // the paper's view
+    const z = ps.zoom.level(), angle = ps.rotate.angle();
+    p.zoomOut.disabled = z <= 1;
+    p.zoomIn.disabled = z >= 3;
+    p.grid.classList.toggle('on', !!s.get('grid'));
+    p.reference.classList.toggle('on', !!s.get('reference').open);
+    p.turnLeft.classList.toggle('on', !!angle);
+    p.turnRight.classList.toggle('on', !!angle);
+    put(p.levels, Math.round(z * 100) + '% · ' + angle + '°');
+    p.levels.classList.toggle('on', z > 1 || !!angle);
+
+    // layers waiting to go out
+    const waiting = ps.layers.waiting();
+    showIf(p.layersCount, !!waiting);
+    if (waiting) put(p.layersCount, String(waiting));
+    const kept = ps.keep.all().length;
+    showIf(p.keptCount, !!kept);
+    if (kept) put(p.keptCount, String(kept));
+    p.sound.sync();
+    p.sound.classList.toggle('hidden', !document.querySelector('.draw .sound'));
+    p.download.classList.toggle('hidden', !document.querySelector('.draw button.download'));
+  }
+
+  // Done in Gartic's words and with its icon, taken from its own button while it says Done
+  function gartics() {
+    const done = ps.topBar.parts().done, theirs = ps.gartic.doneButton();
+    if (!done || !theirs || done.dataset.state !== 'done') return;
+    const label = (theirs.textContent || '').trim();
+    const span = done.querySelector('span');
+    if (label && span && span.textContent !== label) span.textContent = label;
+    const svg = theirs.querySelector('svg');
+    if (svg && !done.querySelector('.gk-their-icon')) {
+      const mine = done.querySelector('svg.icon');
+      const copy = svg.cloneNode(true);
+      copy.classList.add('gk-their-icon');
+      if (mine) mine.replaceWith(copy);
+    }
+  }
+
+  // ----- a theme's colours on Gartic's shapes -----
+
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16) || 0);
+  const mix = (a, b, f) => { const x = rgb(a), y = rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * f).toString(16).padStart(2, '0')).join(''); };
+  const alpha = (h, pct) => String(h).slice(0, 7) + Math.round(Math.max(0, Math.min(100, pct)) * 2.55).toString(16).padStart(2, '0');
+
+  // the built-in themes keep Gartic's own colours; one of yours paints its boxes, notebook and desk
+  function colours() {
+    if (!root) return;
+    const t = ps.themes.resolve(s.get('theme'));
+    const st = root.style;
+    const VARS = ['--gk-desk', '--gk-box', '--gk-edge', '--gk-ring', '--gk-glyph', '--gk-text', '--gk-book', '--gk-head', '--gk-head-edge', '--gk-prompt', '--gk-stroke'];
+    for (const v of VARS) st.removeProperty(v);
+    root.classList.toggle('themed', !!t.theme);
+    const f = ps.ui.frame();
+    if (f) f.classList.toggle('gk-themed', !!t.theme);
+    if (f) f.style.removeProperty('--gk-inside');
+    if (!t.theme) return;
+    const c = { ...t.vars, ...(t.theme.c || {}) };
+    const T = { mix, alpha };
+    st.setProperty('--gk-desk', c.desk);
+    st.setProperty('--gk-box', T.alpha(c.panel, 60));
+    st.setProperty('--gk-edge', T.mix(c.panel, c.text, 0.4));
+    st.setProperty('--gk-ring', T.alpha(T.mix(c.panel, '#000000', 0.35), 60));
+    st.setProperty('--gk-glyph', T.alpha(c.text, 60));
+    st.setProperty('--gk-text', c.text);
+    st.setProperty('--gk-book', T.mix(c.bar, '#000000', 0.3));
+    st.setProperty('--gk-head', c.bar);
+    st.setProperty('--gk-head-edge', T.mix(c.bar, '#ffffff', 0.15));
+    st.setProperty('--gk-prompt', c.strong);
+    st.setProperty('--gk-stroke', T.mix(c.bar, '#000000', 0.6));
+    if (f) { f.style.setProperty('--gk-desk-colour', c.desk); f.style.setProperty('--gk-inside', T.mix(c.bar, '#000000', 0.3)); }
+  }
+
+  ps.on('gartic-changed', () => { update(); if (pop && pop.kind === 'tool') fillPop(); });
+  ps.on('pen', update);
+  ps.on('zoom', update);
+  ps.on('rotate', update);
+  ps.on('layers', update);
+  ps.on('kept', update);
+  ps.on('ready', update);
+  // a key's letter in the corner of each tool, as in Settings › Tools and keys
+  function keyBadges() {
+    if (!root) return;
+    for (const b of root.querySelectorAll('.gk-tool[data-id]')) {
+      const old = b.querySelector('.gk-key');
+      if (old) old.remove();
+      const n = badge(b.dataset.id);
+      if (n) b.append(n);
+      const label = b.getAttribute('aria-label');
+      b.title = named(b.dataset.id, label);
+    }
+  }
+
+  ps.on('settings', (k2) => {
+    if (['theme', 'customThemes', '*'].includes(k2)) colours();
+    if (['toolKeysShown', 'keys', '*'].includes(k2)) keyBadges();
+    if (pop && pop.kind === 'more' && ['toolsHidden', 'perfectShapes', '*'].includes(k2)) fillPop();
+    update();
+  });
+
+  ps.garticScreen = { build, arrange, place, show, update, inside, on, close: closePop, popOpen: () => (pop ? pop.kind : null) };
+})();
