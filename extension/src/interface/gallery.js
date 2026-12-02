@@ -89,11 +89,12 @@
     bar.classList.toggle('hidden', !show);
     if (!show) return;
     const copied = el('span', { class: 'muted' });
-    bar.replaceChildren(
+    // replaceChildren writes a null as the word "null"
+    bar.replaceChildren(...[
       now ? el('button', { class: 'btn', onclick: () => ps.keep.save(now) }, icon('save'), ps.t('keep.saveThis')) : null,
       now ? el('button', { class: 'btn', onclick: async () => { copied.textContent = (await ps.keep.copy(now)) ? ps.t('keep.copied') : ''; } }, icon('copy'), ps.t('keep.copy')) : null,
       now ? copied : null,
-      el('button', { class: 'btn', onclick: open }, icon('album'), ps.t('keep.button', { n: all.length })));
+      el('button', { class: 'btn', onclick: open }, icon('album'), ps.t('keep.button', { n: all.length }))].filter(Boolean));
   }
 
   ps.on('kept', update);

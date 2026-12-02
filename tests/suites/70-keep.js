@@ -165,3 +165,21 @@ module.exports['a new game: This game starts empty, and the drawing to describe 
   t.eq(r.missed, [0, 255, 0], 'a game whose start was missed: still the one on screen');
   t.eq(r.down, ['255,255,0'], 'a lower turn number: a new game, the old drawings go');
 };
+
+// Gartic's own album (the Gartic look, or ours off): only the This game button, no stray "null"
+module.exports['Gartic\'s own album: the bar has This game only, nothing else written'] = async (t) => {
+  const g = t.page(await open());
+  await g.ps(async (setup) => {
+    new Function('return ' + setup)()();
+    const hear = (m) => window.__ws.dispatchEvent(new MessageEvent('message', { data: m }));
+    hear('42[2,11,' + JSON.stringify({ turnNum: 1, screen: 3, previous: { data: [[1, 3, ['#000000', 12, 10], 50, 50, 300, 300]] } }) + ']');
+  }, '(' + connect.toString() + ')');
+  await g.page.waitForTimeout(400);
+  const text = await g.ps(() => {
+    PsOnGartic.gartic.screen = () => 'book';
+    PsOnGartic.albumScreen.on = () => false;
+    PsOnGartic.gallery.update();
+    return document.querySelector('ps-on-gartic').shadowRoot.querySelector('.keeper').innerText;
+  });
+  t.eq(text.trim(), 'This game (1)', 'just the button');
+};

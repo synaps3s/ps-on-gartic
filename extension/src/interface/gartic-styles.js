@@ -155,13 +155,22 @@ window.PsOnGartic.styles.garticLook = `
     font-size: calc(var(--k) * 11px); letter-spacing: .08em;
   }
   .gk-palettes:hover { color: #ffffff; border-color: #ffffff; }
+  /* the whole palette at once: gartic-look.js works out the columns and the swatch (--sw) */
+  .gk-swatches, .gk-marks {
+    display: grid; grid-template-columns: repeat(var(--sw-cols, 5), var(--sw, calc(var(--k) * 19px))); justify-content: space-between; gap: var(--sw-gap, 3px);
+    min-height: 0; padding: calc(var(--k) * 3px); margin: calc(var(--k) * -3px);
+  }
   .gk-swatches {
-    display: grid; grid-template-columns: repeat(3, calc(var(--k) * 28px)); justify-content: space-between; gap: calc(var(--k) * 7px) calc(var(--k) * 5px);
-    min-height: 0; max-height: calc(var(--k) * 252px); overflow-y: auto; padding: calc(var(--k) * 3px); margin: calc(var(--k) * -3px);
+    max-height: var(--sw-room, none); overflow-y: auto;
     scrollbar-width: thin; scrollbar-color: rgba(255, 142, 175, .5) transparent;
   }
-  .gk-swatch { width: calc(var(--k) * 28px); height: calc(var(--k) * 29px); padding: 0; border: calc(var(--k) * 2px) solid rgb(67, 17, 31); border-radius: calc(var(--k) * 5px); }
-  .gk-swatch.on { box-shadow: 0 0 0 calc(var(--k) * 2px) #ffffff; }
+  .gk-marks.hidden, .gk-colours hr.hidden { display: none; }
+  .gk-swatch {
+    position: relative; width: var(--sw, calc(var(--k) * 19px)); height: var(--sw, calc(var(--k) * 19px)); padding: 0;
+    border: max(1px, calc(var(--k) * 1.5px)) solid rgb(67, 17, 31); border-radius: calc(var(--k) * 3px);
+  }
+  .gk-swatch:hover { z-index: 1; border-color: #ffffff; }
+  .gk-swatch.on { z-index: 2; box-shadow: 0 0 0 calc(var(--k) * 2px) #ffffff; }
   .gk-colours hr { width: 100%; border: 0; border-top: calc(var(--k) * 2px) solid rgba(255, 142, 175, .6); margin: calc(var(--k) * 9px) 0; }
   .gk-now { height: calc(var(--k) * 52px); padding: 0; border: calc(var(--k) * 2px) solid rgb(67, 17, 31); border-radius: calc(var(--k) * 5px); box-shadow: inset 0 0 0 calc(var(--k) * 2px) rgba(255, 255, 255, .15); }
   .gk-now.open { box-shadow: 0 0 0 calc(var(--k) * 2px) #ffffff; }

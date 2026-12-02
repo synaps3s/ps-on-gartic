@@ -36,7 +36,7 @@
       }, icon(x.icon), ps.t(x.title))),
       el('div', { class: 'nav-foot' }, ps.name + ' ' + ps.version));
     const content = el('div', { class: 'settings-body' });
-    content.append(...[].concat(section.build(form, () => win && win.refresh())));
+    content.append(...[].concat(section.build(form, () => win && win.refresh())).filter((x) => x !== null && x !== undefined && x !== false));
     return el('div', { class: 'settings' }, nav, content);
   }
 

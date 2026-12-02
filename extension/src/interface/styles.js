@@ -536,6 +536,15 @@ window.PsOnGartic.styles = {
     .corner .logo { width: 22px; height: 22px; border-radius: 5px; flex: none; }
     .album-back, .mod-back { left: 50%; bottom: 8px; transform: translateX(-50%); }
 
+    /* Settings where no screen of ours has its button (layout.js placeGear) */
+    .gear-dock {
+      position: absolute; left: 16px; bottom: 16px; height: 46px; display: flex; align-items: center; gap: 7px; padding: 0 11px;
+      background: var(--bar); color: var(--text); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 30px -12px rgba(0,0,0,.6);
+    }
+    .gear-dock .logo { width: 24px; height: 24px; border-radius: 5px; }
+    .gear-dock .icon { width: 20px; height: 20px; }
+    .gear-dock:hover { border-color: var(--text); }
+
     /* gallery */
     .keeper {
       position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 4px; padding: 6px;

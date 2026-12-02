@@ -133,6 +133,39 @@
     return b;
   }
 
+  // Gartic's own in its Animation games only: notes (N) and the frame before's eye (H), keys
+  // Gartic's. Not in Settings › Tools and keys
+  let animGroup = null, animLine = null;
+  function animTools() {
+    const note = el('button', { class: 'tool', 'data-gartic': 'note', title: ps.t('tool.note') + ' (N)', 'aria-label': ps.t('tool.note'), onclick: () => ps.controls.tool('note') }, icon('note'));
+    const hide = el('button', { class: 'tool mode', 'data-gartic': 'hide', title: ps.t('tool.hideLast') + ' (H)', 'aria-label': ps.t('tool.hideLast'), 'aria-pressed': 'false',
+      onclick: () => { const b = ps.gartic.toolButton('hide'); if (b) b.click(); setTimeout(update, 80); } }, icon('eye'));
+    animLine = el('hr', { class: 'hidden' });
+    animGroup = el('div', { class: 'tgroup hidden' }, note, hide);
+    return [animLine, animGroup];
+  }
+  function showAnimTools() {
+    if (!animGroup) return;
+    let any = false;
+    for (const b of animGroup.children) {
+      const has = !!ps.gartic.book() && !!ps.gartic.toolButton(b.dataset.gartic);
+      b.classList.toggle('hidden', !has);
+      any = any || has;
+      if (b.dataset.gartic === 'note') { const on = has && ps.gartic.selectedTool() === 'note' && ps.pen.mode() === 'draw'; b.classList.toggle('on', on); b.classList.toggle('dipped', on); b.setAttribute('aria-pressed', String(on)); }
+      if (b.dataset.gartic === 'hide') {
+        const hidden = ps.gartic.lastHidden();
+        if (b.dataset.on !== String(hidden)) {
+          b.dataset.on = String(hidden);
+          b.replaceChildren(icon(hidden ? 'eyeOff' : 'eye'));
+          b.title = ps.t(hidden ? 'tool.showLast' : 'tool.hideLast') + ' (H)';
+          b.setAttribute('aria-pressed', String(hidden));
+        }
+      }
+    }
+    animGroup.classList.toggle('hidden', !any);
+    animLine.classList.toggle('hidden', !any);
+  }
+
   function build() {
     chip = el('button', { class: 'colour-now', title: ps.t('colour.custom'), 'aria-label': ps.t('colour.custom'), onclick: () => ps.sidePanel.pickAny() });
     panel = el('nav', { class: 'tools', 'aria-label': ps.t('tools.title') });
@@ -159,6 +192,9 @@
     }
     close();
     if (lastIs('HR')) parts.pop();
+    // after the tools, before the group at the bottom
+    const grow = parts.findIndex((x) => x.classList && x.classList.contains('grow'));
+    parts.splice(grow < 0 ? parts.length : grow, 0, ...animTools());
     buttons.fold = el('button', { class: 'fold', 'aria-label': ps.t('tools.hide'), title: ps.t('tools.hide'), onclick: () => ps.settings.set('toolsOpen', false) });
     panel.replaceChildren(...parts, chip, buttons.fold);
     const compact = !!ps.settings.get('compact');
@@ -180,8 +216,11 @@
       snap: !!ps.settings.get('perfectShapes'),
     };
     const missing = { fil: !has('fil'), filled: !has('rec') };
+    // Animation games: out of sight, as Gartic has them, with its notes and eye in their place
+    const anim = !!ps.gartic.book() && !!ps.gartic.toolButton('note');
     for (const [name, b] of Object.entries(buttons)) {
       if (name === 'fold') continue;
+      if (name in missing) b.classList.toggle('hidden', anim && missing[name]);
       if (name in missing && b.disabled !== missing[name]) {
         b.disabled = missing[name];
         b.title = missing[name] ? label(name) + ': ' + ps.t('tool.notHere') : (ps.keys.of(name) ? label(name) + ' (' + ps.keys.of(name) + ')' : label(name));
@@ -192,6 +231,7 @@
       b.setAttribute('aria-pressed', String(on));
     }
     chip.style.background = ps.controls.colour();
+    showAnimTools();
   }
 
   ps.on('gartic-changed', update);

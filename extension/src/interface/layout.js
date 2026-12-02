@@ -58,13 +58,16 @@
     parts.paperBar = ps.paperBar.build();
     parts.reference = ps.reference.build();
     parts.corner = el('button', { class: 'corner', onclick: () => s.set('mode', s.get('mode') === 'ps' ? 'classic' : 'ps') });
+    // our Settings, on every page where no screen of ours has its own button (Gartic's own pages, Classic)
+    parts.gear = el('button', { class: 'gear-dock hidden', title: ps.name + ': ' + ps.t('settings.title'), 'aria-label': ps.name + ': ' + ps.t('settings.title'), onclick: () => ps.settingsWindow.open() },
+      el('img', { class: 'logo', src: ps.logo, alt: '' }), icon('settings'));
     parts.keeper = ps.gallery.build();
     parts.lobby = ps.lobbyScreen.build();
     parts.album = ps.albumScreen.build();
     parts.turns = ps.turnScreen.build();
     // after the parts it borrows from (interface/gartic-look.js)
     parts.gartic = ps.garticScreen.build();
-    ps.ui.frame().append(...parts.masks, parts.turnDesk, parts.cover, parts.edge, parts.grid, parts.gartic, parts.bar, parts.opts, parts.tools, parts.toolsTab, parts.side, parts.colours, parts.sideTab, parts.handle, parts.paperBar, parts.reference, parts.corner, parts.keeper, parts.lobby, parts.album, parts.turns);
+    ps.ui.frame().append(...parts.masks, parts.turnDesk, parts.cover, parts.edge, parts.grid, parts.gartic, parts.bar, parts.opts, parts.tools, parts.toolsTab, parts.side, parts.colours, parts.sideTab, parts.handle, parts.paperBar, parts.reference, parts.corner, parts.gear, parts.keeper, parts.lobby, parts.album, parts.turns);
     arrange();
   }
 
@@ -211,6 +214,19 @@
     }
   }
 
+  // Settings' own button when nothing of ours on screen has one; This game's bar moves over for it
+  function placeGear() {
+    const g = parts.gear;
+    if (!g) return;
+    const label = ps.t('settings.title');
+    const seen = (b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !b.closest('.hidden'); };
+    const others = [...ps.ui.frame().querySelectorAll('button[aria-label="' + label + '"]')].some(seen);
+    const on = !others && !ps.lookChoice.open();
+    if (g.classList.contains('hidden') === on) g.classList.toggle('hidden', !on);
+    const left = on ? (16 + g.offsetWidth + 8) + 'px' : '';
+    if (parts.keeper.style.left !== left) parts.keeper.style.left = left;
+  }
+
   // polled: Gartic changes screen, paper, tool or colour on its own. Each screen's part on its
   // own, so an error is told for that screen (features/health.js) and doesn't stop the others
   const screens = {
@@ -218,6 +234,7 @@
     album: ps.safe('album', () => ps.albumScreen.tick()),
     turns: ps.safe('turns', () => ps.turnScreen.tick()),
     guests: ps.safe('layout', () => placeGuests()),
+    gear: ps.safe('layout', () => placeGear()),
     draw: ps.safe('draw', () => drawTick()),
   };
   function tick() {
@@ -236,6 +253,7 @@
     screens.album();
     screens.turns();
     screens.guests();
+    screens.gear();
     ps.lookChoice.tick();
     if (ps.gartic.book()) screens.draw();
   }
@@ -251,7 +269,8 @@
     ps.brushes.tick();
     ps.layers.tick();
     if (ps.garticScreen.on()) ps.garticScreen.update();
-    const state = [ps.gartic.selectedTool(), ps.controls.colour(), ps.controls.size(), ps.controls.opacity()].join('|');
+    // the tools Gartic has (Animation games have others), the frame before hidden, the drawing's colours
+    const state = [ps.gartic.selectedTool(), ps.controls.colour(), ps.controls.size(), ps.controls.opacity(), !!ps.gartic.toolButton('note'), ps.gartic.lastHidden(), ps.gartic.marks().join()].join('|');
     if (state !== garticState) { garticState = state; ps.emit('gartic-changed'); }
   }
 

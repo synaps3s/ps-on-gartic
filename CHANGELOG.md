@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1 (2026-12-02)
+
+- Animation games: Gartic's notes (N) and its eye that hides the frame before (H) are back, in both looks, where the filled shapes and the bucket were, as Gartic does it
+- The colours of the drawing you go on from (the frame before, a background, your own drawing after a reload) show over the palette in the Gartic look and under it in Studio, as Gartic shows them, and no longer turn up twice in Gartic's palette
+- The Gartic look's palette fits in its box all at once, small swatches close together, even with 64 colours: no more scrolling
+- Solo animation games in the Gartic look: Your animation has its own button under the tools
+- Settings are always a click away: where no screen of Ps On Gartic has its button (Gartic's home, Gartic's own lobby and album in the Gartic look, Classic) one sits in the bottom left corner
+- Gartic's own album no longer shows "nullnullnull" next to This game
+
 ## 1.0.0 (2026-12-01)
 
 - Two looks: Studio, the screens you know, or the Gartic look (Settings › Gartic, the first card): Gartic's own drawing screen, its palette on the left and its tools on the right, its icons and its notebook, with a bigger paper and every tool of Ps On Gartic. A tool's options open next to it, so nothing on screen moves; the extra tools are behind +; the layers, the paper's view and This game sit under the boxes

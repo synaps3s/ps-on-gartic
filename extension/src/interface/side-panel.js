@@ -8,7 +8,7 @@
 
   let panel = null;
   const p = {};
-  let paletteKey = '', recentKey = '';
+  let paletteKey = '', recentKey = '', marksKey = '';
   let hsv = { h: 0, s: 0, v: 0 };
   let dragging = null;
 
@@ -71,7 +71,7 @@
   }
 
   function build() {
-    paletteKey = recentKey = '';
+    paletteKey = recentKey = marksKey = '';
     p.custom = el('input', { type: 'color', 'aria-label': ps.t('colour.custom'), onchange: (e) => ps.controls.setColour(e.target.value) });
     p.chip = el('span', { class: 'chip' });
     p.hex = el('span', { class: 'hex' });
@@ -83,6 +83,9 @@
     p.palPick = el('button', { class: 'pick pal-pick', 'aria-haspopup': 'listbox', 'aria-label': ps.t('palette.title'), onclick: (e) => { e.stopPropagation(); paletteList(); } },
       icon('palette'), p.palName, p.palCount, icon('more'));
     p.credit = el('div', { class: 'pal-credit' });
+    // the colours of the drawing you go on from (Gartic's, over its palette)
+    p.marksName = el('div', { class: 'small-name hidden' }, ps.t('colour.marks'));
+    p.marks = el('div', { class: 'swatches marks hidden' });
     p.recentName = el('div', { class: 'small-name' }, ps.t('colour.recent'));
     p.recent = el('div', { class: 'swatches recent' });
     p.fold = el('button', { class: 'btn small', 'aria-label': ps.t('panel.hide'), title: ps.t('panel.hide'), onclick: () => ps.settings.set('panelsOpen', false) });
@@ -100,7 +103,7 @@
       p.colourSection = el('section', { 'aria-label': ps.t('colour.title') },
         el('h2', null, ps.t('colour.title'), el('span', { class: 'aside' }, p.chip, p.hex), p.fold),
         p.sv, p.hue, p.custom,
-        el('div', { class: 'pal-head' }, el('span', { class: 'small-name' }, ps.t('palette.label')), p.palPick), p.palette, p.credit, p.recentName, p.recent),
+        el('div', { class: 'pal-head' }, el('span', { class: 'small-name' }, ps.t('palette.label')), p.palPick), p.palette, p.credit, p.marksName, p.marks, p.recentName, p.recent),
       p.animSection = ps.animationPanel.build(),
       p.brushSection = el('section', { class: 'grow brushes-section', 'aria-label': ps.t('brush.title') },
         el('h2', null, ps.t('brush.title'), p.brushName),
@@ -292,6 +295,10 @@
     if (list.join() !== paletteKey) { paletteKey = list.join(); p.palette.replaceChildren(...list.map(swatch)); }
     const recent = ps.settings.get('recentColours');
     if (recent.join() !== recentKey) { recentKey = recent.join(); p.recent.replaceChildren(...recent.map(swatch)); }
+    const marks = ps.gartic.marks();
+    if (marks.join() !== marksKey) { marksKey = marks.join(); p.marks.replaceChildren(...marks.map(swatch)); }
+    p.marksName.classList.toggle('hidden', !marks.length);
+    p.marks.classList.toggle('hidden', !marks.length);
     p.recentName.classList.toggle('hidden', !recent.length);
     p.recent.classList.toggle('hidden', !recent.length);
     for (const b of panel.querySelectorAll('.swatch')) b.classList.toggle('on', b.dataset.colour === colour);

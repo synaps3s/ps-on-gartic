@@ -226,6 +226,12 @@ window.PsOnGartic.icons = {
     <path class="ke" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" d="M3.4 16.6c1.6-3.6 3.6-9.4 5.6-9.4 1.6 0-.6 8.4 1.4 8.4s2.6-5 4.6-5c1.4 0 .4 4 2 4 1 0 2-1 3.6-2.2"/>
     <path class="kl" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" d="M3.4 16.6c1.6-3.6 3.6-9.4 5.6-9.4 1.6 0-.6 8.4 1.4 8.4s2.6-5 4.6-5c1.4 0 .4 4 2 4 1 0 2-1 3.6-2.2"/>`,
 
+  // Gartic's notes (Animation games): a note with lines on it
+  note: `
+    <path class="t" d="M4 3.5h12.6l3.9 3.9v13.1H4z"/>
+    <path class="ls" fill="none" stroke-width="1.8" stroke-linejoin="round" d="M4 3.5h12.6l3.9 3.9v13.1H4z"/>
+    <path class="ls" fill="none" stroke-width="1.8" stroke-linecap="round" d="M7.6 10.2h8.8M7.6 13.6h8.8M7.6 17h5.2"/>`,
+
   eye: `
     <path class="ls" stroke-width="2" d="M2.4 12C5 7.6 8.3 5.6 12 5.6s7 2 9.6 6.4c-2.6 4.4-5.9 6.4-9.6 6.4S5 16.4 2.4 12z"/>
     <circle class="s" cx="12" cy="12" r="3.3"/>`,

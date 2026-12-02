@@ -40,7 +40,7 @@
     const original = el('div', { class: 'intro-original' });
     if (!lastText && !by) return;
     const who = !lastText ? ps.t('intro.by', { name: by }) : by ? ps.t('intro.had', { name: by }) : ps.t('intro.hadSomeone');
-    card.replaceChildren(el('div', { class: 'intro-who' }, who), lastText ? said : null, original);
+    card.replaceChildren(...[el('div', { class: 'intro-who' }, who), lastText ? said : null, original].filter(Boolean));
     card.classList.remove('hidden');
     hideAt = performance.now() + SHOW_MS;
     follow();

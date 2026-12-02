@@ -7,14 +7,17 @@
   // Gartic's Done (chunk 69, module 4560) gets emit and setPopup from its store, plus onChange and event.
   // The writing pages use the same button for Ready, and .content-button is every button of Gartic's
   // (Start, Invite, Ready...): Done is looked for on the drawing screen only
+  // "rgb(1, 2, 3)" as Gartic's swatches give it back -> "#010203"
+  const hexOf = (rgb) => { const m = /(\d+),\s*(\d+),\s*(\d+)/.exec(rgb || ''); return m ? '#' + m.slice(1).map((n) => (+n).toString(16).padStart(2, '0')).join('').toUpperCase() : null; };
+
   const isDone = (x) => typeof x.emit === 'function' && typeof x.setPopup === 'function' && 'onChange' in x && 'event' in x;
   const doneByProps = () => (ps.lobby ? [...document.querySelectorAll('.draw button')].find((b) => ps.lobby.propsOf(b, isDone, 8)) || null : null);
 
   ps.gartic = {
     // Gartic units, whatever the size on screen
     PAPER: { w: 1516, h: 848 },
-    // button class -> tool number in Gartic's messages
-    TOOLS: { pen: 1, ers: 2, lin: 3, reb: 4, ellb: 5, rec: 6, ell: 7, fil: 8 },
+    // button class -> tool number in Gartic's messages (the dropper and notes: Animation games only)
+    TOOLS: { pen: 1, ers: 2, lin: 3, reb: 4, ellb: 5, rec: 6, ell: 7, fil: 8, dropper: 9, note: 10 },
     SIZES: [4, 12, 20, 28, 36],
 
     screen() {
@@ -44,7 +47,13 @@
       return b ? Object.keys(ps.gartic.TOOLS).find((c) => b.classList.contains(c)) || null : null;
     },
     sizeButtons: () => [...document.querySelectorAll('.draw .options .thickness')],
-    swatches: () => [...document.querySelectorAll('.draw .colors .color')],
+    // its palette, without the drawing's colours over it (marks)
+    swatches: () => [...document.querySelectorAll('.draw .colors .color')].filter((d) => !d.closest('.marks')),
+    // the colours of the drawing you go on from (the frame before, the background...), most used
+    // first: Gartic shows six over its palette (pages/draw, drawingTools.colorList)
+    marks: () => [...document.querySelectorAll('.draw .colors .marks .color')].map((d) => hexOf(d.style.backgroundColor)).filter(Boolean),
+    // Animation games: the frame before shown or hidden (its eye button, key H)
+    lastHidden: () => !!$('.draw .tools .tool.hide.hideon'),
     colourInput: () => $('.draw .colors input[type=color]'),
     opacityInput: () => $('.draw .bxopacity input[type=range]') || $('.draw .options input[type=range]'),
     // by its class, else by its React props, so one change on Gartic's side doesn't lose it

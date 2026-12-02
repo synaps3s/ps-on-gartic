@@ -7,6 +7,30 @@ const box = (g, sel) => g.page.locator(sel).first().boundingBox();
 const paper = (g) => g.ps(() => { const r = document.querySelector('.draw .core').getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; });
 const inPs = (g, fn, arg) => g.ps(fn, arg);
 
+// Gartic's tools box in its Animation games (pages/draw, fillBlock): no filled shapes and no
+// bucket, its dropper, notes and the frame before's eye instead. The test page's buttons pick by
+// themselves only at load: these two get their own clicks
+const animation = () => {
+  const box = document.querySelector('.draw .tools > div');
+  for (const c of ['rec', 'ell', 'fil']) { const b = box.querySelector('.tool.' + c); if (b) b.remove(); }
+  const note = document.createElement('button');
+  note.className = 'jsx-t1 tool note';
+  note.addEventListener('click', () => { box.querySelectorAll('.tool.sel').forEach((x) => x.classList.remove('sel')); note.classList.add('sel'); });
+  const hide = document.createElement('button');
+  hide.className = 'jsx-t1 tool hide';
+  hide.addEventListener('click', () => hide.classList.toggle('hideon'));
+  box.querySelector('.tool.undo').before(note, hide);
+};
+// the drawing's colours over Gartic's palette (pages/draw: section.marks)
+const marks = () => {
+  const sec = document.createElement('section');
+  sec.className = 'marks';
+  for (const c of ['#ff0013', '#0050cd']) { const d = document.createElement('div'); d.className = 'color'; d.style.backgroundColor = c; sec.append(d); }
+  document.querySelector('.draw .colors .content').prepend(sec);
+};
+const run = (g, fn) => g.page.evaluate((f) => new Function('return (' + f + ')()')(), fn.toString());
+const shadowList = (g, sel, attr) => g.page.evaluate(([q, a]) => [...document.querySelector('ps-on-gartic').shadowRoot.querySelectorAll(q)].filter((x) => x.getBoundingClientRect().width > 0).map((x) => x.getAttribute(a)), [sel, attr]);
+
 module.exports = {
   'Gartic\'s boxes round a big paper, the Studio panels out of sight': async (t) => {
     const g = t.page(await open(GARTIC));
@@ -107,6 +131,71 @@ module.exports = {
     t.eq(await inPs(g, () => ['studioLobby', 'studioAlbum', 'studioTurns', 'studioPopups', 'studioMod'].map((k) => PsOnGartic.studio(k))), [false, false, false, false, false], 'our other screens off');
     await inPs(g, () => PsOnGartic.lookChoice.tick());
     t.eq(await inPs(g, () => PsOnGartic.lookChoice.open()), false, 'not asked again');
+  },
+
+  'Animation games: notes and the frame before\'s eye instead of the filled shapes and the bucket': async (t) => {
+    const g = t.page(await open(GARTIC));
+    t.eq(await shadowList(g, '.gk-tools > .gk-tool[data-tool]', 'data-tool'), ['pen', 'ers', 'reb', 'ellb', 'rec', 'ell', 'lin', 'fil'], 'a drawing game: Gartic\'s eight');
+    await run(g, animation);
+    await g.page.waitForTimeout(500);
+    t.eq(await shadowList(g, '.gk-tools > .gk-tool[data-tool]', 'data-tool'), ['pen', 'ers', 'reb', 'ellb', 'lin', 'note', 'hide'], 'Animation: as Gartic has them');
+    await g.page.click('.gk-tool[data-tool="note"]');
+    await g.page.waitForTimeout(250);
+    t.eq(await inPs(g, () => PsOnGartic.gartic.selectedTool()), 'note', 'Gartic\'s notes picked');
+    t.ok(await g.page.locator('.gk-tool[data-tool="note"].on').count() === 1, 'and lit');
+    t.eq(await g.page.locator('.gk-pop').isVisible(), false, 'nothing to set: no window');
+    await g.page.click('.gk-tool[data-tool="hide"]');
+    await g.page.waitForTimeout(250);
+    t.eq(await inPs(g, () => PsOnGartic.gartic.lastHidden()), true, 'the frame before hidden by Gartic\'s own eye');
+    t.eq(await g.page.locator('.gk-tool[data-tool="hide"]').getAttribute('aria-pressed'), 'true', 'ours says so');
+    // Studio: the same two, after our tools
+    await inPs(g, () => PsOnGartic.settings.set('look', 'studio'));
+    await g.page.waitForTimeout(500);
+    t.eq(await shadowList(g, 'nav.tools [data-gartic]', 'data-gartic'), ['note', 'hide'], 'Studio: notes and the eye');
+    const labels = await inPs(g, () => ['tool.fil', 'tool.filled'].map((k) => PsOnGartic.t(k)));
+    t.eq(await shadowList(g, 'nav.tools .tool[aria-label="' + labels[0] + '"], nav.tools .tool[aria-label="' + labels[1] + '"]', 'aria-label'), [], 'the bucket and Filled out of sight');
+  },
+
+  'the drawing\'s colours over the palette, kept out of Gartic\'s own': async (t) => {
+    const g = t.page(await open(GARTIC));
+    await run(g, marks);
+    await g.page.waitForTimeout(500);
+    t.eq(await inPs(g, () => PsOnGartic.gartic.marks()), ['#FF0013', '#0050CD'], 'read from Gartic');
+    t.eq(await shadowList(g, '.gk-marks .gk-swatch', 'data-colour'), ['#FF0013', '#0050CD'], 'over our palette');
+    t.eq(await inPs(g, () => PsOnGartic.controls.palette().length), 18, 'Gartic\'s palette still its 18');
+    await inPs(g, () => PsOnGartic.settings.set('look', 'studio'));
+    await g.page.waitForTimeout(500);
+    t.eq(await shadowList(g, 'aside.side .swatches.marks .swatch', 'data-colour'), ['#FF0013', '#0050CD'], 'Studio: in the colour section');
+  },
+
+  'the biggest palette in its box at once, no scrolling, small swatches close together': async (t) => {
+    for (const [width, height] of [[1600, 900], [1280, 720]]) {
+      const g = t.page(await open({ ...GARTIC, width, height }));
+      // one of yours, as big as they go
+      await inPs(g, () => PsOnGartic.palettes.create(null, { c: Array.from({ length: PsOnGartic.palettes.MAX }, (_, i) => '#' + (0x101010 + i * 0x030507).toString(16).slice(-6)) }));
+      await g.page.waitForTimeout(500);
+      const r = await g.page.evaluate(() => {
+        const sr = document.querySelector('ps-on-gartic').shadowRoot;
+        const box = sr.querySelector('.gk-swatches'), view = sr.querySelector('.gk-view').getBoundingClientRect();
+        const sw = [...box.children].map((x) => x.getBoundingClientRect());
+        return { n: sw.length, scroll: box.scrollHeight - box.clientHeight, size: Math.round(sw[0].width), last: Math.round(sw[sw.length - 1].bottom), view: Math.round(view.top), H: innerHeight };
+      });
+      t.ok(r.scroll <= 1, width + 'x' + height + ': all ' + r.n + ' without scrolling (' + r.scroll + ')');
+      t.ok(r.last < r.view && r.view < r.H, 'the view box still under it');
+      t.ok(r.size >= 8 && r.size <= 24, 'swatches of ' + r.size + 'px');
+    }
+  },
+
+  'Settings\' own button wherever nothing of ours has one: Classic': async (t) => {
+    const g = t.page(await open(GARTIC));
+    await g.page.waitForTimeout(400);
+    t.eq(await g.page.locator('.gear-dock').isVisible(), false, 'not with the notebook\'s own');
+    await inPs(g, () => PsOnGartic.settings.set('mode', 'classic'));
+    await g.page.waitForTimeout(700);
+    t.ok(await g.page.locator('.gear-dock').isVisible(), 'in Classic');
+    await g.page.click('.gear-dock');
+    await g.page.waitForTimeout(300);
+    t.ok(await g.page.locator('.settings').isVisible(), 'it opens Settings');
   },
 
   'Settings › Gartic: the logo card turns the look on and off; Layout says it\'s Gartic\'s': async (t) => {
