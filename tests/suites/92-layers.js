@@ -321,4 +321,48 @@ module.exports = {
     t.ok(fills.length >= 1, fills.length + ' fill pieces, sent by hand');
     t.eq(await g.ps(() => __props.data.length), fills.length, 'in Gartic\'s drawing');
   },
+
+  'the Sketch moves too: a line picked and dragged, the arrows, Ctrl+Z puts it back': async (t) => {
+    const g = t.page(await open({ storage: settings({ layer: 'sketch', sketchShown: true }) }));
+    await line(g, [120, 120], [320, 140]);
+    await line(g, [120, 300], [320, 320]);
+    const firstX = () => g.ps(() => PsOnGartic.brushes.sketchLines().map((l) => Math.round(l[0][0])));
+    const before = await firstX();
+    t.eq(before.length, 2, 'two sketch lines');
+    await g.page.click('nav.tools button[aria-label^="Select and move"]');
+    const p = await paper(g);
+    const unit = await g.ps(() => PsOnGartic.pen.paper().unit);
+    await g.page.mouse.move(p.x + 220, p.y + 130);
+    await g.page.mouse.down();
+    await g.page.mouse.move(p.x + 320, p.y + 130, { steps: 6 });
+    await g.page.mouse.up();
+    await g.page.waitForTimeout(300);
+    const moved = await firstX();
+    t.ok(Math.abs(moved[0] - before[0] - Math.round(100 / unit)) <= 2 && moved[1] === before[1], 'the first line moved, the other stayed: ' + before + ' -> ' + moved);
+    await g.page.keyboard.press('ArrowRight');
+    await g.page.waitForTimeout(150);
+    t.eq((await firstX())[0], moved[0] + 1, 'the arrow nudges it');
+    await g.page.keyboard.press('Control+z');
+    await g.page.keyboard.press('Control+z');
+    await g.page.waitForTimeout(300);
+    t.eq(await firstX(), before, 'Ctrl+Z puts it back');
+    t.eq(await g.ps(() => PsOnGartic.settings.get('layer')), 'sketch', 'still on the Sketch');
+  },
+
+  'the Sketch: lines drawn after a move are not lost to Ctrl+Z': async (t) => {
+    const g = t.page(await open({ storage: settings({ layer: 'sketch', sketchShown: true }) }));
+    await line(g, [120, 120], [320, 140]);
+    await g.page.click('nav.tools button[aria-label^="Select and move"]');
+    const p = await paper(g);
+    await g.page.mouse.move(p.x + 220, p.y + 130);
+    await g.page.mouse.down();
+    await g.page.mouse.move(p.x + 320, p.y + 130, { steps: 6 });
+    await g.page.mouse.up();
+    await g.page.click('nav.tools button[aria-label^="Pen"]');
+    await line(g, [120, 400], [320, 420]);
+    t.eq(await g.ps(() => PsOnGartic.brushes.sketchLines().length), 2, 'two lines');
+    await g.page.keyboard.press('Control+z');
+    await g.page.waitForTimeout(300);
+    t.eq(await g.ps(() => PsOnGartic.brushes.sketchLines().length), 2, 'still two after Ctrl+Z: the new one stays');
+  },
 };

@@ -223,7 +223,7 @@
 
   const wants = (e) => e.button === 0 && !e.altKey && e.pointerType !== 'touch' && s.get('fillGaps') !== 'off' && !ps.classic() && !ps.gartic.handedIn()
     && ps.gartic.book() && ps.gartic.selectedTool() === 'fil' && ps.pen && ps.pen.mode() === 'draw' && !ps.pen.panning()
-    && !!(e.target && e.target.closest && e.target.closest('.draw .core')) && ps.inject.ready();
+    && ps.gartic.onPaper(e.target) && ps.inject.ready();
 
   window.addEventListener('pointerdown', (e0) => {
     const e = ps.rotate.event(e0); // the point on the straight paper

@@ -61,7 +61,7 @@
     stepCounter: () => document.querySelector('.draw .step > p'),
     prompt: (book) => ['.header h4', '.header h3'].map((s) => { const el = book.querySelector(s); return el ? el.textContent : ''; }),
 
-    isPaper: (el) => !!(el && el.closest && el.closest('.draw .core')),
+    isPaper: (el) => ps.gartic.onPaper(el),
     isDrawingArea: (el) => !!(el && el.closest && el.closest('.draw .core .drawing')),
     isDrawScreen: (el) => !!(el && el.closest && el.closest('.draw')),
     isHookTarget: (el) => !!el.closest('.drawing'), // where Gartic adds its mousedown

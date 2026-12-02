@@ -60,6 +60,10 @@ module.exports = {
     await g.page.waitForTimeout(500);
     t.eq(await opacity(), '', 'Classic: as Gartic draws it');
     t.eq(await g.ps(() => !!PsOnGartic.animationPanel.game()), true, 'still a Solo game');
+    // another extension (Artist Tools) shows the frame before itself, in Classic: it stays
+    await g.ps(() => { document.querySelector('.onion-test').style.opacity = '1'; });
+    await g.page.waitForTimeout(700);
+    t.eq(await opacity(), '1', 'another extension\'s opacity left alone');
   },
 
   'not in games where the other frames are someone else\'s': async (t) => {

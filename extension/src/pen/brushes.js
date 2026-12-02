@@ -64,7 +64,8 @@
   let sketchLine = null;
   let shownAt = '';
 
-  function showSketch(force) {
+  // lines: what to show instead, while Select and move drags some (features/layers.js)
+  function showSketch(force, lines = sketch) {
     const p = ps.pen.paper();
     const key = p ? [p.rect.left, p.rect.top, p.unit, sketch.length].join('|') : '';
     if (!force && key === shownAt) return;
@@ -81,7 +82,7 @@
     ctx.strokeStyle = ps.settings.get('sketchColour');
     ctx.lineWidth = Math.max(1.5, 3 * p.unit);
     ctx.lineCap = ctx.lineJoin = 'round';
-    for (const line of sketch) {
+    for (const line of lines) {
       ctx.beginPath();
       line.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](p.rect.left + x * p.unit, p.rect.top + y * p.unit));
       ctx.stroke();
@@ -94,7 +95,7 @@
     return p ? [(e.clientX - p.rect.left) / p.unit, (e.clientY - p.rect.top) / p.unit] : null;
   }
 
-  const onPaper = (e) => !!(e.target && e.target.closest && e.target.closest('.draw .core'));
+  const onPaper = (e) => ps.gartic.onPaper(e.target);
 
   // ----- painting a stroke -----
 
@@ -632,6 +633,7 @@
         sketchLine = { id: e.pointerId, pts: [at] };
         sketch.push(sketchLine.pts);
         showSketch(true);
+        ps.emit('sketch');
         return;
       }
       stroke = newStroke(brush(), at, ps.controls.size(), {
@@ -704,7 +706,7 @@
     if ((brush().effect || 'off') !== fx && (brush().kind === 'line' || fx !== 'off')) ps.settings.set('brush', fxBrush(fx));
   });
 
-  const wipe = () => { sketch = []; showSketch(true); };
+  const wipe = () => { sketch = []; showSketch(true); ps.emit('sketch'); };
   ps.on('settings', (k) => { if (['sketchShown', 'sketchOpacity', 'sketchColour', '*'].includes(k)) showSketch(true); });
   ps.on('turn', wipe);
 
@@ -716,6 +718,10 @@
     painting,
     preview,
     clearSketch: wipe,
+    // the Sketch's lines, for Select and move (features/layers.js)
+    sketchLines: () => sketch,
+    setSketch: (lines) => { sketch = lines; showSketch(true); },
+    drawSketch: (lines) => showSketch(true, lines),
     // polled by the layout; redraws only when the paper moved
     tick: () => showSketch(false),
     patchRects, patches, // for the tests

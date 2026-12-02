@@ -36,6 +36,23 @@
     s.set('keys', saved);
   }
 
+  // Artist Tools listens on body and ignores Cmd/Ctrl: on our drawing screen its keys stop here and
+  // Gartic's own still get through; H (the frame before's eye) is pressed once, not by both
+  function artistKeys(e) {
+    if (!s.get('extArtistKeys') || !ps.others || !ps.others.here('artist')) return false;
+    if (ps.classic() || typing(origin(e)) || ps.elsewhere(e) || !ps.gartic || !ps.gartic.book()) return false;
+    const k = letter(e), plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+    if ((e.ctrlKey || e.metaKey) && k && k !== 'A' && k !== 'Z') { e.stopPropagation(); return true; }
+    if (plain && !e.shiftKey && (e.code === 'BracketLeft' || e.code === 'BracketRight') && !s.get('colourKeys')) { e.stopPropagation(); return true; }
+    if (plain && k === 'H' && !e.shiftKey && !toolFor('H') && ps.gartic.toolButton('hide')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat) ps.pen.run(() => { const b = ps.gartic.toolButton('hide'); if (b) b.click(); });
+      return true;
+    }
+    return false;
+  }
+
   window.addEventListener('keydown', (e) => {
     if (!e.isTrusted) return;
     if (capture) {
@@ -48,6 +65,7 @@
       else if (k && !RESERVED.includes(k) && !e.ctrlKey && !e.metaKey && !e.altKey) { capture = null; done(k); }
       return;
     }
+    if (artistKeys(e)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (ps.classic() || typing(origin(e)) || ps.elsewhere(e) || !ps.gartic || !ps.gartic.book() || ps.gartic.screen() !== 'draw' || !ps.toolsPanel) return;
     // Shift + [ and ] turn the paper, Shift + 0 puts it straight (gartic/rotate.js)

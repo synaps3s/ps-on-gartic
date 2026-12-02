@@ -69,6 +69,12 @@ window.PsOnGartic.styles = {
     /* Other extensions' pieces over our screens, placed where they cover nothing of ours (positions
        from interface/layout.js). At the end of our second bar: Garticverse's gear, its menu under it,
        NataDeGallery's version badge. Garticverse's naming card on the desk, above our bottom bar. */
+    /* other extensions on our drawing screen (features/other-extensions.js): Streamer Tools' preview
+       panel would sit on the paper; Artist Tools' sketch layer and blockers have no off button here */
+    html.ps-on:not(.ps-x-preview) #bookingLayer { display: none !important; }
+    html.ps-on.ps-x-preview #bookingLayer { z-index: 2147483600 !important; }
+    html.ps-on.ps-x-artist-hide :is(.sketch-layer, .animation-preview-blocker-overlay, .onion-layer-transform-overlay) { display: none !important; }
+    html.ps-on.ps-x-artist-hide .draw canvas[data-ps-own] { opacity: 1 !important; }
     :is(html.ps-on, html.ps-lobby, html.ps-album, html.ps-turns) #natadegallery-installed-indicator {
       top: var(--ps-badge-top, 70px) !important; right: var(--ps-badge-right, 12px) !important; left: auto !important; bottom: auto !important;
     }
@@ -536,6 +542,21 @@ window.PsOnGartic.styles = {
     .corner .logo { width: 22px; height: 22px; border-radius: 5px; flex: none; }
     .album-back, .mod-back { left: 50%; bottom: 8px; transform: translateX(-50%); }
 
+    /* Settings › Extensions (settings/extensions.js) */
+    .x-cards { display: flex; flex-direction: column; gap: 12px; }
+    .x-card { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bar); }
+    .x-card[data-state="never"] { opacity: .6; }
+    .x-card-head { display: flex; align-items: center; gap: 12px; }
+    .x-name { flex: 1; display: flex; flex-direction: column; }
+    .x-name small, .x-what { color: var(--muted); }
+    .x-what { margin: 8px 0 4px; font-size: calc(var(--s) * 13px); line-height: 1.4; }
+    .x-state { font-size: calc(var(--s) * 12px); padding: 3px 9px; border-radius: 10px; background: var(--soft); white-space: nowrap; }
+    .x-card[data-state="here"] .x-state { background: var(--on); }
+    .x-card .row { padding-left: 0; padding-right: 0; }
+    .x-icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; border-radius: 7px; background: #301a6b; color: #5cffb6; }
+    .x-icon img { width: 100%; height: 100%; border-radius: 7px; object-fit: cover; }
+    .x-icon .icon { width: 20px; height: 20px; }
+
     /* Settings where no screen of ours has its button (layout.js placeGear) */
     .gear-dock {
       position: absolute; left: 16px; bottom: 16px; height: 46px; display: flex; align-items: center; gap: 7px; padding: 0 11px;
@@ -544,6 +565,13 @@ window.PsOnGartic.styles = {
     .gear-dock .logo { width: 24px; height: 24px; border-radius: 5px; }
     .gear-dock .icon { width: 20px; height: 20px; }
     .gear-dock:hover { border-color: var(--text); }
+    /* Classic: dressed like the way back above it */
+    .gear-dock.by-corner {
+      height: 40px; padding: 0; justify-content: center; color: #fff;
+      border: 2px solid rgba(255, 110, 153, .3); border-radius: 9px; background: rgba(94, 24, 51, .6); box-shadow: 0 0 0 3px rgba(94, 24, 51, .6);
+    }
+    .gear-dock.by-corner:hover { border-color: #ff8eaf; background: rgba(94, 24, 51, .8); }
+    .gear-dock.by-corner .logo { display: none; }
 
     /* gallery */
     .keeper {

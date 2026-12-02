@@ -223,7 +223,17 @@
     const others = [...ps.ui.frame().querySelectorAll('button[aria-label="' + label + '"]')].some(seen);
     const on = !others && !ps.lookChoice.open();
     if (g.classList.contains('hidden') === on) g.classList.toggle('hidden', !on);
-    const left = on ? (16 + g.offsetWidth + 8) + 'px' : '';
+    // Classic: next to our way back, under Gartic's tools (the corner of the page is other extensions')
+    const corner = on && !parts.corner.classList.contains('hidden') ? parts.corner.getBoundingClientRect() : null;
+    const by = !!corner && corner.width > 0;
+    g.classList.toggle('by-corner', by);
+    if (by) {
+      const under = corner.width > 60;
+      Object.assign(g.style, under
+        ? { left: corner.left + 'px', top: (corner.bottom + 16) + 'px', width: corner.width + 'px', bottom: 'auto' }
+        : { left: (corner.left - corner.width - 10) + 'px', top: corner.top + 'px', width: corner.width + 'px', bottom: 'auto' });
+    } else if (g.style.top) g.removeAttribute('style');
+    const left = on && !by ? (16 + g.offsetWidth + 8) + 'px' : '';
     if (parts.keeper.style.left !== left) parts.keeper.style.left = left;
   }
 

@@ -95,7 +95,7 @@ module.exports = {
     const box = await g.page.locator('.window').boundingBox();
     t.ok(box.width > box.height, 'wider than tall (' + Math.round(box.width) + ' x ' + Math.round(box.height) + ')');
     const sections = await g.page.locator('.nav-item').allInnerTexts();
-    t.eq(sections, ['Look', 'Pen', 'Signature', 'Layout', 'Tools and keys', 'Gartic', 'Creator', 'Words', 'Translation', 'Language', 'Debug', 'What\'s new', 'About'], 'sections');
+    t.eq(sections, ['Look', 'Pen', 'Signature', 'Layout', 'Tools and keys', 'Gartic', 'Extensions', 'Creator', 'Words', 'Translation', 'Language', 'Debug', 'What\'s new', 'About'], 'sections');
     await g.page.click('.window .theme-card:has-text("Light")');
     t.eq(await g.ps(() => PsOnGartic.settings.get('theme')), 'light', 'theme picked');
     await g.page.click('.window .choice:has-text("XL")');

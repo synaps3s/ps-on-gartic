@@ -90,6 +90,7 @@
 
   // the kept pieces are drawn once into a cache; the line being drawn goes on top every move
   function render(id) {
+    if (id === SK) { renderSketch(); return; }
     const d = data(id);
     const fresh = !document.getElementById(canvasId(id));
     // Drawing gets a canvas once it holds something
@@ -217,7 +218,7 @@
     },
     redo(mark) {
       const r = redo.pop();
-      if (!r || !byId(r.id)) return;
+      if (!r || (r.id !== SK && !byId(r.id))) return;
       deselect();
       if (r.kind === 'edit') {
         const d = data(r.id);
@@ -294,6 +295,43 @@
     else for (let i = 3; i + 1 < out.length; i += 2) { out[i] += dx; out[i + 1] += dy; }
     return out;
   }
+  // the Sketch (pen/brushes.js keeps its lines): Select and move handles them as pen pieces here
+  const SK = 'sketch';
+  const movable = () => (s.get('layer') === SK ? SK : picked());
+  const toPiece = (line) => {
+    const v = [line[0][0], line[0][1]];
+    for (let i = 1; i < line.length; i++) v.push(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+    return [1, 0, ['#000000', 6, 10], ...v];
+  };
+  // its lines as pieces again when brushes.js changed them (a new line, the next turn)
+  function syncSketch() {
+    const d = data(SK), lines = ps.brushes.sketchLines();
+    if (d.lines === lines && d.n === lines.length) return;
+    d.pieces = lines.map((l) => ({ piece: toPiece(l) }));
+    d.lines = lines;
+    d.n = lines.length;
+    changed(SK);
+  }
+  // a line drawn on it, or it was wiped: what Select and move did to it can't be undone any more
+  ps.on('sketch', () => {
+    steps = steps.filter((st) => st.id !== SK);
+    redo = redo.filter((r) => r.id !== SK);
+    if (sel && sel.id === SK) { sel = null; showSelection(); }
+  });
+
+  function renderSketch() {
+    const d = data(SK);
+    const moving = grab && grab.kind === 'move' && grab.id === SK ? grab.pieces.map((pc) => shift(pc, grab.dx, grab.dy)) : [];
+    if (d.hide || moving.length) {
+      ps.brushes.drawSketch([...d.pieces.filter((x, i) => !(d.hide && d.hide.has(i))).map((x) => x.piece), ...moving].map(pointsOf));
+      return;
+    }
+    const lines = d.pieces.map((x) => pointsOf(x.piece));
+    d.lines = lines;
+    d.n = lines.length;
+    ps.brushes.setSketch(lines);
+  }
+
   const union = (boxes) => boxes.reduce((u, b) => [Math.min(u[0], b[0]), Math.min(u[1], b[1]), Math.max(u[2], b[2]), Math.max(u[3], b[3])], [Infinity, Infinity, -Infinity, -Infinity]);
   const selBox = () => (sel && sel.idx.size ? union([...sel.idx].map((i) => boxOf(data(sel.id).pieces[i].piece))) : null);
 
@@ -358,7 +396,7 @@
   }
 
   const paperAt = (e) => { const p = ps.pen.paper(); return p ? [(e.clientX - p.rect.left) / p.unit, (e.clientY - p.rect.top) / p.unit] : null; };
-  const onPaper = (e) => !!(e.target && e.target.closest && e.target.closest('.draw .core'));
+  const onPaper = (e) => ps.gartic.onPaper(e.target);
 
   const routes = {
     pointerdown(e) {
@@ -366,8 +404,10 @@
       // nothing gets drawn with this tool
       e.preventDefault();
       e.stopImmediatePropagation();
-      const l = byId(picked()), at = paperAt(e);
-      if (!l || !at) { ps.log.info('layers', 'Select and move works on a waiting layer'); return; }
+      const id = movable(), at = paperAt(e);
+      if (id === SK) { syncSketch(); if (!s.get('sketchShown')) s.set('sketchShown', true); }
+      const l = id === SK ? { id: SK, shown: true } : byId(id);
+      if (!l || !at) { ps.log.info('layers', 'Select and move works on a waiting layer or the Sketch'); return; }
       try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
       const d = data(l.id);
       if (!l.shown) setLayer(l.id, { shown: true });
@@ -440,7 +480,8 @@
     if (e.key === 'Escape') { stop(); if (sel) deselect(); else ps.pen.setMode('draw'); return; }
     if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey)) {
       stop();
-      const id = picked();
+      const id = movable();
+      if (id === SK) syncSketch();
       if (id && data(id).pieces.length) { sel = { id, idx: new Set(data(id).pieces.map((_, i) => i)) }; showSelection(); }
       return;
     }

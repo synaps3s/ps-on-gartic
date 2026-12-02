@@ -166,6 +166,10 @@
     if (me) sessionStorage.setItem(ME, me.nick);
   }), 1000);
 
+  // other extensions' avatars as Gartic's lobby shows them, by nick: our album uses them too
+  const custom = new Map();
+  const noteAvatar = (nick, url) => { if (nick && url && !/\/images\/avatar\/\d+\.svg/.test(url)) custom.set(nick.toLowerCase(), url); };
+
   const L = ps.lobby = {
     here: () => !!$('.lobby'),
 
@@ -173,7 +177,7 @@
     host: () => !!$('.lobby .tabs') || !!$('.lobby .config:not(.others)'),
 
     players() {
-      return $$('.lobby .players .user').map((u) => ({
+      const list = $$('.lobby .players .user').map((u) => ({
         empty: u.classList.contains('empty'),
         nick: text($('.nick', u)),
         avatar: picture($('.avatar span', u)) || picture($('.avatar', u)),
@@ -185,7 +189,11 @@
         canKick: !!kickOf(u),
         kick: () => { const k = kickOf(u); if (k) k.onKick(); return !!k; },
       }));
+      for (const p of list) noteAvatar(p.nick, p.avatar);
+      return list;
     },
+    // a picture another extension gave this player (Custom Avatars, Artist Tools), or ''
+    customAvatar: (nick) => custom.get(String(nick || '').toLowerCase()) || '',
     capacity: () => select($('.lobby .users label.select')),
     // your nick: Gartic's list above the screen, or as the lobby showed it
     myNick() {

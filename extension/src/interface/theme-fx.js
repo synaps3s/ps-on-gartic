@@ -267,7 +267,7 @@
       if (on) freeze(fx, url); else fx.style.backgroundImage = 'url("' + url + '")';
     }
   }
-  const onPaper = (e) => !!(e.target && e.target.closest && e.target.closest('.draw .core'));
+  const onPaper = (e) => ps.gartic.onPaper(e.target);
   window.addEventListener('pointerdown', (e) => { if (s.get('fxStill') && onPaper(e)) setStill(true); }, true);
   for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (still) setTimeout(() => setStill(false), 400); }, true);
 

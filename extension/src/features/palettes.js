@@ -42,12 +42,25 @@
   };
   function byId(id, fallback) {
     if (id === 'gartic') return gartic(fallback);
-    return own().find((p) => p.id === id) || ready().find((p) => p.id === id) || null;
+    return own().find((p) => p.id === id) || ready().find((p) => p.id === id) || (id && id.startsWith('artist:') ? artist().find((p) => p.id === id) : null) || null;
   }
   const current = (fallback) => byId(s.get('palette'), fallback) || gartic(fallback);
   const isOwn = (id) => own().some((p) => p.id === id);
 
-  const clean = (list) => [...new Set((list || []).map((x) => String(x).toUpperCase()).filter((x) => /^#[0-9A-F]{6}$/.test(x)))].slice(0, MAX);
+  const clean = (list, max = MAX) => [...new Set((list || []).map((x) => String(x).toUpperCase()).filter((x) => /^#[0-9A-F]{6}$/.test(x)))].slice(0, max);
+
+  // Artist Tools keeps its palettes in Gartic's page memory ('palettes'): read as they are, never written
+  function artist() {
+    if (!s.get('extArtistPalettes') || !ps.others || !ps.others.seen().includes('artist')) return [];
+    try {
+      const list = JSON.parse(localStorage.getItem('palettes') || '[]');
+      if (!Array.isArray(list)) return [];
+      return list.filter((p) => p && typeof p.id === 'string' && Array.isArray(p.colors))
+        // as they are there: its own first palette has 72 colours
+        .map((p) => ({ id: 'artist:' + p.id, name: String(p.name || 'Artist Tools').slice(0, 40), by: 'Artist Tools', c: clean(p.colors, 128) }))
+        .filter((p) => p.c.length);
+    } catch (_) { return []; }
+  }
 
   function save(p) {
     const list = own().slice();
@@ -82,5 +95,5 @@
     } catch (_) { return null; }
   }
 
-  ps.palettes = { MAX, READY, ready, own, byId, current, isOwn, nameOf, save, create, remove, parse, code, fromCode };
+  ps.palettes = { MAX, READY, ready, own, artist, byId, current, isOwn, nameOf, save, create, remove, parse, code, fromCode };
 })();

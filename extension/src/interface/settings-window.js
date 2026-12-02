@@ -15,6 +15,8 @@
     row: (title, note, control) => el('div', { class: 'row' }, el('div', null, el('b', null, title), note ? el('small', null, note) : null), control),
     toggle: (key, label) => el('button', {
       class: 'switch' + (s.get(key) ? ' on' : ''), role: 'switch', 'aria-checked': String(!!s.get(key)), 'aria-label': label,
+      // the Gartic look shows them as Gartic's two-way switches, with these words
+      'data-off': ps.t('turns.off'), 'data-on': ps.t('turns.on'),
       onclick: () => s.set(key, !s.get(key)),
     }, el('i')),
     choice: (key, value, label, extra) => el('button', {

@@ -211,4 +211,30 @@ module.exports = {
     t.ok(await g.page.locator('.gk-lock').isVisible(), 'Layout: the note');
     t.ok(await g.page.locator('.gk-locked').count() >= 3, 'Layout: its choices locked');
   },
+
+  'Settings in the Gartic look: Gartic\'s dress (its titles, two-way switches, menus), working as before': async (t) => {
+    const g = t.page(await open(GARTIC));
+    await inPs(g, () => PsOnGartic.settingsWindow.open('gartic'));
+    await g.page.waitForTimeout(300);
+    t.ok(await inPs(g, () => document.querySelector('ps-on-gartic').shadowRoot.querySelector('.ps').classList.contains('gk-look')), 'the frame says it');
+    const font = (sel) => g.page.locator(sel).first().evaluate((e) => getComputedStyle(e).fontFamily);
+    t.ok((await font('.window-head h1')).includes('Black'), 'the title in Gartic\'s Black');
+    const sw = g.page.locator('.window .switch').first();
+    t.eq(await sw.evaluate((e) => [e.getAttribute('data-off'), e.getAttribute('data-on'), getComputedStyle(e).width]), ['Off', 'On', '150px'], 'switches with Gartic\'s two words');
+    const key = await sw.getAttribute('aria-label');
+    const before = await inPs(g, () => PsOnGartic.settings.get('hideLogo'));
+    await sw.click();
+    t.eq(await inPs(g, () => PsOnGartic.settings.get('hideLogo')), !before, 'a switch still switches (' + key + ')');
+    await inPs(g, () => PsOnGartic.settings.set('look', 'studio'));
+    await g.page.waitForTimeout(300);
+    t.eq(await inPs(g, () => document.querySelector('ps-on-gartic').shadowRoot.querySelector('.ps').classList.contains('gk-look')), false, 'Studio: its own dress again');
+  },
+
+  'Settings › Words in the Gartic look: its switches have Gartic\'s two words too': async (t) => {
+    const g = t.page(await open(GARTIC));
+    await inPs(g, () => PsOnGartic.settingsWindow.open('words'));
+    await g.page.waitForTimeout(300);
+    const bare = await g.page.evaluate(() => [...document.querySelector('ps-on-gartic').shadowRoot.querySelectorAll('.window .switch')].filter((x) => !x.getAttribute('data-off') || !x.getAttribute('data-on')).length);
+    t.eq(bare, 0, 'no switch without its words');
+  },
 };

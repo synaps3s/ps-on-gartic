@@ -226,6 +226,30 @@ window.PsOnGartic.icons = {
     <path class="ke" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" d="M3.4 16.6c1.6-3.6 3.6-9.4 5.6-9.4 1.6 0-.6 8.4 1.4 8.4s2.6-5 4.6-5c1.4 0 .4 4 2 4 1 0 2-1 3.6-2.2"/>
     <path class="kl" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" d="M3.4 16.6c1.6-3.6 3.6-9.4 5.6-9.4 1.6 0-.6 8.4 1.4 8.4s2.6-5 4.6-5c1.4 0 .4 4 2 4 1 0 2-1 3.6-2.2"/>`,
 
+  // Settings › Extensions and the other extensions, drawn by us (theirs can't be loaded from the page)
+  puzzle: `
+    <path class="t" d="M5 8h3.2a2.3 2.3 0 1 1 4.6 0H16v3.2a2.3 2.3 0 1 1 0 4.6V19h-3.2a2.3 2.3 0 1 0-4.6 0H5v-3.2a2.3 2.3 0 1 0 0-4.6z"/>
+    <path class="ls" fill="none" stroke-width="1.8" stroke-linejoin="round" d="M5 8h3.2a2.3 2.3 0 1 1 4.6 0H16v3.2a2.3 2.3 0 1 1 0 4.6V19h-3.2a2.3 2.3 0 1 0-4.6 0H5v-3.2a2.3 2.3 0 1 0 0-4.6z"/>`,
+  xStreamer: `
+    <circle class="s" cx="12" cy="12" r="2.6"/>
+    <path class="ls" fill="none" stroke-width="2" stroke-linecap="round" d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/>`,
+  xArtist: `
+    <path class="t" d="M12 3.5c-4.9 0-8.6 3.6-8.6 8.2 0 4.4 3.5 7.9 7.6 7.9 1.3 0 1.9-.8 1.9-1.7 0-1.3-1-1.6-1-2.7 0-1 .8-1.6 1.9-1.6h2.3c2.7 0 4.5-1.8 4.5-4.2 0-3.4-3.8-5.9-8.6-5.9z"/>
+    <path class="ls" fill="none" stroke-width="1.7" stroke-linejoin="round" d="M12 3.5c-4.9 0-8.6 3.6-8.6 8.2 0 4.4 3.5 7.9 7.6 7.9 1.3 0 1.9-.8 1.9-1.7 0-1.3-1-1.6-1-2.7 0-1 .8-1.6 1.9-1.6h2.3c2.7 0 4.5-1.8 4.5-4.2 0-3.4-3.8-5.9-8.6-5.9z"/>
+    <circle class="s" cx="8" cy="10.4" r="1.3"/><circle class="s" cx="10.9" cy="7.1" r="1.3"/><circle class="s" cx="15" cy="7.4" r="1.3"/><circle class="s" cx="17.4" cy="10.4" r="1.3"/>`,
+  xAvatars: `
+    <circle class="t" cx="12" cy="12" r="8.6"/>
+    <circle class="ls" fill="none" stroke-width="1.8" cx="12" cy="12" r="8.6"/>
+    <circle class="s" cx="9.2" cy="10.4" r="1.2"/><circle class="s" cx="14.8" cy="10.4" r="1.2"/>
+    <path class="ls" fill="none" stroke-width="1.7" stroke-linecap="round" d="M8.8 14.3c1.7 2 4.7 2 6.4 0"/>`,
+  xGarticverse: `
+    <circle class="t" cx="12" cy="12" r="5.6"/>
+    <circle class="ls" fill="none" stroke-width="1.8" cx="12" cy="12" r="5.6"/>
+    <ellipse class="ls" fill="none" stroke-width="1.6" cx="12" cy="12" rx="10" ry="3.6" transform="rotate(-20 12 12)"/>`,
+  xNata: `
+    <path class="t" d="M4 5.5h6.5c.9 0 1.5.6 1.5 1.5v12c0-.8-.6-1.4-1.5-1.4H4zM20 5.5h-6.5c-.9 0-1.5.6-1.5 1.5v12c0-.8.6-1.4 1.5-1.4H20z"/>
+    <path class="ls" fill="none" stroke-width="1.7" stroke-linejoin="round" d="M4 5.5h6.5c.9 0 1.5.6 1.5 1.5v12c0-.8-.6-1.4-1.5-1.4H4zM20 5.5h-6.5c-.9 0-1.5.6-1.5 1.5v12c0-.8.6-1.4 1.5-1.4H20z"/>`,
+
   // Gartic's notes (Animation games): a note with lines on it
   note: `
     <path class="t" d="M4 3.5h12.6l3.9 3.9v13.1H4z"/>

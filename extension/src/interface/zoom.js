@@ -39,7 +39,7 @@
     else if (e.keyCode === 48) { zoom = 1; changed(); }
   }, true);
   window.addEventListener('wheel', (e) => {
-    if (!(e.ctrlKey || e.metaKey) || !e.target.closest || !e.target.closest('.draw .core')) return;
+    if (!(e.ctrlKey || e.metaKey) || !ps.gartic.onPaper(e.target)) return;
     zoom = Math.min(Math.max(MIN, zoom - 0.002 * e.deltaY), MAX);
     changed();
   }, { capture: true, passive: true });
@@ -49,7 +49,7 @@
   // after that mouseup. Let go before it, the hand stayed on and the pen took it for a pan
   let letGo = 0;
   window.addEventListener('mousedown', (e) => {
-    if (!e.isTrusted || ps.classic() || e.button !== 1 || zoom <= MIN || !e.target.closest || !e.target.closest('.draw .core')) return;
+    if (!e.isTrusted || ps.classic() || e.button !== 1 || zoom <= MIN || !ps.gartic.onPaper(e.target)) return;
     e.preventDefault();
     letGo++;
     if (!middle && !hand) key('keydown', 32);
@@ -81,7 +81,8 @@
 
   // Gartic resets zoom each turn
   ps.on('turn', () => { zoom = 1; hand = false; changed(); });
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && hand && !ps.elsewhere(e)) setHand(false); }, true);
+  // taken here: other extensions use Escape too (Streamer Tools hides everything with it)
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && hand && !ps.elsewhere(e)) { e.stopPropagation(); setHand(false); } }, true);
 
   ps.zoom = { zoomIn, zoomOut, whole, setHand, level: () => zoom, hand: () => hand, middle: () => middle };
 })();

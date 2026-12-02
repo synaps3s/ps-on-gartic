@@ -2,6 +2,20 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.0.2',
+    date: '2026-12-02',
+    changes: [
+      'Ps On Gartic now gets along with the most used Gartic extensions: Streamer Tools, Artist Tools and Custom Avatars by SillyV, Garticverse and NataDeGallery. It recognises them by what they show on Gartic\'s page, with no extra permission, and makes room for them: the drawing screen is ours, the rest stays Gartic\'s and theirs',
+      'Settings › Extensions: each one found, how it works next to Ps On Gartic, and your choices: Streamer Tools\' preview panel on the drawing screen, Artist Tools\' palettes in our list, its keys and its sketch layer kept off our paper, custom avatars in our album too',
+      'Streamer Tools\' Safe Mode cover is respected on our paper: our tools wait until it\'s taken off, and its click reaches it. Its preview panel no longer sits on the paper',
+      'Artist Tools\' palettes join ours, whole. On our drawing screen its Cmd/Ctrl keys and [ ] no longer change Gartic\'s tool or opacity under ours, and H shows or hides the frame before once, not twice',
+      'The Gartic look is now the one it starts with. The first time you open Gartic it\'s marked as recommended, and the window says which other extensions it found; if you already chose, a small notice tells you once about a new one',
+      'In the Gartic look the settings and the other windows are dressed as Gartic\'s lobby: its titles, its two-way OFF/ON switches, its menus',
+      'Select and move works on the Sketch\'s lines too: pick one or draw a box, drag it, nudge it with the arrows, delete it, undo it',
+      'Our Settings button sits under the way back to Ps On Gartic in Classic, off Streamer Tools\' players list; Escape that leaves the hand tool no longer reaches other extensions; Artist Tools\' "show the frame before" isn\'t undone by us any more',
+    ],
+  },
+  {
     version: '1.0.1',
     date: '2026-12-02',
     changes: [

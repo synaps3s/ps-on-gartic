@@ -330,9 +330,103 @@ window.PsOnGartic.styles.garticLook = `
   .lc-pick b { font-family: "Black", var(--font); font-size: 22px; color: #301a6b; text-transform: uppercase; letter-spacing: .02em; }
   .lc-pick small { font-size: 15px; line-height: 1.4; color: #444444; }
   .lc-later { margin: 18px 0 0; text-align: center; font-size: 15px; color: #6b5a8e; }
+  .lc-pick { position: relative; }
+  .lc-rec {
+    position: absolute; top: -13px; left: 50%; transform: translateX(-50%); padding: 4px 14px; border-radius: 14px; white-space: nowrap;
+    background: #5cffb6; color: #201255; border: 2px solid #201255; font-family: "Black", var(--font); font-size: 13px; letter-spacing: .04em; text-transform: uppercase;
+  }
+  /* the other extensions found (features/other-extensions.js) */
+  .lc-found { margin: 18px 0 0; padding: 12px 16px; border-radius: 12px; border: 2px dashed #a890e8; background: #f6efff; }
+  .lc-found.hidden { display: none; }
+  .lc-found-list { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: center; }
+  .lc-found-item { display: inline-flex; align-items: center; gap: 7px; font-family: "Black", var(--font); font-size: 15px; color: #301a6b; }
+  .lc-found p { margin: 8px 0 0; text-align: center; font-size: 14px; line-height: 1.4; color: #444444; }
+  /* an extension seen for the first time, for whoever already chose */
+  .others-notice {
+    position: fixed; left: 16px; bottom: 74px; z-index: 31; display: flex; align-items: center; gap: 12px; max-width: min(560px, 92vw);
+    padding: 10px 10px 10px 12px; border-radius: 12px; border: 3px solid #301a6b; background: #ffffff; color: #444444; pointer-events: auto;
+    font-family: "Bold", var(--font); box-shadow: 0 4px 0 #a890e8, 0 14px 30px -12px rgba(0, 0, 0, .6);
+  }
+  .others-notice .on-icons { display: flex; gap: 4px; }
+  .others-notice .on-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .others-notice b { font-family: "Black", var(--font); color: #301a6b; font-size: 15px; }
+  .others-notice small { font-size: 13px; }
+  .others-notice .btn.main { color: #301a6b; border: 2px solid #26146d; border-radius: 8px; background: linear-gradient(180deg, #fbf6ff 0%, #e7d0ff 94.29%); box-shadow: inset 0 0 0 2px #ffffff, 0 3px 0 #a890e8; font-family: "Black", var(--font); text-transform: uppercase; }
+  .others-notice .btn.square { color: #301a6b; background: transparent; border: 0; }
+
+  /* Settings and the other windows in the Gartic look: dressed as Gartic's lobby (its panels, mint titles
+     with their outline, lavender Black labels, two-way switches, outlined menus), measured on its pages
+     (banco-gartic/tools/misure-gartic.js); the Studio parts inside follow its colours */
+  .ps.gk-look .shade { background: rgba(0, 0, 0, .8); }
+  .ps.gk-look .window {
+    --panel: #4b2299; --bar: rgba(37, 28, 92, .4); --field: rgba(37, 28, 92, .45); --line: #8952dc; --soft: rgba(231, 223, 255, .35);
+    --hover: rgba(241, 236, 255, .14); --on: rgba(231, 223, 255, .22); --text: #e7e0ff; --muted: #cfc4f2; --faint: #b9aae8; --strong: #5cffb6; --on-strong: #201255;
+    font-family: "Bold", var(--font); color: var(--text);
+    background: url(/images/textura.png) center / cover, linear-gradient(215deg, #7454f9 0%, #7311b0 85%);
+    border: 4px solid rgba(29, 29, 27, .15); border-radius: 12px;
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, .15), 0 3px 0 rgba(255, 255, 255, .15), 0 24px 60px -20px rgba(0, 0, 0, .7);
+  }
+  .ps.gk-look .window-head { height: 64px; padding: 0 12px 0 20px; background: transparent; border-bottom: 2px solid #8952dc; }
+  .ps.gk-look .window-head > svg.icon { color: #5cffb6; }
+  .ps.gk-look .window-head h1, .ps.gk-look .section-head h2.section-title {
+    font-family: "Black", var(--font); font-weight: 400; font-size: 24px; color: #5cffb6; text-transform: uppercase; letter-spacing: .02em;
+    text-shadow: rgb(32, 18, 85) 2px 1.5px 0, rgb(32, 18, 85) 1.76px 2.46px 0, rgb(32, 18, 85) 1.08px 3.18px 0, rgb(32, 18, 85) 0.14px 3.49px 0, rgb(32, 18, 85) -0.83px 3.32px 0, rgb(32, 18, 85) -1.6px 2.7px 0, rgb(32, 18, 85) -1.98px 1.78px 0, rgb(32, 18, 85) -1.87px 0.8px 0, rgb(32, 18, 85) -1.31px -0.01px 0, rgb(32, 18, 85) -0.42px -0.46px 0, rgb(32, 18, 85) 0.57px -0.42px 0, rgb(32, 18, 85) 1.42px 0.09px 0, rgb(32, 18, 85) 1.92px 0.94px 0;
+  }
+  .ps.gk-look .window-head .btn:last-child { width: 40px; height: 40px; color: #e7dfff; border: 2px solid #e7dfff; border-radius: 8px; box-shadow: 0 0 0 3px rgba(17, 0, 69, .3); }
+  .ps.gk-look .window-head .btn:last-child:hover { background: rgba(241, 236, 255, .25); }
+  /* the sections, as Gartic's tabs on their side */
+  .ps.gk-look .settings-nav { padding: 12px; gap: 6px; background: rgba(37, 28, 92, .4); border-right: 2px solid #8952dc; }
+  .ps.gk-look .nav-item {
+    min-height: 42px; border-radius: 8px; color: #ded8ef; font-family: "Black", var(--font); font-weight: 400; font-size: 14px;
+    text-transform: uppercase; letter-spacing: .02em; transition: all .1s ease-in-out;
+  }
+  .ps.gk-look .nav-item:hover { background: rgba(241, 236, 255, .25); color: #ffffff; }
+  .ps.gk-look .nav-item.on { background: #e7dfff; color: #3e2288; box-shadow: inset 0 0 0 2px #fefeff; }
+  .ps.gk-look .nav-foot { color: #b9aae8; }
+  .ps.gk-look .section-head p, .ps.gk-look .row small, .ps.gk-look .x-what { font-family: "Regular", var(--font); color: #e7e0ff; }
+  .ps.gk-look .group-title { font-family: "Black", var(--font); font-weight: 400; font-size: 17px; color: #e7e0ff; text-transform: uppercase; }
+  .ps.gk-look .group, .ps.gk-look .x-card { background: rgba(37, 28, 92, .4); border: 2px solid #8952dc; border-radius: 15px; }
+  .ps.gk-look .row b, .ps.gk-look .x-name b { font-family: "Black", var(--font); font-weight: 400; font-size: 16px; color: #e7e0ff; text-transform: uppercase; }
+  .ps.gk-look .x-state { background: rgba(231, 223, 255, .2); color: #e7e0ff; font-family: "Black", var(--font); text-transform: uppercase; font-size: 11px; }
+  .ps.gk-look .x-card[data-state="here"] .x-state { background: #5cffb6; color: #201255; }
+  /* Gartic's two-way switch (its album settings): OFF and ON, the one picked lit */
+  .ps.gk-look .window .switch {
+    width: 150px; height: 42px; display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; padding: 0; position: relative;
+    border: 2px solid #e7dfff; border-radius: 8px; background: transparent; box-shadow: 0 0 0 3px rgba(17, 0, 69, .3);
+    font-family: "Black", var(--font); font-size: 15px; text-transform: uppercase;
+  }
+  .ps.gk-look .window .switch::before, .ps.gk-look .window .switch::after { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; color: #ded8ef; transition: color .1s ease-in-out; }
+  .ps.gk-look .window .switch::before { content: attr(data-off); }
+  .ps.gk-look .window .switch::after { content: attr(data-on); }
+  .ps.gk-look .window .switch:not(.on)::before, .ps.gk-look .window .switch.on::after { color: #3e2288; }
+  .ps.gk-look .window .switch i { top: 2px; bottom: 2px; left: 2px; width: calc(50% - 4px); height: auto; border-radius: 5px; background: #e7dfff; box-shadow: inset 0 0 0 2px #fefeff; transition: left .1s ease-in-out; }
+  .ps.gk-look .window .switch.on i { left: calc(50% + 2px); background: #e7dfff; }
+  .ps.gk-look .window .switch.on { background: transparent; border-color: #e7dfff; }
+  .ps.gk-look .window .switch:hover:not(:disabled) { background: rgba(241, 236, 255, .12); }
+  /* its outlined menus and choices */
+  .ps.gk-look .window select {
+    -webkit-appearance: none; appearance: none; height: 46px; padding: 0 34px 0 12px; border: 2px solid #e7dfff; border-radius: 8px;
+    box-shadow: 0 0 0 3px rgba(17, 0, 69, .3); color: #e7dfff; font-family: "Black", var(--font); font-size: 15px; text-transform: uppercase;
+    background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Cpath d='M1 1l6 7 6-7' fill='none' stroke='%23E7DFFF' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 12px center / 14px 10px no-repeat;
+  }
+  .ps.gk-look .window select option { color: #3e2288; background: #ffffff; }
+  .ps.gk-look .window .choice { border: 2px solid #e7dfff; border-radius: 8px; background: transparent; color: #ded8ef; font-family: "Black", var(--font); text-transform: uppercase; box-shadow: 0 0 0 3px rgba(17, 0, 69, .3); }
+  .ps.gk-look .window .choice:hover { background: rgba(241, 236, 255, .25); }
+  .ps.gk-look .window .choice.on { background: #e7dfff; color: #3e2288; box-shadow: inset 0 0 0 2px #fefeff, 0 0 0 3px rgba(17, 0, 69, .3); }
+  /* its white buttons, and outlined ones */
+  .ps.gk-look .window .btn.main {
+    background: linear-gradient(180deg, #fbf6ff 0%, #e7d0ff 94.29%); color: #301a6b; border: 0; border-radius: 8px;
+    box-shadow: inset 0 0 0 2px #ffffff, 0 4px 0 #a890e8; font-family: "Black", var(--font); text-transform: uppercase;
+  }
+  .ps.gk-look .window .btn.main:hover { background: linear-gradient(180deg, #ffffff 0%, #efe0ff 94.29%); filter: none; }
+  .ps.gk-look .window .btn.line { border: 2px solid #e7dfff; border-radius: 8px; background: transparent; color: #e7dfff; box-shadow: 0 0 0 3px rgba(17, 0, 69, .3); }
+  .ps.gk-look .window .btn.line:hover { background: rgba(241, 236, 255, .25); }
+  .ps.gk-look .window input[type=text], .ps.gk-look .window input[type=number], .ps.gk-look .window textarea {
+    background: rgba(37, 28, 92, .45); border: 2px solid #e7dfff; border-radius: 8px; color: #e7dfff;
+  }
 
   /* lists opened from it, in its colours */
-  .ps.gk-on .pick-list {
+  .ps.gk-on .pick-list, .ps.gk-look .pick-list {
     --panel: #5e1833; --bar: #4d1229; --field: #42101f; --line: #3a0c1d; --soft: rgba(255, 142, 175, .3); --hover: rgba(255, 142, 175, .16);
     --on: rgba(216, 216, 216, .31); --text: #ffffff; --muted: #ffc4d6; --faint: #ff8eaf; font-family: "Bold", var(--font);
   }

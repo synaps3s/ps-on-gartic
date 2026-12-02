@@ -6,7 +6,7 @@
     langFollows: false,         // 0.8.4 migration flag
     language: 'auto',           // 'auto' (Gartic's), 'en', 'it', 'es'
     mode: 'ps',                 // 'ps' or 'classic' (Gartic's own UI)
-    look: 'studio',             // 'studio', or 'gartic': our screens dressed as Gartic's (interface/gartic-look.js)
+    look: 'gartic',             // 'gartic': our drawing screen dressed as Gartic's, the rest Gartic's (and other extensions'); 'studio': all ours
     lookChosen: false,          // asked once on Gartic's home page (interface/look-choice.js)
     theme: 'dark',              // 'dark', 'light', 'gartic' or one of customThemes
     size: 'M',                  // UI scale: 'S', 'M', 'L', 'XL'
@@ -107,6 +107,14 @@
     gridStep: 1,
     reference: { open: false, x: 40, y: 90, w: 320 },
     recentColours: [],
+    // the other Gartic extensions (features/other-extensions.js): seen once, told about once, and how we live with them
+    seenExtensions: [],
+    othersTold: [],
+    extStreamerPreview: false,  // Streamer Tools' preview panel over our drawing screen
+    extArtistPalettes: true,    // Artist Tools' palettes in our palette list
+    extArtistKeys: true,        // its keys stopped on our drawing screen (Gartic's still work)
+    extArtistOverlays: true,    // its sketch layer and blockers out of sight on our drawing screen
+    extAvatarsAlbum: true,      // custom avatars (Custom Avatars, Artist Tools) in our album too
   };
 
   // A saved value is used only if it's of the default's kind: one of another kind (damaged, or
@@ -122,6 +130,7 @@
     layers: (l) => isObj(l) && str(l.id) && !!l.id && str(l.name),
     signature: (st) => Array.isArray(st) && st.every(point),
     toolsOrder: str, toolsHidden: str, recentColours: str, wordsAllowed: str, wordsMine: str,
+    seenExtensions: str, othersTold: str,
   };
   // null and a list: no order saved yet, or yours
   const NULL_OR = { toolsOrder: 'array' };

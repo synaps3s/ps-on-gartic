@@ -107,11 +107,16 @@
     if (found) found.dataset.psOnion = '';
     return found || null;
   }
+  // only what we set is taken back: another extension may show or hide the frame before itself
   function applyOnion(on) {
     const c = onionCanvas();
     if (!c) return;
     const v = s.get('onion');
-    c.style.opacity = on && v !== 0.25 ? String(v) : '';
+    const want = on && v !== 0.25 ? String(v) : '';
+    const ours = c.dataset.psOnion || '';
+    if (want === ours) return;
+    if (c.style.opacity === ours) c.style.opacity = want;
+    c.dataset.psOnion = want;
   }
 
   function tick() {

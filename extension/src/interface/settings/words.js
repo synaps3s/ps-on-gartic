@@ -37,7 +37,7 @@
       const has = W().languages().includes(lang);
       const others = W().languages().filter((l) => l !== lang);
       const mine = s.get('wordsMine') || [];
-      const listSwitch = (l) => el('button', { class: 'switch' + (W().listOn(l) ? ' on' : ''), role: 'switch', 'aria-checked': String(W().listOn(l)), 'aria-label': cap(nameOf(l)), onclick: () => W().setList(l, !W().listOn(l)) }, el('i'));
+      const listSwitch = (l) => el('button', { class: 'switch' + (W().listOn(l) ? ' on' : ''), role: 'switch', 'aria-checked': String(W().listOn(l)), 'aria-label': cap(nameOf(l)), 'data-off': ps.t('turns.off'), 'data-on': ps.t('turns.on'), onclick: () => W().setList(l, !W().listOn(l)) }, el('i'));
 
       const input = el('input', { type: 'text', class: 'text', placeholder: ps.t('words.add.placeholder'), 'aria-label': ps.t('words.add'),
         onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') add(); } });

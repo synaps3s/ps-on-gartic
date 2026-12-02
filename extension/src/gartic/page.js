@@ -42,6 +42,8 @@
       return all[0] || $('.draw .core canvas');
     },
     toolButton: (cls) => $('.draw .tools .tool.' + cls),
+    // on the paper, and not on what another extension laid over it (Streamer Tools' Safe Mode cover)
+    onPaper: (el) => !!(el && el.closest && el.closest('.draw .core') && !el.closest('#drawingCensorOverlay')),
     selectedTool() {
       const b = $('.draw .tools .tool.sel');
       return b ? Object.keys(ps.gartic.TOOLS).find((c) => b.classList.contains(c)) || null : null;

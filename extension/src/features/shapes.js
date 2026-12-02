@@ -132,7 +132,7 @@
   }
 
   const paperAt = (e) => { const p = ps.pen.paper(); return p ? [Math.max(0, Math.min(W, (e.clientX - p.rect.left) / p.unit)), Math.max(0, Math.min(H, (e.clientY - p.rect.top) / p.unit))] : null; };
-  const onPaper = (e) => !!(e.target && e.target.closest && e.target.closest('.draw .core'));
+  const onPaper = (e) => ps.gartic.onPaper(e.target);
 
   const routes = {
     pointerdown(e) {

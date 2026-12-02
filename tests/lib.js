@@ -35,7 +35,11 @@ async function open({ storage = {}, before = null, width = 1600, height = 900, s
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(([st]) => { for (const k in st) localStorage.setItem(k, st[k]); }, [storage]);
+  // the Gartic look is the default (1.0.2): the tests written for the Studio look still get it
+  const st = { ...storage };
+  const saved = st['ps-on-gartic:settings'] ? JSON.parse(st['ps-on-gartic:settings']) : {};
+  if (!('look' in saved)) st['ps-on-gartic:settings'] = JSON.stringify({ look: 'studio', ...saved });
+  await page.addInitScript(([s2]) => { for (const k in s2) localStorage.setItem(k, s2[k]); }, [st]);
   if (before) await page.addInitScript(before);
   await page.goto('file://' + path.join(MOCK, 'page.html'));
   await page.waitForTimeout(700);

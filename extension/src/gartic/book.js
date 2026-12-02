@@ -22,6 +22,8 @@
     return p ? p.value : null;
   };
   const avatar = (n) => (n != null ? location.origin + '/images/avatar/' + n + '.svg' : '');
+  // another extension's picture for this player, as our lobby saw it (Settings › Extensions)
+  const avatarOf = (u) => (ps.settings.get('extAvatarsAlbum') && ps.lobby && ps.lobby.customAvatar(u.nick)) || avatar(u.avatar);
 
   function state() {
     const st = store();
@@ -38,8 +40,8 @@
       me: d.user ? d.user.id : null,
       bookNum: d.bookNum,
       author: d.bookAuthor || null,
-      users: users.map((u) => ({ id: u.id, nick: u.nick, avatar: avatar(u.avatar), host: !!u.owner, away: !!u.away, blocked: !!u.alert, points: u.points || 0 })),
-      viewers: (d.users || []).filter((u) => u.viewer).map((u) => ({ id: u.id, nick: u.nick, avatar: avatar(u.avatar) })),
+      users: users.map((u) => ({ id: u.id, nick: u.nick, avatar: avatarOf(u), host: !!u.owner, away: !!u.away, blocked: !!u.alert, points: u.points || 0 })),
+      viewers: (d.users || []).filter((u) => u.viewer).map((u) => ({ id: u.id, nick: u.nick, avatar: avatarOf(u) })),
       automatic: d.bookAutomatic !== false && d.bookAutomatic !== 0,
       voice: !!d.bookVoice,
       fromStart,

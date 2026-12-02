@@ -10,7 +10,7 @@
   const STEPS = { few: 6, some: 12, many: 24 };
 
   const paperAt = (e) => { const p = ps.pen.paper(); return p ? [(e.clientX - p.rect.left) / p.unit, (e.clientY - p.rect.top) / p.unit] : null; };
-  const onPaper = (e) => !!(e.target && e.target.closest && e.target.closest('.draw .core'));
+  const onPaper = (e) => ps.gartic.onPaper(e.target);
   const clear = (ctx) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore(); };
 
   // ----- lasso -----

@@ -11,6 +11,9 @@
   const s = ps.settings;
 
   ps.garticLook = () => s.get('look') === 'gartic';
+  // windows (Settings first) dress as Gartic's on every page while this look is on: interface/gartic-styles.js
+  const lookClass = () => { const f = ps.ui.frame(); if (f) f.classList.toggle('gk-look', ps.garticLook()); };
+  ps.on('settings', (k) => { if (k === 'look' || k === '*') lookClass(); });
 
   // Gartic's tools box: [its tool, its glyph, our id for the key and the name]
   const BOX = [
@@ -165,6 +168,7 @@
     p.popBody = el('div', { class: 'gk-pop-body' });
     p.pop = el('div', { class: 'gk-pop hidden', role: 'dialog' }, p.popTitle, p.popBody);
 
+    lookClass();
     root = el('div', { class: 'gk hidden' },
       el('div', { class: 'gk-frame', 'aria-hidden': 'true' }),
       p.counter, p.clock, p.book, p.rings, p.left, p.right, p.bottom, p.pop);
