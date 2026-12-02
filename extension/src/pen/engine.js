@@ -2353,15 +2353,96 @@
     if (takeover !== null && e.pointerId === takeover) return 'draw';
     return ROUTES[mode] ? mode : 'draw';
   }
-  for (const type of Object.keys(ROUTES.draw)) {
-    window.addEventListener(type, (e0) => {
-      // a handed-in paper is locked: Gartic refuses lines, and three refusals would turn our pen off
-      if (type === 'pointerdown' && takeover === null && ps.gartic.handedIn() && G.isPaper(e0.target)) return;
-      const e = ps.rotate.event(e0);
-      ROUTES[routeOf(e)][type](e);
-    }, true);
+  // Cheap tablets lose the tip for an instant mid-line (pen up, and down again ms later where it
+  // was), and some send moves with no button between down and up. Gartic draws through both; our
+  // tapers, smoothing and effects would start over at every gap. So on a pen drag of ours (its
+  // down was taken) the up waits JOIN_MS for the tip to come back nearby, and moves with no button
+  // are skipped, unless it stays away LOST_MS (the up went missing).
+  const JOIN_MS = 50, JOIN_PX = 64, LOST_MS = 250;
+  const ownPens = new Map(); // pointerId, as the routes know it -> when its button went missing (0: it's there)
+  let parked = null;         // the up that waits: { e, id, x, y, timer }
+  let alias = null;          // [new pointerId, the one the routes know], when the tip came back with another
+  // for the debug report: what the pen sent since the page loaded
+  const input = { kinds: {}, joined: 0, buttonless: 0, lost: 0, cancelled: 0 };
+
+  const withId = (e, id) => new Proxy(e, {
+    get(t, k) {
+      if (k === 'pointerId') return id;
+      const v = t[k];
+      return typeof v === 'function' ? v.bind(t) : v;
+    },
+  });
+  const deliver = (type, e) => ROUTES[routeOf(e)][type](e);
+  function penDone(id) {
+    ownPens.delete(id);
+    if (alias && alias[1] === id) alias = null;
   }
+  function unpark() {
+    if (!parked) return;
+    const { e, id, timer } = parked;
+    clearTimeout(timer);
+    parked = null;
+    penDone(id);
+    deliver('pointerup', e);
+  }
+
+  function route(type, e0) {
+    const pen = e0.pointerType === 'pen';
+    let e = ps.rotate.event(e0);
+    if (pen && alias && e0.pointerId === alias[0]) e = withId(e, alias[1]);
+    if (parked) {
+      if (pen && type === 'pointerdown' && e0.button === 0 && Math.hypot(e0.clientX - parked.x, e0.clientY - parked.y) <= JOIN_PX) {
+        // the tip is back: the same drag goes on from here
+        const { id, timer } = parked;
+        clearTimeout(timer);
+        parked = null;
+        e0.preventDefault();
+        try { e0.target.setPointerCapture(e0.pointerId); } catch (_) {}
+        if (e0.pointerId !== id) alias = [e0.pointerId, id];
+        ownPens.set(id, 0);
+        input.joined++;
+        deliver('pointermove', withId(e, id));
+        return;
+      }
+      // hovering, or the capture let go, while it waits
+      if (pen && e.pointerId === parked.id && type !== 'pointerdown') return;
+      unpark();
+    }
+    if (pen && ownPens.has(e.pointerId)) {
+      const id = e.pointerId;
+      if (type === 'pointerup') {
+        parked = { e, id, x: e0.clientX, y: e0.clientY, timer: setTimeout(unpark, JOIN_MS) };
+        return;
+      }
+      if (type === 'pointermove' && e0.buttons === 0) {
+        const since = ownPens.get(id) || performance.now();
+        ownPens.set(id, since);
+        input.buttonless++;
+        if (performance.now() - since < LOST_MS) return;
+        input.lost++;
+        penDone(id);
+        deliver('pointerup', e);
+        return;
+      }
+      // Chrome lets the capture go when the button goes missing: the drag isn't over for that
+      if (type === 'lostpointercapture') return;
+      if (type === 'pointermove') {
+        if (ownPens.get(id)) try { e0.target.setPointerCapture(e0.pointerId); } catch (_) {}
+        ownPens.set(id, 0);
+      } else if (type !== 'pointerdown') {
+        if (type === 'pointercancel') input.cancelled++;
+        penDone(id);
+      }
+    }
+    // a handed-in paper is locked: Gartic refuses lines, and three refusals would turn our pen off
+    if (type === 'pointerdown' && takeover === null && ps.gartic.handedIn() && G.isPaper(e0.target)) return;
+    if (type === 'pointerdown' && G.isPaper(e0.target)) input.kinds[e0.pointerType] = (input.kinds[e0.pointerType] || 0) + 1;
+    deliver(type, e);
+    if (pen && type === 'pointerdown' && e0.defaultPrevented) ownPens.set(e.pointerId, 0);
+  }
+  for (const type of Object.keys(ROUTES.draw)) window.addEventListener(type, (e0) => route(type, e0), true);
   window.addEventListener('blur', () => {
+    unpark();
     if (takeover !== null) pointerEnd({ pointerId: takeover });
     // a key held back and let go outside the window: Gartic still gets it let go
     spaceDown = false;
@@ -2682,6 +2763,7 @@
     setSymmetry(on) { S.sym = !!on; clearPreview(); updateUI(); },
     setEffect(kind) { S.effect = kind; glassEnd(); clearPreview(); updateUI(); },
     lastInput: () => lastInput,
+    input: () => ({ ...input, kinds: { ...input.kinds } }),
     // the sizes pressure goes through now, thin to thick (Settings › Pen shows them)
     pressureSizes: () => sizeRange(),
     refresh: () => { applyFine(); clearPreview(); },

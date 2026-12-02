@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5 (2026-12-02)
+
+- Tablets that lose the pen's tip for an instant mid-line, or say no button is pressed while it draws, now make one smooth line: tapered ends, smoothing and effects no longer start over at every gap (it came out as a row of short slanted marks). Lines, brushes, shapes and select and move alike; Classic stays Gartic's
+- In the Gartic look, Symmetry under + opens its kinds as in Studio: left and right, top and bottom, four ways, and the kaleidoscopes of 6 and 8 (it only turned on and off)
+- Settings › Debug › Report says what the pen sends: touches by kind, tips lost and back, moves with no button. It names Opera and Edge too, not only Chrome
+
 ## 1.0.4 (2026-12-02)
 
 - Settings › Extensions names every maker: Garticverse by RottenApple and NataDeGallery by NataDeBarbie, next to SillyV's three

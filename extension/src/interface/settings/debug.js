@@ -12,10 +12,17 @@
   const duration = (ms) => { const m = Math.floor(ms / 60000); return m ? m + ' min ' + Math.floor(ms / 1000 % 60) + ' s' : Math.floor(ms / 1000) + ' s'; };
   const line = (e) => clock(e.time) + '  ' + e.level.toUpperCase().padEnd(5) + ' ' + e.area.padEnd(10) + ' ' + e.message + (e.data ? '\n      ' + e.data : '');
 
+  // Opera, Edge and the like say Chrome too
+  function browser() {
+    const ua = navigator.userAgent, chrome = (ua.match(/Chrome\/[\d.]+/) || [ua])[0];
+    const other = ua.match(/(OPR|OPX|Edg|YaBrowser|Vivaldi)\/[\d.]+/);
+    return other ? other[0].replace(/^OP[RX]/, 'Opera') + ' (' + chrome + ')' : chrome;
+  }
+
   function environment() {
     return {
       [ps.t('debug.env.version')]: ps.version,
-      [ps.t('debug.env.browser')]: (navigator.userAgent.match(/Chrome\/[\d.]+/) || [navigator.userAgent])[0],
+      [ps.t('debug.env.browser')]: browser(),
       [ps.t('debug.env.window')]: window.outerWidth + ' × ' + window.outerHeight,
       [ps.t('debug.env.screen')]: ps.gartic.screen(),
       [ps.t('debug.env.mode')]: ps.settings.get('mode'),
@@ -35,6 +42,14 @@
     for (const [area, message] of ps.health.errors()) out.push('errors in ' + area + ': ' + message);
     out.push('', '[numbers]');
     for (const [k, v] of Object.entries(ps.stats.all())) out.push(k + ': ' + v);
+    const pin = ps.pen.input(), last = ps.pen.lastInput();
+    out.push('', '[pen]',
+      'touches on the paper: ' + (Object.entries(pin.kinds).map(([k, n]) => k + ' ' + n).join(', ') || 'none'),
+      'tip lost and back: ' + pin.joined,
+      'moves with no button: ' + pin.buttonless,
+      'let go with no button: ' + pin.lost,
+      'cancelled by the browser: ' + pin.cancelled,
+      'last line: ' + (last ? last.type + ', pressure ' + (last.used ? 'used' : 'not used') + ', ' + (+last.min).toFixed(2) + ' to ' + (+last.max).toFixed(2) : 'none yet'));
     out.push('', '[settings]', JSON.stringify({ ...ps.settings.shown(), recentColours: undefined }, null, 1));
     out.push('', '[log]');
     for (const e of ps.log.entries()) out.push(line(e));

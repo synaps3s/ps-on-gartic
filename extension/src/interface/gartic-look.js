@@ -211,7 +211,9 @@
     setTimeout(update, 80);
   }
 
-  function pickMore(id) {
+  function pickMore(id, button) {
+    // its kinds, as in Studio (off among them)
+    if (id === 'symmetry') { ps.toolsPanel.open(id, button); return; }
     ps.toolsPanel.run(id);
     setTimeout(() => { update(); if (pop && pop.kind === 'more') fillPop(); }, 80);
   }
@@ -255,7 +257,7 @@
     } else if (pop.kind === 'more') {
       p.popTitle.textContent = ps.t('gk.more');
       p.popBody.append(el('div', { class: 'gk-more' }, MORE.filter((id) => !(s.get('toolsHidden') || []).includes(id)).map((id) => {
-        const b = el('button', { class: 'gk-tool', 'data-id': id, title: named(id, ps.toolsPanel.label(id)), 'aria-label': ps.toolsPanel.label(id), onclick: () => pickMore(id) }, icon(id), badge(id));
+        const b = el('button', { class: 'gk-tool', 'data-id': id, title: named(id, ps.toolsPanel.label(id)), 'aria-label': ps.toolsPanel.label(id), onclick: (e) => pickMore(id, e.currentTarget) }, icon(id), badge(id));
         more[id] = b;
         return b;
       })));

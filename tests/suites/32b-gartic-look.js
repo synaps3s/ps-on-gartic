@@ -89,6 +89,28 @@ module.exports = {
     t.ok(await inPs(g, () => [...document.querySelector('ps-on-gartic').shadowRoot.querySelectorAll('.gk-tools .gk-tool.on')].length === 1), 'one tool lit: +');
   },
 
+  'Symmetry under + offers its kinds, as in Studio: left and right, top and bottom, four ways, the kaleidoscopes': async (t) => {
+    const g = t.page(await open(GARTIC));
+    await g.page.click('.gk-tools .gk-tool[aria-label="' + (await inPs(g, () => PsOnGartic.t('gk.more'))) + '"]');
+    await g.page.waitForTimeout(200);
+    await g.page.click('.gk-more .gk-tool[data-id="symmetry"]');
+    await g.page.waitForTimeout(200);
+    const items = g.page.locator('.pick-list .pick-item');
+    t.eq(await items.count(), 6, 'six choices, off included');
+    const k6 = await inPs(g, () => PsOnGartic.t('pen.axis.k6'));
+    await g.page.click('.pick-list .pick-item:has-text("' + k6 + '")');
+    await g.page.waitForTimeout(250);
+    t.eq(await inPs(g, () => [PsOnGartic.settings.get('symmetryAxis'), !!PsOnGartic.pen.settings.sym]), ['k6', true], 'kaleidoscope of 6, on');
+    t.ok(await g.page.locator('.gk-pop').isVisible(), 'the + window still open');
+    t.ok(await g.page.locator('.gk-more .gk-tool[data-id="symmetry"].on').isVisible(), 'Symmetry lit');
+    await g.page.click('.gk-more .gk-tool[data-id="symmetry"]');
+    await g.page.waitForTimeout(200);
+    const off = await inPs(g, () => PsOnGartic.t('pen.axis.off'));
+    await g.page.click('.pick-list .pick-item:has-text("' + off + '")');
+    await g.page.waitForTimeout(250);
+    t.eq(await inPs(g, () => [PsOnGartic.settings.get('symmetryAxis'), !!PsOnGartic.pen.settings.sym]), ['k6', false], 'off, the kind kept for next time');
+  },
+
   'the colour bar opens the colour section, and it goes back when it closes': async (t) => {
     const g = t.page(await open(GARTIC));
     await g.page.click('.gk-now');

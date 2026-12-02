@@ -245,6 +245,8 @@
     build, update, current, order, label, DEFAULT_ORDER,
     ids: () => Object.keys(TOOLS),
     run: (id) => { const t = TOOLS[id]; if (t) (t.key || t.click)(); },
+    // as a click on a button of ours: Symmetry's kinds open next to it
+    open: (id, button) => { const t = TOOLS[id]; if (t) t.click({ currentTarget: button }); },
     width: () => (panel ? panel.offsetWidth : 0),
   };
 })();
