@@ -89,6 +89,8 @@ window.PsOnGartic.i18n.add('es', 'Español', {
   'pen.pressure.high': 'Alta',
   'pen.pressure.use': 'Usar la presión del lápiz',
   'pen.pressure.use.note': 'Con el lápiz de la tableta: presiona más y la línea engorda, entre los dos tamaños de abajo. El ratón no tiene presión. Alt + P la enciende y la apaga',
+  'pen.gaps': 'Líneas enteras con tabletas que fallan',
+  'pen.gaps.note': 'Para tabletas que a mitad de línea pierden la punta un instante, o dicen que no hay botón pulsado: la línea sigue siendo una en vez de partirse en trazos cortos. Apagado, la línea termina en cuanto la punta se levanta',
   'pen.feel': 'Sensibilidad',
   'pen.feel.note': 'Baja: tienes que presionar más fuerte para llegar a los tamaños gruesos. Alta: basta un toque suave',
   'pen.pmin': 'Toque más ligero',

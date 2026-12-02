@@ -2,6 +2,15 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.0.6',
+    date: '2026-12-03',
+    changes: [
+      'Whole lines with a skipping tablet is now a switch in Settings › Pen, off at first: off, the pen draws exactly as in 1.0.4. Turn it on for a tablet that loses the tip for an instant, or says no button is pressed, in the middle of a line',
+      'With it on, quick strokes one after the other stay separate: only a tip that comes back on the line\'s way carries it on (1.0.5 could draw a line from one stroke to the next)',
+      'Settings › Debug › Report gives the last gaps it joined, in ms and px',
+    ],
+  },
+  {
     version: '1.0.5',
     date: '2026-12-02',
     changes: [

@@ -89,6 +89,8 @@ window.PsOnGartic.i18n.add('it', 'Italiano', {
   'pen.pressure.high': 'Alta',
   'pen.pressure.use': 'Usa la pressione della penna',
   'pen.pressure.use.note': 'Con la penna della tavoletta: premi di più e la linea si ingrossa, tra le due misure qui sotto. Il mouse non ha pressione. Alt + P la accende e la spegne',
+  'pen.gaps': 'Linee intere con tavolette che saltano',
+  'pen.gaps.note': 'Per le tavolette che a metà linea perdono la punta per un attimo, o dicono che il tasto non è premuto: la linea resta una sola invece di spezzarsi in tanti segni corti. Spenta, la linea finisce appena la punta si alza',
   'pen.feel': 'Sensibilità',
   'pen.feel.note': 'Bassa: devi premere di più per arrivare agli spessori maggiori. Alta: basta un tocco leggero',
   'pen.pmin': 'Tocco più leggero',

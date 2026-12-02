@@ -89,6 +89,8 @@ window.PsOnGartic.i18n.add('fr', 'Français', {
   'pen.pressure.high': 'Forte',
   'pen.pressure.use': 'Utiliser la pression du stylet',
   'pen.pressure.use.note': 'Avec un stylet: appuie plus fort pour un trait plus épais, entre les deux tailles ci-dessous. Une souris n’a pas de pression. Alt + P l’active et la désactive',
+  'pen.gaps': 'Lignes entières avec une tablette qui saute',
+  'pen.gaps.note': 'Pour les tablettes qui perdent la pointe un instant au milieu d’un trait, ou disent qu’aucun bouton n’est appuyé: le trait reste un seul au lieu de se casser en petits traits. Désactivé, le trait s’arrête dès que la pointe se lève',
   'pen.feel': 'Sensibilité',
   'pen.feel.note': 'Faible: il faut appuyer plus fort pour atteindre les grandes tailles. Forte: une touche légère suffit',
   'pen.pmin': 'Toucher le plus léger',

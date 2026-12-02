@@ -45,7 +45,7 @@
     const pin = ps.pen.input(), last = ps.pen.lastInput();
     out.push('', '[pen]',
       'touches on the paper: ' + (Object.entries(pin.kinds).map(([k, n]) => k + ' ' + n).join(', ') || 'none'),
-      'tip lost and back: ' + pin.joined,
+      'tip lost and back: ' + pin.joined + (pin.gaps.length ? ' (last: ' + pin.gaps.map(([ms, px]) => ms + ' ms ' + px + ' px off').join(', ') + ')' : ''),
       'moves with no button: ' + pin.buttonless,
       'let go with no button: ' + pin.lost,
       'cancelled by the browser: ' + pin.cancelled,

@@ -89,6 +89,8 @@ window.PsOnGartic.i18n.add('en', 'English', {
   'pen.pressure.high': 'High',
   'pen.pressure.use': 'Use the pen\'s pressure',
   'pen.pressure.use.note': 'With a tablet pen: press harder for a thicker line, between the two sizes below. A mouse has no pressure. Alt + P turns it on and off',
+  'pen.gaps': 'Whole lines with a skipping tablet',
+  'pen.gaps.note': 'For tablets that lose the tip for an instant in the middle of a line, or say no button is pressed: the line stays one instead of breaking into short marks. Off, a line ends the moment the tip goes up',
   'pen.feel': 'Sensitivity',
   'pen.feel.note': 'Low: you press harder to reach the thick sizes. High: a light touch is enough',
   'pen.pmin': 'Lightest touch',

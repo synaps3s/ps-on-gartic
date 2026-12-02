@@ -34,6 +34,7 @@
     keys: {},                   // core/keys.js: tool id -> letter, '' for none; unset: the default
     // pen/engine.js
     penPressure: true,
+    penGaps: false,             // a line stays whole when a tablet loses the tip for an instant (1.0.5); off: 1.0.4's way
     pressureFeel: 'medium',     // pressure curve: 'low', 'medium', 'high'
     pressureMin: 20,            // with pressure: the lightest touch draws this % of the picked size
     pressureMax: 100,           // and the hardest this %

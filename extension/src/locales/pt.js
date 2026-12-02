@@ -89,6 +89,8 @@ window.PsOnGartic.i18n.add('pt', 'Português (Brasil)', {
   'pen.pressure.high': 'Alta',
   'pen.pressure.use': 'Usar a pressão da caneta',
   'pen.pressure.use.note': 'Com a caneta da mesa digitalizadora: aperte mais forte para uma linha mais grossa, entre os dois tamanhos abaixo. O mouse não tem pressão. Alt + P liga e desliga',
+  'pen.gaps': 'Linhas inteiras com mesas que falham',
+  'pen.gaps.note': 'Para mesas digitalizadoras que no meio da linha perdem a ponta por um instante, ou dizem que nenhum botão está apertado: a linha continua uma só em vez de se partir em traços curtos. Desligado, a linha termina assim que a ponta sobe',
   'pen.feel': 'Sensibilidade',
   'pen.feel.note': 'Baixa: você aperta mais forte para chegar aos tamanhos grossos. Alta: um toque leve basta',
   'pen.pmin': 'Toque mais leve',

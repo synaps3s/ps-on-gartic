@@ -10,7 +10,7 @@
   const S = { sym: false, effect: 'off' }; // not persisted: easy to forget they're on
   const SETTING = {
     pressure: 'penPressure', feel: 'pressureFeel', pmin: 'pressureMin', pmax: 'pressureMax', stab: 'smoothing', axis: 'symmetryAxis', snap: 'perfectShapes',
-    taper: 'ends', fine: 'fineTip', ghost: 'ghostColour', ghostDetail: 'ghostDetail',
+    taper: 'ends', fine: 'fineTip', ghost: 'ghostColour', ghostDetail: 'ghostDetail', gaps: 'penGaps',
   };
   for (const [k, key] of Object.entries(SETTING)) {
     Object.defineProperty(S, k, { enumerable: true, get: () => ps.settings.get(key), set: (v) => ps.settings.set(key, v) });
@@ -2354,16 +2354,37 @@
     return ROUTES[mode] ? mode : 'draw';
   }
   // Cheap tablets lose the tip for an instant mid-line (pen up, and down again ms later where it
-  // was), and some send moves with no button between down and up. Gartic draws through both; our
-  // tapers, smoothing and effects would start over at every gap. So on a pen drag of ours (its
-  // down was taken) the up waits JOIN_MS for the tip to come back nearby, and moves with no button
-  // are skipped, unless it stays away LOST_MS (the up went missing).
+  // was going), and some send moves with no button between down and up. Gartic draws through both;
+  // our tapers, smoothing and effects would start over at every gap. So on a pen drag of ours (its
+  // down was taken) the up waits JOIN_MS for the tip to come back on the line's way, and moves with
+  // no button are skipped, unless it stays away LOST_MS (the up went missing). A touch anywhere else,
+  // a quick next stroke back the other way or beside, is a line of its own. Off (Settings › Pen, the
+  // first setting): every up and every move with no button ends the line at once, as before.
   const JOIN_MS = 50, JOIN_PX = 64, LOST_MS = 250;
+  const JOIN_SLACK = 10; // px off where the pen was heading (plus half the way it went meanwhile)
   const ownPens = new Map(); // pointerId, as the routes know it -> when its button went missing (0: it's there)
-  let parked = null;         // the up that waits: { e, id, x, y, timer }
+  const heading = new Map(); // pointerId -> { x, y, t, vx, vy }: where and how fast the pen went last (px/ms)
+  let parked = null;         // the up that waits: { e, id, x, y, t, vx, vy, timer }
   let alias = null;          // [new pointerId, the one the routes know], when the tip came back with another
   // for the debug report: what the pen sent since the page loaded
-  const input = { kinds: {}, joined: 0, buttonless: 0, lost: 0, cancelled: 0 };
+  const input = { kinds: {}, joined: 0, gaps: [], buttonless: 0, lost: 0, cancelled: 0 };
+
+  function follow(id, e0) {
+    const h = heading.get(id), t = e0.timeStamp;
+    if (!h) { heading.set(id, { x: e0.clientX, y: e0.clientY, t, vx: 0, vy: 0 }); return; }
+    const dt = t - h.t;
+    if (dt < 4) return;
+    const k = h.vx || h.vy ? 0.5 : 1;
+    heading.set(id, { x: e0.clientX, y: e0.clientY, t,
+      vx: h.vx + ((e0.clientX - h.x) / dt - h.vx) * k, vy: h.vy + ((e0.clientY - h.y) / dt - h.vy) * k });
+  }
+  // the tip back where the line was heading (not a new stroke): [ms, px off] or null
+  function backOnTheWay(e0) {
+    const dt = Math.max(0, e0.timeStamp - parked.t);
+    if (dt > JOIN_MS || Math.hypot(e0.clientX - parked.x, e0.clientY - parked.y) > JOIN_PX) return null;
+    const off = Math.hypot(e0.clientX - (parked.x + parked.vx * dt), e0.clientY - (parked.y + parked.vy * dt));
+    return off <= JOIN_SLACK + Math.hypot(parked.vx, parked.vy) * dt / 2 ? [Math.round(dt), Math.round(off)] : null;
+  }
 
   const withId = (e, id) => new Proxy(e, {
     get(t, k) {
@@ -2375,6 +2396,7 @@
   const deliver = (type, e) => ROUTES[routeOf(e)][type](e);
   function penDone(id) {
     ownPens.delete(id);
+    heading.delete(id);
     if (alias && alias[1] === id) alias = null;
   }
   function unpark() {
@@ -2387,20 +2409,23 @@
   }
 
   function route(type, e0) {
-    const pen = e0.pointerType === 'pen';
+    const pen = e0.pointerType === 'pen' && S.gaps;
     let e = ps.rotate.event(e0);
     if (pen && alias && e0.pointerId === alias[0]) e = withId(e, alias[1]);
+    const back = parked && pen && type === 'pointerdown' && e0.button === 0 ? backOnTheWay(e0) : null;
     if (parked) {
-      if (pen && type === 'pointerdown' && e0.button === 0 && Math.hypot(e0.clientX - parked.x, e0.clientY - parked.y) <= JOIN_PX) {
+      if (back) {
         // the tip is back: the same drag goes on from here
-        const { id, timer } = parked;
+        const { id, timer, vx, vy } = parked;
         clearTimeout(timer);
         parked = null;
         e0.preventDefault();
         try { e0.target.setPointerCapture(e0.pointerId); } catch (_) {}
         if (e0.pointerId !== id) alias = [e0.pointerId, id];
         ownPens.set(id, 0);
+        heading.set(id, { x: e0.clientX, y: e0.clientY, t: e0.timeStamp, vx, vy });
         input.joined++;
+        input.gaps = [...input.gaps.slice(-4), back];
         deliver('pointermove', withId(e, id));
         return;
       }
@@ -2411,7 +2436,8 @@
     if (pen && ownPens.has(e.pointerId)) {
       const id = e.pointerId;
       if (type === 'pointerup') {
-        parked = { e, id, x: e0.clientX, y: e0.clientY, timer: setTimeout(unpark, JOIN_MS) };
+        const h = heading.get(id) || { vx: 0, vy: 0 };
+        parked = { e, id, x: e0.clientX, y: e0.clientY, t: e0.timeStamp, vx: h.vx, vy: h.vy, timer: setTimeout(unpark, JOIN_MS) };
         return;
       }
       if (type === 'pointermove' && e0.buttons === 0) {
@@ -2429,6 +2455,7 @@
       if (type === 'pointermove') {
         if (ownPens.get(id)) try { e0.target.setPointerCapture(e0.pointerId); } catch (_) {}
         ownPens.set(id, 0);
+        follow(id, e0);
       } else if (type !== 'pointerdown') {
         if (type === 'pointercancel') input.cancelled++;
         penDone(id);
@@ -2438,9 +2465,17 @@
     if (type === 'pointerdown' && takeover === null && ps.gartic.handedIn() && G.isPaper(e0.target)) return;
     if (type === 'pointerdown' && G.isPaper(e0.target)) input.kinds[e0.pointerType] = (input.kinds[e0.pointerType] || 0) + 1;
     deliver(type, e);
-    if (pen && type === 'pointerdown' && e0.defaultPrevented) ownPens.set(e.pointerId, 0);
+    if (pen && type === 'pointerdown' && e0.defaultPrevented) { ownPens.set(e.pointerId, 0); heading.delete(e.pointerId); follow(e.pointerId, e0); }
   }
   for (const type of Object.keys(ROUTES.draw)) window.addEventListener(type, (e0) => route(type, e0), true);
+  // turned off midway: nothing waits, nothing is held
+  ps.on('settings', (k) => {
+    if (k !== 'penGaps' || S.gaps) return;
+    unpark();
+    ownPens.clear();
+    heading.clear();
+    alias = null;
+  });
   window.addEventListener('blur', () => {
     unpark();
     if (takeover !== null) pointerEnd({ pointerId: takeover });
@@ -2763,7 +2798,7 @@
     setSymmetry(on) { S.sym = !!on; clearPreview(); updateUI(); },
     setEffect(kind) { S.effect = kind; glassEnd(); clearPreview(); updateUI(); },
     lastInput: () => lastInput,
-    input: () => ({ ...input, kinds: { ...input.kinds } }),
+    input: () => ({ ...input, kinds: { ...input.kinds }, gaps: input.gaps.slice() }),
     // the sizes pressure goes through now, thin to thick (Settings › Pen shows them)
     pressureSizes: () => sizeRange(),
     refresh: () => { applyFine(); clearPreview(); },

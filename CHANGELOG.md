@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.6 (2026-12-03)
+
+- Whole lines with a skipping tablet is now a switch in Settings › Pen, off at first: off, the pen draws exactly as in 1.0.4. Turn it on for a tablet that loses the tip for an instant, or says no button is pressed, in the middle of a line
+- With it on, quick strokes one after the other stay separate: only a tip that comes back on the line's way carries it on (1.0.5 could draw a line from one stroke to the next)
+- Settings › Debug › Report gives the last gaps it joined, in ms and px
+
 ## 1.0.5 (2026-12-02)
 
 - Tablets that lose the pen's tip for an instant mid-line, or say no button is pressed while it draws, now make one smooth line: tapered ends, smoothing and effects no longer start over at every gap (it came out as a row of short slanted marks). Lines, brushes, shapes and select and move alike; Classic stays Gartic's

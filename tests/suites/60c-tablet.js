@@ -30,7 +30,9 @@ async function pen(g, pts, { flicker = 0, zero = 0 } = {}) {
 // half a circle, left to right over the top
 const arc = (p, cx, cy, r, n = 48) => Array.from({ length: n + 1 }, (_, i) => [p.x + cx - r * Math.cos(Math.PI * i / n), p.y + cy - r * Math.sin(Math.PI * i / n)]);
 
-const NO_PRESSURE = { 'ps-on-gartic:settings': JSON.stringify({ penPressure: false }) };
+// Settings › Pen › whole lines through the pen's gaps: on for these; off (the first setting) is 1.0.4's way
+const NO_PRESSURE = { 'ps-on-gartic:settings': JSON.stringify({ penPressure: false, penGaps: true }) };
+const AS_FIRST = { 'ps-on-gartic:settings': JSON.stringify({ penPressure: false }) };
 
 module.exports = {
   'a tablet that loses the tip for an instant mid-curve still draws one line, tapered only at its two ends': async (t) => {
@@ -93,6 +95,34 @@ module.exports = {
     t.ok(!pts.some((q) => q[1] > 450 && q[0] > 330 && q[0] < 520), 'nothing between the two quick lines far apart');
   },
 
+  'quick strokes one after the other stay separate, even a few ms apart: back the other way, or beside': async (t) => {
+    const g = t.page(await open({ storage: NO_PRESSURE }));
+    const p = await paper(g);
+    const cdp = await g.page.context().newCDPSession(g.page);
+    const send = (type, x, y, o = {}) => cdp.send('Input.dispatchMouseEvent',
+      { type, x: p.x + x, y: p.y + y, button: 'left', buttons: 1, clickCount: 1, force: 0.5, pointerType: 'pen', ...o });
+    const stroke = async (x0, x1, y) => {
+      await send('mousePressed', x0, y);
+      const step = x1 > x0 ? 20 : -20;
+      for (let x = x0 + step; step > 0 ? x <= x1 : x >= x1; x += step) { await send('mouseMoved', x, y); await g.page.waitForTimeout(10); }
+      await send('mouseReleased', x1, y, { buttons: 0, force: 0 });
+    };
+    await send('mouseMoved', 150, 200, { button: 'none', buttons: 0, force: 0 });
+    // hatching: right, then at once back left 25 px lower
+    await stroke(150, 450, 200);
+    await stroke(450, 150, 225);
+    // side by side, all left to right: the next one starts back and lower
+    await stroke(150, 300, 400);
+    await stroke(270, 420, 420);
+    await cdp.detach();
+    await g.page.waitForTimeout(3000);
+    const all = await pieces(g);
+    const spans = (a, b) => all.some((x) => x.pts.some((q) => Math.abs(q[1] - p.y - a) < 6) && x.pts.some((q) => Math.abs(q[1] - p.y - b) < 6));
+    t.ok(all.some((x) => x.pts.some((q) => Math.abs(q[1] - p.y - 225) < 6)), 'the strokes are there');
+    t.ok(!spans(200, 225), 'no line from one hatching stroke to the next');
+    t.ok(!spans(400, 420), 'nor between two strokes side by side');
+  },
+
   'a special pen (brushes) through the same gaps is one stroke too': async (t) => {
     const g = t.page(await open({ storage: NO_PRESSURE }));
     await g.ps(() => { PsOnGartic.settings.set('brush', 'neon'); PsOnGartic.controls.setSize(12); });
@@ -146,6 +176,37 @@ module.exports = {
     t.ok(n('tip lost and back') >= 5, 'tips lost and back: ' + n('tip lost and back'));
     t.ok(n('moves with no button') >= 5, 'moves with no button: ' + n('moves with no button'));
     t.ok(/last line: pen/.test(part), 'the last line\'s input');
+  },
+
+  'off at first, as in 1.0.4: every gap ends the line, and a move with no button too': async (t) => {
+    const g = t.page(await open({ storage: AS_FIRST }));
+    t.eq(await g.ps(() => PsOnGartic.settings.get('penGaps')), false, 'off at first');
+    const p = await paper(g);
+    await pen(g, arc(p, 300, 380, 200));
+    await g.page.waitForTimeout(1500);
+    const clean = (await pieces(g)).length;
+    await pen(g, arc(p, 800, 380, 200), { flicker: 5 });
+    await g.page.waitForTimeout(3000);
+    const flick = (await pieces(g)).length - clean;
+    t.ok(flick > clean * 3, 'each touch its own line, ends and all: ' + flick + ' pieces against ' + clean);
+    const before = (await pieces(g)).length;
+    const pts = arc(p, 500, 600, 150);
+    await pen(g, pts, { zero: 4 });
+    await g.page.waitForTimeout(2000);
+    const xs = (await pieces(g)).slice(before).flatMap((x) => x.pts.map((q) => q[0]));
+    t.ok(xs.length && Math.max(...xs) < pts[pts.length - 1][0] - 100, 'the line stops at the first move with no button');
+  },
+
+  'Settings › Pen has the switch': async (t) => {
+    const g = t.page(await open({ storage: AS_FIRST }));
+    await g.page.click('header.bar button[aria-label="Settings"]');
+    await g.page.click('.nav-item:has-text("Pen")');
+    const label = await g.ps(() => PsOnGartic.t('pen.gaps'));
+    const sw = g.page.locator('.window .switch[aria-label="' + label + '"]');
+    t.eq(await sw.getAttribute('aria-checked'), 'false', 'off');
+    await sw.click();
+    await g.page.waitForTimeout(200);
+    t.eq(await g.ps(() => PsOnGartic.settings.get('penGaps')), true, 'on after a click');
   },
 
   'in Classic a pen that loses the tip is Gartic\'s: every touch still draws': async (t) => {
