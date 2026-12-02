@@ -99,7 +99,8 @@ module.exports = {
     t.eq([await state('artist'), await state('nata'), await state('avatars')], ['here', 'seen', 'never'], 'here, seen before, never seen');
     t.eq(await g.page.locator('.x-card[data-x="artist"] .switch').count(), 3, 'Artist Tools: three choices');
     t.eq(await g.page.locator('.x-card[data-x="streamer"] .switch').count(), 1, 'Streamer Tools: one');
-    t.eq(await g.page.locator('.x-card[data-x="garticverse"] .switch').count(), 0, 'Garticverse: what we do, nothing to choose');
+    t.eq(await g.page.locator('.x-card[data-x="garticverse"] .switch').count(), 1, 'Garticverse: its skin on our drawing screen');
+    t.eq(await g.page.locator('.x-card[data-x="nata"] .switch').count(), 0, 'NataDeGallery: what we do, nothing to choose');
     await g.page.click('.x-card[data-x="artist"] .switch >> nth=0');
     t.eq(await g.ps(() => PsOnGartic.settings.get('extArtistPalettes')), false, 'its palettes off');
   },
@@ -236,4 +237,26 @@ module.exports = {
     await g.page.waitForTimeout(1800);
     t.eq(await g.ps(() => PsOnGartic.palettes.artist()[0].c.length), 72, 'all 72');
   },
+
+  'Garticverse\'s skin dresses our Gartic drawing screen too, unless turned off': async (t) => {
+    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ look: 'gartic' }) } }));
+    // a skin as Garticverse writes it: its <style id="gp-skin"> over Gartic's own boxes and page
+    await g.page.evaluate(() => {
+      const b = document.createElement('button'); b.className = 'gp-icon-btn'; document.body.append(b);
+      const st = document.createElement('style'); st.id = 'gp-skin';
+      st.textContent = '.draw .tools > div { background-color: rgb(10, 20, 30) !important; border-color: rgb(200, 0, 0) !important; } .draw .book { background-color: rgb(1, 2, 3) !important; } body { background: rgb(4, 5, 6) !important; }';
+      document.head.append(st);
+    });
+    await g.page.waitForTimeout(2200);
+    const look = () => g.page.evaluate(() => {
+      const sr = document.querySelector('ps-on-gartic').shadowRoot;
+      const gk = getComputedStyle(sr.querySelector('.gk'));
+      return { box: gk.getPropertyValue('--gk-box').trim(), edge: gk.getPropertyValue('--gk-edge').trim(), book: gk.getPropertyValue('--gk-book').trim(), desk: getComputedStyle(sr.querySelector('.mask')).backgroundColor };
+    });
+    t.eq(await look(), { box: 'rgb(10, 20, 30)', edge: 'rgb(200, 0, 0)', book: 'rgb(1, 2, 3)', desk: 'rgb(4, 5, 6)' }, 'its colours on our boxes, notebook and desk');
+    await g.ps(() => PsOnGartic.settings.set('extGarticverseSkin', false));
+    await g.page.waitForTimeout(500);
+    t.eq((await look()).box, 'rgba(94, 24, 51, .6)', 'turned off: Gartic\'s own again');
+  },
 };
+

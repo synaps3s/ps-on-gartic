@@ -346,6 +346,8 @@ window.PsOnGartic.i18n.add('en', 'English', {
   'ext.avatarsAlbum': 'Its avatars in our album too',
   'ext.avatarsAlbum.note': 'In the Studio style\'s album. Artist Tools\' avatars count too',
   'ext.garticverse.what': 'Its gear sits in the notebook\'s header, next to our icons, and the rest of it on Gartic\'s own pages.',
+  'ext.garticverseSkin': 'Its skin on our drawing screen too',
+  'ext.garticverseSkin.note': 'With a Garticverse skin on, the Gartic style\'s drawing screen takes its colours and background, as Gartic\'s own pages do. A theme of yours comes first',
   'ext.nata.what': 'Its badge sits in the notebook\'s header; its custom modes are on Gartic\'s lobby, which the Gartic style keeps.',
   'settings.gartic.screens': 'Our screens',
   'gk.locked.screens': 'In the Gartic look the lobby, the album, the turns, Gartic\'s windows and the moderator\'s page are Gartic\'s own: these switches are for the Studio look.',

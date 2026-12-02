@@ -346,6 +346,8 @@ window.PsOnGartic.i18n.add('it', 'Italiano', {
   'ext.avatarsAlbum': 'I suoi avatar anche nel nostro album',
   'ext.avatarsAlbum.note': 'Nell\'album dello stile Studio. Valgono anche quelli di Artist Tools',
   'ext.garticverse.what': 'Il suo ingranaggio sta nella testata del quaderno, accanto alle nostre icone, e il resto sulle pagine di Gartic.',
+  'ext.garticverseSkin': 'La sua skin anche sulla nostra schermata di disegno',
+  'ext.garticverseSkin.note': 'Con una skin di Garticverse attiva, la schermata di disegno dello stile Gartic prende i suoi colori e il suo sfondo, come le pagine di Gartic. Un tuo tema viene prima',
   'ext.nata.what': 'La sua etichetta sta nella testata del quaderno; le sue modalità sono nella lobby di Gartic, che lo stile Gartic tiene.',
   'settings.gartic.screens': 'Le nostre schermate',
   'gk.locked.screens': 'Con l\'aspetto Gartic lobby, album, turni, finestre di Gartic e pagina del moderatore sono quelli di Gartic: questi interruttori valgono per l\'aspetto Studio.',

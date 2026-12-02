@@ -43,7 +43,7 @@ module.exports = {
   'other languages: the same words, and the screen changes at once': async (t) => {
     const g = t.page(await open());
     const langs = await g.ps(() => PsOnGartic.i18n.list().map((l) => l.code));
-    t.eq(langs, ['en', 'it', 'es'], 'English, Italian, Spanish');
+    t.eq(langs, ['en', 'it', 'es', 'pt', 'fr'], 'English, Italian, Spanish, Brazilian Portuguese, French');
     await g.page.click('header.bar button[aria-label="Settings"]');
     await g.page.click('.nav-item:has-text("Language")');
     await g.page.locator('.window select').selectOption('it');
@@ -52,6 +52,24 @@ module.exports = {
     t.ok(!(await g.page.locator('header.bar .btn.main').innerText()).includes('Done'), 'the top bar speaks Italian: ' + await g.page.locator('header.bar .btn.main').innerText());
     t.ok(await g.page.locator('.window').isVisible(), 'the settings stay open');
     t.ok(!(await g.page.locator('.window-head h1').innerText()).includes('Settings'), 'the settings window too: ' + await g.page.locator('.window-head h1').innerText());
+  },
+
+  'every language has every word of English, with the same {placeholders}': async (t) => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension', 'manifest.json'), 'utf8'));
+    const files = manifest.content_scripts.find((c) => c.world === 'MAIN').js.filter((f) => f.includes('/locales/'));
+    const load = (f) => {
+      let strings = null;
+      new Function('window', fs.readFileSync(path.join(ROOT, 'extension', f), 'utf8'))({ PsOnGartic: { i18n: { add: (c, n, s) => { strings = s; } } } });
+      return strings;
+    };
+    const en = load(files.find((f) => f.endsWith('/en.js')));
+    const ph = (s) => (String(s).match(/\{\w+\}/g) || []).sort().join();
+    for (const f of files) {
+      const other = load(f);
+      const missing = Object.keys(en).filter((k) => !(k in other)), extra = Object.keys(other).filter((k) => !(k in en));
+      const holes = Object.keys(en).filter((k) => k in other && ph(en[k]) !== ph(other[k]));
+      t.eq([missing.slice(0, 5), extra.slice(0, 5), holes.slice(0, 5)], [[], [], []], f + ': missing, extra, placeholders');
+    }
   },
 
   'versions match: manifest, code and changelog': async (t) => {

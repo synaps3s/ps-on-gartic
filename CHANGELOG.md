@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3 (2026-12-02)
+
+- Two more languages: Brazilian Portuguese and French. Ps On Gartic follows the language Gartic is in, or the one picked in Settings › Language
+- With a Garticverse skin on, the Gartic style's drawing screen takes its colours and background too: boxes, notebook, tools and desk, as Gartic's own pages do. Settings › Extensions turns it off, and a theme of yours comes first
+- Settings › Words: room above each group's title again
+- In the Gartic style, the settings' two-way switches grow to fit longer words
+
 ## 1.0.2 (2026-12-02)
 
 - Ps On Gartic now gets along with the most used Gartic extensions: Streamer Tools, Artist Tools and Custom Avatars by SillyV, Garticverse and NataDeGallery. It recognises them by what they show on Gartic's page, with no extra permission, and makes room for them: the drawing screen is ours, the rest stays Gartic's and theirs

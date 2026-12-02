@@ -3,7 +3,7 @@
   "minimum_chrome_version": "111",
   "name": "__MSG_name__",
   "description": "__MSG_description__",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "default_locale": "en",
   "icons": {
     "16": "icons/icon16.png",
@@ -34,6 +34,8 @@
         "src/locales/en.js",
         "src/locales/it.js",
         "src/locales/es.js",
+        "src/locales/pt.js",
+        "src/locales/fr.js",
         "src/core/settings.js",
         "src/core/keys.js",
         "src/changelog.js",

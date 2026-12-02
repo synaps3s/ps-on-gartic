@@ -237,4 +237,16 @@ module.exports = {
     const bare = await g.page.evaluate(() => [...document.querySelector('ps-on-gartic').shadowRoot.querySelectorAll('.window .switch')].filter((x) => !x.getAttribute('data-off') || !x.getAttribute('data-on')).length);
     t.eq(bare, 0, 'no switch without its words');
   },
+
+  'Settings: every group\'s title has room above it, Words too': async (t) => {
+    const g = t.page(await open(GARTIC));
+    await inPs(g, () => PsOnGartic.settingsWindow.open('words'));
+    await g.page.waitForTimeout(300);
+    const gaps = await g.page.evaluate(() => [...document.querySelector('ps-on-gartic').shadowRoot.querySelectorAll('.settings-body .group-title')].map((title) => {
+      const prev = title.closest('.group-box').previousElementSibling;
+      return prev ? Math.round(title.getBoundingClientRect().top - prev.getBoundingClientRect().bottom) : null;
+    }).filter((x) => x !== null));
+    t.ok(gaps.length >= 2 && gaps.every((x) => x >= 16), 'space above each title: ' + gaps.join(', '));
+  },
 };
+

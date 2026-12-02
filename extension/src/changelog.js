@@ -2,6 +2,16 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.0.3',
+    date: '2026-12-02',
+    changes: [
+      'Two more languages: Brazilian Portuguese and French. Ps On Gartic follows the language Gartic is in, or the one picked in Settings › Language',
+      'With a Garticverse skin on, the Gartic style\'s drawing screen takes its colours and background too: boxes, notebook, tools and desk, as Gartic\'s own pages do. Settings › Extensions turns it off, and a theme of yours comes first',
+      'Settings › Words: room above each group\'s title again',
+      'In the Gartic style, the settings\' two-way switches grow to fit longer words',
+    ],
+  },
+  {
     version: '1.0.2',
     date: '2026-12-02',
     changes: [

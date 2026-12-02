@@ -17,7 +17,7 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 ## What it does
 
 - **Two looks.** Studio, the screens described below, or the **Gartic look**: Gartic's own drawing screen, its palette on the left, its tools on the right, its icons, fonts and notebook, but with a bigger paper and every tool of Ps On Gartic. A click on a tool picks it and opens its options next to it, so nothing on screen moves; the + opens the extra tools; the layers, the paper's view and This game sit under the boxes. In the Gartic look the lobby, the album and the other pages are Gartic's own. The Gartic look is the one it starts with. The first time you open Gartic a window asks which look you want, and Settings › Gartic changes it any time. Themes still recolour it, but the shapes stay Gartic's, and so do the settings' windows.
-- **Plays well with other extensions.** It recognises the most used ones by what they show on Gartic's page, with no extra permission: Streamer Tools, Artist Tools and Custom Avatars by SillyV, Garticverse and NataDeGallery. The drawing screen is mine and the rest stays Gartic's and theirs: Streamer Tools' Safe Mode cover is respected on the paper, Artist Tools' palettes join mine while its keys and sketch layer stay off my paper, custom avatars show in my lobby and album, Garticverse's gear and NataDeGallery's badge sit in the notebook's header. The first visit says which ones it found, and Settings › Extensions changes how each one works with it.
+- **Plays well with other extensions.** It recognises the most used ones by what they show on Gartic's page, with no extra permission: Streamer Tools, Artist Tools and Custom Avatars by SillyV, Garticverse and NataDeGallery. The drawing screen is mine and the rest stays Gartic's and theirs: Streamer Tools' Safe Mode cover is respected on the paper, Artist Tools' palettes join mine while its keys and sketch layer stay off my paper, custom avatars show in my lobby and album, Garticverse's gear and NataDeGallery's badge sit in the notebook's header, and a Garticverse skin dresses the Gartic style's drawing screen too. The first visit says which ones it found, and Settings › Extensions changes how each one works with it.
 - **A bigger paper.** Gartic keeps the paper small, inside its notebook. Here only the white paper shows, on a clean background, filling all the space between the panels, and if you fold the panels away it gets bigger still.
 - **A screen like a real paint program.** Tools in a column on one side, the colour panel on the other, and an options bar on top with size and opacity, like in Photoshop. Neutral greys all round, so the only colour on screen is the one you paint with, and the paper sits on mid grey so colours look the way they will on the white page.
 - **Its own icons.** The tool you're using takes your colour on its tip: the brush, the bucket, the inside of the shapes.
@@ -54,7 +54,7 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 - **A Gartic theme:** a special one, in Gartic's own colours and fonts: its violet-to-red desk, the chunky lavender buttons with the dark outline, mint titles. Pick it in Settings › Look.
 - **Themes of your own:** five colours, a picture, GIF or video behind the paper, and the details: corners, how the picked tool stands out, a glowing edge (steady or pulsing), lines, shadows, the font. Pictures, GIFs or videos behind every bar, and on Done and the picked tool. A theme can keep a layout too, and the preview shows it all as you change it. Only you see it, never on the paper; animations stand still while you draw. Share one as a code: links go with it, files from your computer stay with you.
 - **Done asks first** if you're the host, since for the host it starts the clock for everyone. Or always, or never.
-- **In English, Italian or Spanish,** switched in the settings, right away.
+- **In English, Italian, Spanish, Brazilian Portuguese or French,** following Gartic's own language or picked in the settings, switched right away.
 - **Small things:** the faded Gartic logo behind the paper can go, and the tab gets the Ps On Gartic icon so you know it's on.
 
 | Light theme, grid and reference | Panels folded away |
@@ -87,7 +87,7 @@ The gear in the top bar opens the settings, one section at a time (in the Gartic
 - **Translation:** on or off, into which language, with or without the original. There's a box to try it, too.
 - **Pen** and **Signature:** how the pen feels, and your signature and intro.
 - **Words:** the word filter, its lists and your own words, with a box to try it.
-- **Language:** the language of Ps On Gartic itself: English, Italian or Spanish.
+- **Language:** the language of Ps On Gartic itself: English, Italian, Spanish, Brazilian Portuguese or French.
 - **Debug**, **What's new** and **About**, below. About also says whether a newer version is out (the lobby shows a button when there is one), and can stop looking.
 
 ![Translation settings](docs/images/window-translation.png)
@@ -175,7 +175,7 @@ Everything is plain JavaScript that Chrome runs as it is: nothing is compiled or
 |---|---|
 | `bridge.js` | The only file on Chrome's side: tells the rest where the fonts are, asks GitHub for the latest version, and reads the Twitch chat for Settings › Creator |
 | `core/` | The basics: settings, the log, the words of the interface |
-| `locales/` | The words in each language: English, Italian and Spanish |
+| `locales/` | The words in each language: English, Italian, Spanish, Brazilian Portuguese and French |
 | `gartic/` | Everything that knows about Gartic: where its buttons are, its connection to the server, the paper size |
 | `pen/` | The pen: pressure, smoothing, tapered ends, effects, symmetry, curve, copy, ghosts and undo. It comes from my other extension, Gartic Big Canvas |
 | `features/` | Translation, layers, palettes, the word filter, the signature, the hidden logo, the tab icon, the drawings kept during the game, the stream's chat |

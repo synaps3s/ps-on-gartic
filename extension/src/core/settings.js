@@ -115,6 +115,7 @@
     extArtistKeys: true,        // its keys stopped on our drawing screen (Gartic's still work)
     extArtistOverlays: true,    // its sketch layer and blockers out of sight on our drawing screen
     extAvatarsAlbum: true,      // custom avatars (Custom Avatars, Artist Tools) in our album too
+    extGarticverseSkin: true,   // Garticverse's skin on our Gartic-look drawing screen too
   };
 
   // A saved value is used only if it's of the default's kind: one of another kind (damaged, or

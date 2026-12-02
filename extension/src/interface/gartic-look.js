@@ -439,6 +439,11 @@
 
   function update() {
     if (!on()) return;
+    // Garticverse's skin changes from its own panel: followed every second and a half
+    if (performance.now() - skinAt > 1500) {
+      skinAt = performance.now();
+      if (!ps.themes.resolve(s.get('theme')).theme && JSON.stringify(skin()) !== skinKey) colours();
+    }
     // Gartic's header: its title (h4) over the sentence to draw (h3), or only the title
     const h3 = document.querySelector('.draw .header h3'), h4 = document.querySelector('.draw .header h4');
     const two = !!(h3 && h4 && h3.textContent.trim() && h4.textContent.trim());
@@ -563,17 +568,55 @@
   const mix = (a, b, f) => { const x = rgb(a), y = rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * f).toString(16).padStart(2, '0')).join(''); };
   const alpha = (h, pct) => String(h).slice(0, 7) + Math.round(Math.max(0, Math.min(100, pct)) * 2.55).toString(16).padStart(2, '0');
 
-  // the built-in themes keep Gartic's own colours; one of yours paints its boxes, notebook and desk
+  // Garticverse's skin (Settings › Extensions): its CSS lands on Gartic's own boxes, still there under
+  // ours, so it's read off them. null: no skin to follow
+  let skinKey = '', skinAt = 0;
+  function skin() {
+    const st = document.getElementById('gp-skin');
+    if (!s.get('extGarticverseSkin') || !ps.others.here('garticverse') || !st || !st.textContent.trim() || !ps.gartic.book()) return null;
+    const cs = (sel, pseudo) => { const e = document.querySelector(sel); return e ? getComputedStyle(e, pseudo) : null; };
+    const box = cs('.draw .tools > div'), tool = cs('.draw .tools .tool'), glyph = cs('.draw .tools .tool', '::after');
+    const book = cs('.draw .book'), head = cs('.draw .book .header'), title = cs('.draw .book .header h4'), body = getComputedStyle(document.body);
+    return {
+      box: box && box.backgroundColor, edge: box && box.borderTopColor, tool: tool && tool.borderTopColor, glyph: glyph && glyph.color,
+      book: book && book.backgroundColor, head: head && head.backgroundColor, prompt: title && title.color,
+      deskImage: body.backgroundImage, deskColour: body.backgroundColor,
+    };
+  }
+
+  // the built-in themes keep Gartic's own colours; one of yours paints its boxes, notebook and desk;
+  // else Garticverse's skin, if there is one
   function colours() {
     if (!root) return;
     const t = ps.themes.resolve(s.get('theme'));
     const st = root.style;
-    const VARS = ['--gk-desk', '--gk-box', '--gk-edge', '--gk-ring', '--gk-glyph', '--gk-text', '--gk-book', '--gk-head', '--gk-head-edge', '--gk-prompt', '--gk-stroke'];
+    const VARS = ['--gk-desk', '--gk-box', '--gk-edge', '--gk-ring', '--gk-glyph', '--gk-text', '--gk-book', '--gk-head', '--gk-head-edge', '--gk-prompt', '--gk-stroke', '--gk-tool-edge'];
     for (const v of VARS) st.removeProperty(v);
     root.classList.toggle('themed', !!t.theme);
     const f = ps.ui.frame();
     if (f) f.classList.toggle('gk-themed', !!t.theme);
     if (f) f.style.removeProperty('--gk-inside');
+    const sk = t.theme ? null : skin();
+    skinKey = JSON.stringify(sk);
+    root.classList.toggle('skinned', !!sk);
+    if (f) f.classList.toggle('gk-skinned', !!sk);
+    if (sk) {
+      const put = (k, v) => { if (v && v !== 'rgba(0, 0, 0, 0)') st.setProperty(k, v); };
+      put('--gk-box', sk.box); put('--gk-edge', sk.edge); put('--gk-tool-edge', sk.tool); put('--gk-glyph', sk.glyph);
+      put('--gk-book', sk.book); put('--gk-head', sk.head); put('--gk-prompt', sk.prompt);
+      put('--gk-ring', sk.box);
+      // the notebook's edges from its own colours
+      const hex = (c) => { const m = /(\d+),\s*(\d+),\s*(\d+)/.exec(c || ''); return m ? '#' + m.slice(1).map((n) => (+n).toString(16).padStart(2, '0')).join('') : null; };
+      if (hex(sk.head)) put('--gk-head-edge', mix(hex(sk.head), '#ffffff', 0.15));
+      if (hex(sk.book)) put('--gk-stroke', mix(hex(sk.book), '#000000', 0.6));
+      if (f) {
+        const img = sk.deskImage && sk.deskImage !== 'none' ? (/gradient/.test(sk.deskImage) ? 'url(/images/textura.png), ' + sk.deskImage : sk.deskImage) : 'none';
+        f.style.setProperty('--gk-skin-image', img);
+        f.style.setProperty('--gk-skin-colour', sk.deskColour);
+        if (sk.book) f.style.setProperty('--gk-inside', sk.book);
+      }
+      return;
+    }
     if (!t.theme) return;
     const c = { ...t.vars, ...(t.theme.c || {}) };
     const T = { mix, alpha };
@@ -612,7 +655,7 @@
   }
 
   ps.on('settings', (k2) => {
-    if (['theme', 'customThemes', '*'].includes(k2)) colours();
+    if (['theme', 'customThemes', 'extGarticverseSkin', '*'].includes(k2)) colours();
     if (['toolKeysShown', 'keys', '*'].includes(k2)) keyBadges();
     if (pop && pop.kind === 'more' && ['toolsHidden', 'perfectShapes', '*'].includes(k2)) fillPop();
     update();

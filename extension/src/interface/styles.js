@@ -939,6 +939,7 @@ window.PsOnGartic.styles = {
     .section-head h2.section-title { height: auto; margin: 0; font-size: calc(var(--s) * 22px); font-weight: 700; color: var(--text); }
     .section-head p { margin: 6px 0 0; color: var(--muted); font-size: calc(var(--s) * 14.5px); max-width: 640px; }
     .group-box { display: flex; flex-direction: column; gap: 8px; }
+    .words-groups { display: flex; flex-direction: column; gap: 24px; }
     .group-title { font-size: calc(var(--s) * 14px); font-weight: 700; }
     .group { border: 1px solid var(--line); border-radius: 6px; background: var(--bar); padding: 0 16px; }
     .group > .cards, .group > .choices, .group > .inline { padding: 14px 0; }

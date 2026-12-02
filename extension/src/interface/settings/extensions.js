@@ -10,8 +10,9 @@
     streamer: ['extStreamerPreview'],
     artist: ['extArtistPalettes', 'extArtistKeys', 'extArtistOverlays'],
     avatars: ['extAvatarsAlbum'],
+    garticverse: ['extGarticverseSkin'],
   };
-  const KEY = { extStreamerPreview: 'ext.streamerPreview', extArtistPalettes: 'ext.artistPalettes', extArtistKeys: 'ext.artistKeys', extArtistOverlays: 'ext.artistOverlays', extAvatarsAlbum: 'ext.avatarsAlbum' };
+  const KEY = { extStreamerPreview: 'ext.streamerPreview', extArtistPalettes: 'ext.artistPalettes', extArtistKeys: 'ext.artistKeys', extArtistOverlays: 'ext.artistOverlays', extAvatarsAlbum: 'ext.avatarsAlbum', extGarticverseSkin: 'ext.garticverseSkin' };
 
   function card(f, x) {
     const state = ps.others.here(x.id) ? 'here' : ps.others.seen().includes(x.id) ? 'seen' : 'never';

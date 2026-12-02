@@ -61,7 +61,7 @@
       return [
         f.head(ps.t('settings.words'), ps.t('settings.words.note')),
         f.group(null, f.row(ps.t('words.on'), ps.t(off ? 'words.on.offNote' : 'words.on.note'), f.toggle('wordsOn', ps.t('words.on')))),
-        el('div', { class: off ? 'words-off' : null },
+        el('div', { class: 'words-groups' + (off ? ' words-off' : '') },
           f.group(ps.t('words.ready'),
             has ? f.row(ps.t('words.ready.this', { lang: cap(nameOf(lang)), n: W().list(lang).length }), ps.t('words.ready.thisNote', { examples: W().list(lang).slice(0, 2).join(', ') }),
               el('div', { class: 'inline' }, el('button', { class: 'btn line small', onclick: () => showList(lang) }, ps.t('words.see')), listSwitch(lang)))
