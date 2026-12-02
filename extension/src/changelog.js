@@ -2,6 +2,13 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.0.4',
+    date: '2026-12-02',
+    changes: [
+      'Settings › Extensions names every maker: Garticverse by RottenApple and NataDeGallery by NataDeBarbie, next to SillyV\'s three',
+    ],
+  },
+  {
     version: '1.0.3',
     date: '2026-12-02',
     changes: [

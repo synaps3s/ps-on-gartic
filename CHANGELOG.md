@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4 (2026-12-02)
+
+- Settings › Extensions names every maker: Garticverse by RottenApple and NataDeGallery by NataDeBarbie, next to SillyV's three
+
 ## 1.0.3 (2026-12-02)
 
 - Two more languages: Brazilian Portuguese and French. Ps On Gartic follows the language Gartic is in, or the one picked in Settings › Language
