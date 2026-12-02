@@ -11,8 +11,8 @@
     { id: 'streamer', name: 'Streamer Tools', by: 'SillyV', marks: '#preview-pane, #safe-mode-button' },
     { id: 'artist', name: 'Artist Tools', by: 'SillyV', marks: '#new-settings-btn, #new-settings-panel' },
     { id: 'avatars', name: 'Custom Avatars', by: 'SillyV', marks: '#custom-avatar-dialog-root' },
-    { id: 'garticverse', name: 'Garticverse', by: '', marks: '#gp-skin, button.gp-icon-btn' },
-    { id: 'nata', name: 'NataDeGallery', by: '', marks: '#natadegallery-installed-indicator' },
+    { id: 'garticverse', name: 'Garticverse', by: 'RottenApple', marks: '#gp-skin, button.gp-icon-btn' },
+    { id: 'nata', name: 'NataDeGallery', by: 'NataDeBarbie', marks: '#natadegallery-installed-indicator' },
   ];
 
   // NataDeGallery lets pages load its logo (its web_accessible_resources); the others, ours
