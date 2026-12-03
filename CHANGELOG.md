@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.7 (2026-12-03)
+
+- Pens on Windows touch screens, like a Wacom Cintiq Pro or a 2-in-1, draw clean lines again. Chrome sends such a pen as touches as well, and Gartic drew with those too: lines came out doubled, broken into short strokes, with thin spikes to where the pen was. Gartic no longer gets them while Ps On Gartic draws the line; a finger still draws as before
+- The paper turned and zoomed in at once shows right again: in the Gartic look, at 300% and turned, it came out as a red slanted box with the paper cut square inside
+- Dragging a turned paper (middle button or Space) moves the drawing with the pointer, not along the paper's slant
+- Gartic look: of the two turn buttons, only the one the paper leans to lights up
+- The clock goes from green to red as the time runs out, through yellow: in the Gartic look, and on Studio's top bar and writing screens
+- Gartic look: More tools grows and shrinks smoothly when a tool's options come and go
+- Other extensions' buttons (NataDeGallery, Garticverse and the rest) go under Settings and our other windows while one is open
+- Settings: another page opens at its top, not where the last one was scrolled to
+- Settings › Look › Share it: the code field and Add it stay inside their box
+- Settings › Pen › Symmetry and Settings › Signature › Corner are lists, like the language
+- Settings › Debug › Report counts moves with no button and lines cancelled by the browser with Whole lines off too, and the pen's touches kept from Gartic
+
 ## 1.0.6 (2026-12-03)
 
 - Whole lines with a skipping tablet is now a switch in Settings › Pen, off at first: off, the pen draws exactly as in 1.0.4. Turn it on for a tablet that loses the tip for an instant, or says no button is pressed, in the middle of a line

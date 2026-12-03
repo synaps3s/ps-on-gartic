@@ -122,6 +122,7 @@
   let regCount = 0; // bumped on every mousedown re-registration
   const origAdd = EventTarget.prototype.addEventListener;
   const origRemove = EventTarget.prototype.removeEventListener;
+  const pans = new WeakMap(); // Gartic's pan -> what it's given instead, turned back on a turned paper
   EventTarget.prototype.addEventListener = function (type, fn, opts) {
     try {
       if (type === 'mousedown' && this instanceof Element && G.isHookTarget(this)) {
@@ -133,6 +134,10 @@
         hooks.move = fn;
       } else if (type === 'mousemove' && this instanceof Element && G.isHookTarget(this)) {
         hooks.hover = fn;
+      } else if (type === 'mousemove' && this === document && typeof fn === 'function' && panMode()) {
+        const own = fn;
+        if (!pans.has(own)) pans.set(own, function (e) { return own.call(this, ps.rotate.movement(e)); });
+        fn = pans.get(own);
       }
     } catch (_) {}
     return origAdd.call(this, type, fn, opts);
@@ -140,6 +145,8 @@
   EventTarget.prototype.removeEventListener = function (type, fn, opts) {
     if (type === 'mousedown' && fn === hooks.down) hooks.down = null;
     if (type === 'mousemove' && fn === hooks.hover) hooks.hover = null;
+    const pan = type === 'mousemove' && fn && pans.get(fn);
+    if (pan) origRemove.call(this, type, pan, opts);
     return origRemove.call(this, type, fn, opts);
   };
 
@@ -2432,6 +2439,11 @@
       // hovering, or the capture let go, while it waits
       if (pen && e.pointerId === parked.id && type !== 'pointerdown') return;
       unpark();
+    }
+    // the report counts these with the switch off too
+    if (!pen && e0.pointerType === 'pen' && e.pointerId === takeover) {
+      if (type === 'pointermove' && e0.buttons === 0) input.buttonless++;
+      else if (type === 'pointercancel') input.cancelled++;
     }
     if (pen && ownPens.has(e.pointerId)) {
       const id = e.pointerId;

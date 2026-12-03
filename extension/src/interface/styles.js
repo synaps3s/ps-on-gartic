@@ -87,6 +87,10 @@ window.PsOnGartic.styles = {
     :is(html.ps-lobby, html.ps-album, html.ps-turns) .gp-panel.gp-naming {
       left: var(--ps-naming-left, 316px) !important; bottom: var(--ps-naming-bottom, 62px) !important;
     }
+    /* every other extension's piece under our windows (Settings and the others) while one is open: what
+       they put in the page, and the ones we know that sit deeper */
+    html.ps-window :is(body > :not(#__next), html > :not(head, body, ps-on-gartic), #natadegallery-installed-indicator, #natade-toggle-btn, #natade-ingame-hud, button.gp-icon-btn, .gp-panel) { z-index: 2147482000 !important; }
+    html.ps-window.ps-x-preview #bookingLayer { z-index: 2147482000 !important; }
     /* its animated backgrounds can't be seen under our screens: still, while they're on */
     :is(html.ps-on, html.ps-lobby, html.ps-album, html.ps-turns) #gv-fx { display: none !important; }
     :is(html.ps-on, html.ps-lobby, html.ps-album, html.ps-turns) body { animation: none !important; }
@@ -994,10 +998,10 @@ window.PsOnGartic.styles = {
     .colour-pick { position: relative; width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--soft); overflow: hidden; flex: none; }
     .colour-pick input { position: absolute; inset: -6px; width: 44px; height: 44px; border: 0; padding: 0; opacity: 0; cursor: pointer; pointer-events: auto; }
     .hex { min-width: 64px; font-variant-numeric: tabular-nums; font-size: calc(var(--s) * 13px); }
-    /* a link field and its button: the field gives way, the button stays inside the box */
-    .row > .inline.link-use { flex: 1 1 0; min-width: 0; justify-content: flex-end; }
-    .inline.link-use > input.text { flex: 1 1 auto; min-width: 80px; }
-    .inline.link-use > .btn { flex: none; }
+    /* a field (a link, a code) and its button: the field gives way, the button stays inside the box */
+    .row > .inline.field-use { flex: 1 1 0; min-width: 0; justify-content: flex-end; }
+    .inline.field-use > input.text { flex: 1 1 auto; min-width: 80px; }
+    .inline.field-use > .btn { flex: none; }
     .group > .theme-rule { margin: 14px 0 2px; }
     .theme-rule { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 6px; background: rgba(62,207,142,.12); color: #2e9e6c; font-size: calc(var(--s) * 13px); margin-bottom: 14px; }
     .theme-rule svg.icon { width: 18px; height: 18px; flex: none; }

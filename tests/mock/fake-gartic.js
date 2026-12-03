@@ -21,16 +21,21 @@
     if(cleanup) cleanup();
     const b=document.querySelector('.drawingContainer');
     let d=[]; const size=st.size, tool=st.tool, color=st.color, op=st.op;
-    function E(t){ if(d.length||("isTrusted" in t&&!t.isTrusted))return; if(tool==='dropper')return; d=[tool,size,[t.clientX,t.clientY]]; d.color=color; d.op=op; st.cur=d;
-      document.addEventListener('mousemove',F,false); document.addEventListener('mouseup',C,false); }
-    function F(e){ if(!d.length||("isTrusted" in e&&!e.isTrusted))return; d.push([e.clientX,e.clientY]); }
-    function C(){ if(!d.length)return; document.removeEventListener('mousemove',F,false); document.removeEventListener('mouseup',C,false);
+    // touches too, as Gartic: a touch's point is its first finger's
+    const xy=(e)=>e.touches?[e.touches[0].clientX,e.touches[0].clientY]:[e.clientX,e.clientY];
+    function E(t){ if(d.length||("isTrusted" in t&&!t.isTrusted))return; if(t.type==='touchstart'&&t.cancelable)t.preventDefault(); if(tool==='dropper')return; d=[tool,size,xy(t)]; d.color=color; d.op=op; st.cur=d;
+      document.addEventListener('mousemove',F,false); document.addEventListener('touchmove',F,{passive:false}); document.addEventListener('mouseup',C,false);
+      document.addEventListener('touchend',C,false); document.addEventListener('touchcancel',C,false); }
+    function F(e){ if(!d.length||("isTrusted" in e&&!e.isTrusted))return; d.push(xy(e)); }
+    function C(){ if(!d.length)return; document.removeEventListener('mousemove',F,false); document.removeEventListener('touchmove',F,{passive:false}); document.removeEventListener('mouseup',C,false);
+      document.removeEventListener('touchend',C,false); document.removeEventListener('touchcancel',C,false);
       const t=d; d=[]; st.cur=null; t.id=++idc; emit(3,enc(t)); setState(()=>{st.data.push(t); st.redo=[];}); }
     // its ring under the pen: where the mouse is, as big as the size in use
     function H(e){ st.hover=[e.clientX,e.clientY,size]; }
     b.addEventListener('mousedown',E,false);
+    b.addEventListener('touchstart',E,{passive:false});
     b.addEventListener('mousemove',H,true);
-    cleanup=()=>{ b.removeEventListener('mousedown',E,false); b.removeEventListener('mousemove',H,true); };
+    cleanup=()=>{ b.removeEventListener('mousedown',E,false); b.removeEventListener('touchstart',E,{passive:false}); b.removeEventListener('mousemove',H,true); };
   }
   function setState(fn){ fn(); if (window.__sync) { render(); effect(); } else queueMicrotask(()=>{ render(); effect(); }); }
   function render(){

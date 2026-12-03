@@ -93,12 +93,12 @@ window.PsOnGartic.styles.garticLook = `
   .gk-sent .meter i { width: calc(var(--k) * 6px); height: calc(var(--k) * 12px); background: rgba(94, 24, 51, .55); }
   .gk-sent .meter i.used { background: #ffffff; }
 
-  /* Gartic's clock: a dark round, a white pie that empties; no time limit: its padlock */
+  /* Gartic's clock: a dark round, a pie that empties, green to red; no time limit: its padlock */
   .gk-clock { display: flex; flex-direction: column; align-items: center; }
   .gk-dial { position: relative; width: calc(var(--k) * 66px); height: calc(var(--k) * 66px); border-radius: 50%; background: rgba(0, 0, 0, .3); display: flex; align-items: center; justify-content: center; }
   .gk-pie {
     width: calc(var(--k) * 56px); height: calc(var(--k) * 56px); border-radius: 50%; border: calc(var(--k) * 3px) solid #ffffff; box-sizing: border-box;
-    background: conic-gradient(#ffffff calc(var(--left, 0) * 360deg), transparent 0);
+    background: conic-gradient(var(--tint, #ffffff) calc(var(--left, 0) * 360deg), transparent 0);
   }
   .gk-clock.lock .gk-pie { background: url(/images/padlock_time.svg) center / auto calc(var(--k) * 28px) no-repeat; }
   .gk-time { margin: calc(var(--k) * 6px) 0 0; font-family: var(--gk-black); font-size: calc(var(--k) * 18px); color: #ffffff; }

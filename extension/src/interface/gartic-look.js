@@ -166,6 +166,7 @@
     // the window next to a button: a tool's options, the colour, the layers, our tools
     p.popTitle = el('h2');
     p.popBody = el('div', { class: 'gk-pop-body' });
+    sizer.observe(p.popBody);
     p.pop = el('div', { class: 'gk-pop hidden', role: 'dialog' }, p.popTitle, p.popBody);
 
     lookClass();
@@ -241,7 +242,25 @@
     p.popTitle.classList.toggle('hidden', kind === 'colour' || kind === 'layers' || kind === 'animation');
     p.pop.classList.remove('hidden');
     placePop();
+    shown = p.pop.getBoundingClientRect();
   }
+
+  // what's in it grows or shrinks (a tool picked in More, its options): the window follows smoothly
+  let shown = null, sizing = null;
+  const sizingNow = () => !!sizing && sizing.playState === 'running';
+  const sizer = new ResizeObserver(() => {
+    if (!pop || !shown) return;
+    const from = sizingNow() ? p.pop.getBoundingClientRect() : shown;
+    if (sizing) sizing.cancel();
+    placePop();
+    const to = p.pop.getBoundingClientRect();
+    shown = to;
+    if (Math.abs(from.height - to.height) < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    sizing = p.pop.animate([
+      { top: from.top + 'px', height: from.height + 'px', overflow: 'hidden' },
+      { top: to.top + 'px', height: to.height + 'px', overflow: 'hidden' },
+    ], { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  });
 
   function fillPop() {
     if (!pop) return;
@@ -284,7 +303,8 @@
     // beside the button's whole box, at the button's height
     const a = pop.anchor.getBoundingClientRect();
     const side = (pop.anchor.closest('.gk-box') || pop.anchor).getBoundingClientRect();
-    const box = p.pop.getBoundingClientRect();
+    // its size once grown, not halfway
+    const box = sizingNow() ? shown : p.pop.getBoundingClientRect();
     const gap = 16 * k;
     const toLeft = a.left + a.width / 2 > W / 2;
     const left = toLeft ? side.left - gap - box.width : side.right + gap;
@@ -300,6 +320,8 @@
     for (const node of [sec.colour, sec.brushes, sec.layers, sec.animation, ps.optionsBar.node()]) if (node && node.parentNode === p.popBody) giveBack(node);
     p.popBody.replaceChildren();
     p.pop.classList.add('hidden');
+    if (sizing) sizing.cancel();
+    shown = null;
     pop = null;
   }
 
@@ -465,6 +487,7 @@
     const gone = t ? null : ps.gartic.elapsed();
     p.clock.classList.toggle('lock', !t);
     p.pie.style.setProperty('--left', t ? (t.left / t.total).toFixed(3) : 0);
+    p.pie.style.setProperty('--tint', t ? ps.ui.timeTint(t.left / t.total) : '#ffffff');
     put(p.time, t ? mmss(t.left) : gone !== null ? hms(gone) : '');
     p.clock.title = t ? ps.t('bar.timeLeft') : ps.t('bar.gone.note');
 
@@ -525,8 +548,9 @@
     p.zoomIn.disabled = z >= 3;
     p.grid.classList.toggle('on', !!s.get('grid'));
     p.reference.classList.toggle('on', !!s.get('reference').open);
-    p.turnLeft.classList.toggle('on', !!angle);
-    p.turnRight.classList.toggle('on', !!angle);
+    // lit on the side the paper leans to
+    p.turnLeft.classList.toggle('on', angle < 0);
+    p.turnRight.classList.toggle('on', angle > 0);
     put(p.levels, Math.round(z * 100) + '% · ' + angle + '°');
     p.levels.classList.toggle('on', z > 1 || !!angle);
 

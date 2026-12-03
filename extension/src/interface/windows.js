@@ -8,6 +8,7 @@
   function close() {
     if (!open) return;
     open.shade.remove();
+    document.documentElement.classList.remove('ps-window');
     if (open.onClose) open.onClose();
     open = null;
   }
@@ -40,6 +41,7 @@
     box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
     refresh();
     ps.ui.frame().append(shade);
+    document.documentElement.classList.add('ps-window');
     box.focus();
     open = { shade, refresh, onClose };
     ps.log.info('interface', 'Opened ' + title);

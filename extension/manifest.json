@@ -3,7 +3,7 @@
   "minimum_chrome_version": "111",
   "name": "__MSG_name__",
   "description": "__MSG_description__",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "default_locale": "en",
   "icons": {
     "16": "icons/icon16.png",
@@ -41,6 +41,7 @@
         "src/changelog.js",
 
         "src/gartic/page.js",
+        "src/gartic/pen-touch.js",
         "src/features/other-extensions.js",
         "src/gartic/rotate.js",
         "src/gartic/socket.js",

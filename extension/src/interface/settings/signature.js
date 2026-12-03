@@ -97,7 +97,7 @@
           el('div', { class: 'sign-where' }, preview(),
             el('div', { class: 'sign-options' },
               f.row(ps.t('sign.every'), ps.t('sign.every.note'), f.toggle('signEvery', ps.t('sign.every'))),
-              f.row(ps.t('sign.corner'), null, el('div', { class: 'choices' }, ['tl', 'tr', 'bl', 'br'].map((v) => f.choice('signCorner', v, ps.t('sign.corner.' + v))))),
+              f.row(ps.t('sign.corner'), null, f.select('signCorner', ['tl', 'tr', 'bl', 'br'].map((v) => [v, ps.t('sign.corner.' + v)]), ps.t('sign.corner'))),
               f.row(ps.t('sign.size'), null, el('div', { class: 'choices' }, ['XS', 'S', 'M', 'L'].map((v) => f.choice('signSize', v, v)))),
               f.row(ps.t('sign.opacity'), null, el('div', { class: 'inline' },
                 el('input', { type: 'range', min: '1', max: '10', value: String(s.get('signOpacity')), 'aria-label': ps.t('sign.opacity'),

@@ -8,11 +8,18 @@ const paper = (g) => g.ps(() => { const r = document.querySelector('.draw .core'
 const pieces = (g) => g.ps(() => __g.data.map((d) => ({ tool: d[0], size: d[1], pts: d.slice(2) })));
 
 // a pen through Chrome's own input. flicker: every nth point the tip is lost and back a few ms later;
-// zero: every nth move comes with no button
-async function pen(g, pts, { flicker = 0, zero = 0 } = {}) {
+// zero: every nth move comes with no button; touch: each pressed event followed by a touch at the
+// tip, as Chrome sends a pen on a Windows touch screen
+async function pen(g, pts, { flicker = 0, zero = 0, touch = false } = {}) {
   const cdp = await g.page.context().newCDPSession(g.page);
-  const send = (type, [x, y], o = {}) => cdp.send('Input.dispatchMouseEvent',
-    { type, x, y, button: 'left', buttons: 1, clickCount: 1, force: 0.5, pointerType: 'pen', ...o });
+  const TOUCH = { mousePressed: 'touchStart', mouseMoved: 'touchMove', mouseReleased: 'touchEnd' };
+  const send = async (type, [x, y], o = {}) => {
+    const e = { type, x, y, button: 'left', buttons: 1, clickCount: 1, force: 0.5, pointerType: 'pen', ...o };
+    await cdp.send('Input.dispatchMouseEvent', e);
+    if (touch && (e.buttons || type === 'mouseReleased')) {
+      await cdp.send('Input.dispatchTouchEvent', { type: TOUCH[type], touchPoints: type === 'mouseReleased' ? [] : [{ x, y, radiusX: 0.5, radiusY: 0.5, id: 1 }] });
+    }
+  };
   await send('mouseMoved', pts[0], { button: 'none', buttons: 0, force: 0 });
   await send('mousePressed', pts[0]);
   for (let i = 1; i < pts.length; i++) {
@@ -219,5 +226,42 @@ module.exports = {
     const xs = all.flatMap((x) => x.pts.map((q) => q[0]));
     t.ok(all.length >= 7, 'one plain line per touch, as Gartic draws them (' + all.length + ')');
     t.ok(xs.length && Math.max(...xs) >= pts[pts.length - 1][0] - 20, 'to the end of the curve');
+  },
+
+  'a pen Chrome also sends as touches (Windows touch screens: Cintiq Pro, 2-in-1s) draws only our line': async (t) => {
+    const g = t.page(await open({ storage: AS_FIRST }));
+    const p = await paper(g);
+    const a = arc(p, 300, 380, 200);
+    await pen(g, a);
+    await g.page.waitForTimeout(1500);
+    const clean = (await pieces(g)).length;
+    const b = arc(p, 800, 380, 200);
+    await pen(g, b, { touch: true });
+    await g.page.waitForTimeout(2500);
+    const after = (await pieces(g)).slice(clean);
+    // every point on the curve: none ahead of the smoothing, no line of Gartic's own from the touches
+    const off = (list, cx) => Math.max(...list.flatMap((x) => x.pts).map((q) => Math.abs(Math.hypot(q[0] - (p.x + cx), q[1] - (p.y + 380)) - 200)));
+    const was = off((await pieces(g)).slice(0, clean), 300), now = off(after, 800);
+    t.ok(after.length === clean, 'as many pieces as without touches: ' + after.length + ' against ' + clean);
+    t.ok(now <= was + 3, 'as close to the curve as without touches (' + Math.round(now) + ' px off, ' + Math.round(was) + ' without)');
+    t.ok(await g.ps(() => PsOnGartic.penTouch.kept()) > 20, 'its touches kept from Gartic');
+    t.ok(/touch events from the pen, kept from Gartic: [1-9]/.test(await g.ps(() => PsOnGartic.debug.report())), 'the report counts them');
+  },
+
+  'a finger still draws, as Gartic draws it': async (t) => {
+    const g = t.page(await open({ storage: AS_FIRST }));
+    const p = await paper(g);
+    const cdp = await g.page.context().newCDPSession(g.page);
+    const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1], radiusX: 25, radiusY: 25, id: 1 }] : [] });
+    const pts = arc(p, 500, 380, 200, 24);
+    await touch('touchStart', pts[0]);
+    for (const q of pts.slice(1)) { await touch('touchMove', q); await g.page.waitForTimeout(12); }
+    await touch('touchEnd');
+    await cdp.detach();
+    await g.page.waitForTimeout(1000);
+    const all = await pieces(g);
+    const xs = all.flatMap((x) => x.pts.map((q) => q[0]));
+    t.ok(all.length === 1 && Math.max(...xs) >= pts[pts.length - 1][0] - 5, 'one line to the end (' + all.length + ')');
+    t.eq(await g.ps(() => PsOnGartic.penTouch.kept()), 0, 'nothing kept from Gartic');
   },
 };

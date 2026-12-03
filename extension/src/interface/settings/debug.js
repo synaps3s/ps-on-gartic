@@ -43,12 +43,14 @@
     out.push('', '[numbers]');
     for (const [k, v] of Object.entries(ps.stats.all())) out.push(k + ': ' + v);
     const pin = ps.pen.input(), last = ps.pen.lastInput();
+    const gaps = ps.settings.get('penGaps'), off = 'not counted, Whole lines is off';
     out.push('', '[pen]',
       'touches on the paper: ' + (Object.entries(pin.kinds).map(([k, n]) => k + ' ' + n).join(', ') || 'none'),
-      'tip lost and back: ' + pin.joined + (pin.gaps.length ? ' (last: ' + pin.gaps.map(([ms, px]) => ms + ' ms ' + px + ' px off').join(', ') + ')' : ''),
+      'tip lost and back: ' + (!gaps ? off : pin.joined + (pin.gaps.length ? ' (last: ' + pin.gaps.map(([ms, px]) => ms + ' ms ' + px + ' px off').join(', ') + ')' : '')),
       'moves with no button: ' + pin.buttonless,
-      'let go with no button: ' + pin.lost,
+      'let go with no button: ' + (gaps ? pin.lost : off),
       'cancelled by the browser: ' + pin.cancelled,
+      'touch events from the pen, kept from Gartic: ' + ps.penTouch.kept(),
       'last line: ' + (last ? last.type + ', pressure ' + (last.used ? 'used' : 'not used') + ', ' + (+last.min).toFixed(2) + ' to ' + (+last.max).toFixed(2) : 'none yet'));
     out.push('', '[settings]', JSON.stringify({ ...ps.settings.shown(), recentColours: undefined }, null, 1));
     out.push('', '[log]');

@@ -134,7 +134,7 @@
     }
     const t = scores ? null : ps.gartic.time();
     p.clock.classList.toggle('hidden', !t);
-    if (t) { setRing(p.clockRing, t.left / t.total); put(p.clockTime, mmss(t.left)); }
+    if (t) { setRing(p.clockRing, t.left / t.total); attr(p.clockRing.lastChild, 'stroke', ps.ui.timeTint(t.left / t.total)); put(p.clockTime, mmss(t.left)); }
     p.readyRing.classList.toggle('hidden', scores || check);
     if (!scores && !check) {
       setRing(p.readyArc, st.readyCount / Math.max(1, st.playingCount));

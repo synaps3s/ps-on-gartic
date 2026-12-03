@@ -150,7 +150,10 @@
     const step = ps.gartic.stepText(), t = ps.gartic.time();
     // no countdown: the time gone by since the round began, counting up
     const gone = t ? null : ps.gartic.elapsed();
-    if (t) attr(ring.lastChild, 'stroke-dasharray', ((t.left / t.total) * RING).toFixed(1) + ' ' + RING.toFixed(1));
+    if (t) {
+      attr(ring.lastChild, 'stroke-dasharray', ((t.left / t.total) * RING).toFixed(1) + ' ' + RING.toFixed(1));
+      attr(ring.lastChild, 'stroke', ps.ui.timeTint(t.left / t.total));
+    }
     for (const [b, st, name] of [[introBtn, ps.signature.introNow(), 'sign.now.intro'], [signBtn, ps.signature.signNow(), 'sign.now.sign']]) {
       b.disabled = !st.ok;
       const title = ps.t(name) + ': ' + ps.t(st.why);

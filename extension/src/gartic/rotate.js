@@ -68,22 +68,38 @@
     });
   }
 
-  // the paper's corners on screen, for the desk around a turned paper
+  // a move as Gartic's pan reads it (its movement, in the paper's own pixels): turned back, so the
+  // drawing follows the pointer and not the paper's slant
+  function movement(e) {
+    if (!angle || !e || typeof e.movementX !== 'number') return e;
+    const c = Math.cos(-rad()), sn = Math.sin(-rad());
+    const mx = (e.movementX * c - e.movementY * sn) / fit, my = (e.movementX * sn + e.movementY * c) / fit;
+    return new Proxy(e, {
+      get(t, k) {
+        if (k === 'movementX') return mx;
+        if (k === 'movementY') return my;
+        const v = t[k];
+        return typeof v === 'function' ? v.bind(t) : v;
+      },
+    });
+  }
+
+  // the paper's corners on screen, for the desk around a turned paper (its frame: zoomed in, the canvas is bigger)
   function corners() {
-    const c = ps.gartic.canvas();
-    const r = c && layoutRect(c);
+    const r = layoutRect(core());
     if (!r) return null;
     return [[r.left, r.top], [r.right, r.top], [r.right, r.bottom], [r.left, r.bottom]].map((p) => toClient(...p));
   }
 
-  // as big as it can be once turned, never bigger than straight
+  // as big as it can be once turned, never bigger than straight. The paper's frame, not the canvas:
+  // Gartic's zoom makes the canvas bigger inside it
   function fitNow() {
-    const c = ps.gartic.canvas();
+    const c = core();
     if (!angle || !room || !c) return 1;
-    const was = core().style.transform;
-    core().style.transform = 'none';
+    const was = c.style.transform;
+    c.style.transform = 'none';
     const r = c.getBoundingClientRect();
-    core().style.transform = was;
+    c.style.transform = was;
     const cos = Math.abs(Math.cos(rad())), sin = Math.abs(Math.sin(rad()));
     const w = r.width * cos + r.height * sin, h = r.width * sin + r.height * cos;
     return Math.min(1, (room.w * 0.96) / w, (room.h * 0.96) / h);
@@ -122,7 +138,7 @@
     angle: () => angle, on: () => !!angle, set, by: (d) => set(angle + d), reset: () => set(0),
     // the space the paper has (layout.js): a turned paper is made to fit it
     room(r) { const k = r && [r.x, r.y, r.w, r.h].join(); if (k === (room && [room.x, room.y, room.w, room.h].join())) return; room = r; if (angle) apply(); },
-    layoutRect, toLayout, toClient, forGartic, event, corners,
+    layoutRect, toLayout, toClient, forGartic, event, movement, corners,
     // the paper's turn as CSS, for what goes over it the same way (grid, shadow)
     css: () => transform(),
   };

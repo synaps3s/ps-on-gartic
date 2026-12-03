@@ -154,5 +154,8 @@
       el('button', { class: 'btn square small lb-hide' + (on ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(on), onclick: (e) => { e.stopPropagation(); ps.hidden.toggle(nick); } }, icon(on ? 'eyeOff' : 'eye')));
   }
 
-  ps.ui = { el, icon, mount, soundButton, hideButton, ink, picker, showList, closeList, frame: () => frame, host: () => host };
+  // a countdown's colour by the part of the time left: green, yellow at half, red at the end
+  const timeTint = (part) => 'hsl(' + Math.round(120 * Math.max(0, Math.min(1, part))) + ' 85% 52%)';
+
+  ps.ui = { el, icon, mount, soundButton, hideButton, ink, picker, showList, closeList, timeTint, frame: () => frame, host: () => host };
 })();

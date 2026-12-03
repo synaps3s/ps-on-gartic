@@ -34,7 +34,12 @@
       sections.map((x) => el('button', {
         class: 'nav-item' + (x.id === section.id ? ' on' : ''),
         'aria-current': x.id === section.id ? 'page' : null,
-        onclick: () => { current = x.id; win.refresh(); },
+        onclick: () => {
+          current = x.id;
+          win.refresh();
+          // a new page starts at its top
+          for (const e of win.shade.querySelectorAll('.window-body, .settings-body')) e.scrollTop = 0;
+        },
       }, icon(x.icon), ps.t(x.title))),
       el('div', { class: 'nav-foot' }, ps.name + ' ' + ps.version));
     const content = el('div', { class: 'settings-body' });

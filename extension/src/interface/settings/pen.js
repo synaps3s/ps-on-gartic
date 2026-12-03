@@ -47,7 +47,7 @@
         f.row(ps.t('pen.gaps'), ps.t('pen.gaps.note'), f.toggle('penGaps', ps.t('pen.gaps')))),
       f.group(ps.t('settings.pen.shapes'),
         f.row(ps.t('tool.snap'), ps.t('pen.snap.note'), f.toggle('perfectShapes', ps.t('tool.snap'))),
-        f.row(ps.t('pen.symmetry'), ps.t('pen.symmetry.note'), choices(f, 'symmetryAxis', ['v', 'h', 'both', 'k6', 'k8'], 'pen.axis.'))),
+        f.row(ps.t('pen.symmetry'), ps.t('pen.symmetry.note'), f.select('symmetryAxis', ['v', 'h', 'both', 'k6', 'k8'].map((v) => [v, ps.t('pen.axis.' + v)]), ps.t('pen.symmetry')))),
       f.group(ps.t('tool.ghost'),
         f.row(ps.t('pen.ghostColour'), null, choices(f, 'ghostColour', ['blue', 'pen'], 'pen.ghostColour.')),
         f.row(ps.t('pen.ghostDetail'), ps.t('pen.ghostDetail.note'), choices(f, 'ghostDetail', ['all', 'big'], 'pen.ghostDetail.'))),
