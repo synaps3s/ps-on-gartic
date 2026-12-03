@@ -150,8 +150,10 @@ module.exports['handed in: the button says Edit, no question, no second signatur
   const signed = await g.ps(() => __g.data.length);
   t.eq(signed, await g.ps(() => PsOnGartic.signature.linesToSend()), 'signed once: ' + signed + ' lines');
   t.eq(await ready(g), [true], 'pressed once, after the signature turned it on');
-  await g.page.waitForTimeout(500);
-  t.eq((await g.page.locator('header.bar .btn.main').innerText()).trim(), 'Edit', 'the button says Edit');
+  // the signature's lines can still be going out for a moment, paced: Sending… until they're gone
+  const label = async () => (await g.page.locator('header.bar .btn.main').innerText()).trim();
+  for (let i = 0; i < 40 && (await label()) !== 'Edit'; i++) await g.page.waitForTimeout(100);
+  t.eq(await label(), 'Edit', 'the button says Edit');
   // drawing on the locked paper: nothing, and the pen stays on
   const p = await g.ps(() => { const r = document.querySelector('.draw .core').getBoundingClientRect(); return { x: r.left, y: r.top }; });
   for (let k = 0; k < 4; k++) {

@@ -125,11 +125,15 @@ module.exports = {
       countdown.innerHTML = '<span class="lottie">3 2 1</span>';
       document.getElementById('__next').append(countdown);
     });
-    await g.ps(() => PsOnGartic.settings.set('mode', 'ps'));
-    const covered = await g.ps(() => new Promise((ok) => requestAnimationFrame(() => {
+    // the mock can put the paper in place within a frame: what counts is that the cover came up
+    const covered = await g.ps(() => new Promise((ok) => {
       const cover = [...document.querySelectorAll('*')].map((e) => e.shadowRoot).find(Boolean).querySelector('.paper-cover');
-      ok(!cover.classList.contains('hidden'));
-    })));
+      let seen = false;
+      const watch = new MutationObserver(() => { if (!cover.classList.contains('hidden')) seen = true; });
+      watch.observe(cover, { attributes: true, attributeFilter: ['class'] });
+      PsOnGartic.settings.set('mode', 'ps');
+      requestAnimationFrame(() => { watch.disconnect(); ok(seen || !cover.classList.contains('hidden')); });
+    }));
     t.ok(covered, 'the paper is covered while it moves into place');
     const look = await g.ps(() => ({
       draw: getComputedStyle(document.querySelector('.draw').parentNode).opacity,

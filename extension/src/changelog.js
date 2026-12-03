@@ -2,6 +2,16 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.0.8',
+    date: '2026-12-03',
+    changes: [
+      'Gartic look with a theme of yours: the desk keeps Gartic\'s texture, rays and dots, in your colour (it went flat)',
+      'Gartic look with a theme of yours or a Garticverse skin: the windows by the tools (a tool\'s options, More tools, colour, layers) and the lists opened from them take its colours, not Gartic\'s bordeaux; so do the turn\'s counter, the opacity slider and the frame of the colour in use',
+      'Gartic look with a theme of yours: Settings and the other windows take its colours too, Gartic\'s texture kept. With Gartic\'s own colours they stay as they were',
+      'Settings › About thanks Rum and CrSira, who helped test Ps On Gartic; the README too',
+    ],
+  },
+  {
     version: '1.0.7',
     date: '2026-12-03',
     changes: [

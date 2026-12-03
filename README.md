@@ -213,4 +213,11 @@ Made by **synaps3s**. Logo and icons made for Ps On Gartic.
 
 Font: [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) by the Braille Institute, under the SIL Open Font License (the licence is in `extension/fonts/`). The icons are drawn for Ps On Gartic, in `extension/src/interface/icons.js`.
 
+### Thanks
+
+- **Rum** ([Discord](https://discord.com/users/232648970491527170)): tested the pen and sent the recordings that made its lines clean again
+- **CrSira** ([Twitch](https://www.twitch.tv/crsira)): helped with the tests, and with ruling out what wasn't the problem
+
+They're in Settings › About too.
+
 Ps On Gartic isn't made by or connected to Gartic Phone or Adobe Photoshop. Gartic Phone belongs to its owners.

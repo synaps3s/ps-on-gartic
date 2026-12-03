@@ -19,21 +19,19 @@ window.PsOnGartic.styles.garticLook = `
   .gk .icon { width: calc(var(--k) * 24px); height: calc(var(--k) * 24px); }
   .gk.themed { --gk-tool-edge: var(--gk-edge); --gk-tool-ring: var(--gk-ring); --gk-glyph-hover: var(--gk-text); --gk-book-edge: var(--gk-stroke); }
 
-  /* the desk: Gartic's own on the drawing page, under its texture; a theme of yours paints it */
+  /* the desk: Gartic's own on the drawing page, under its texture; a theme of yours colours it, texture and all */
   .ps.gk-on:not(.bg-desk):not(.bg-all) .mask {
     background: url(/images/textura.png) center / cover no-repeat fixed, linear-gradient(215deg, #991050 0%, #e74d4e 85%) fixed;
   }
-  .ps.gk-on.gk-themed:not(.bg-desk):not(.bg-all) .mask { background: var(--gk-desk-colour) fixed; }
+  .ps.gk-on.gk-themed:not(.bg-desk):not(.bg-all) .mask {
+    background: url(/images/textura.png) center / cover no-repeat fixed, linear-gradient(215deg, var(--gk-desk-dark) 0%, var(--gk-desk-colour) 85%) fixed;
+  }
   /* Garticverse's skin (interface/gartic-look.js skin()) */
   .ps.gk-on.gk-skinned:not(.bg-desk):not(.bg-all) .mask {
     background-color: var(--gk-skin-colour); background-image: var(--gk-skin-image); background-size: cover; background-position: center; background-repeat: no-repeat; background-attachment: fixed;
   }
   .gk.skinned { --gk-glyph-hover: var(--gk-text); --gk-book-edge: var(--gk-stroke); --gk-tool-ring: var(--gk-ring); }
   .gk.themed, .gk.skinned { --gk-accent: var(--gk-glyph); --gk-accent-soft: var(--gk-edge); --gk-ring2: var(--gk-ring); }
-  .gk.skinned .gk-pop {
-    --panel: var(--gk-book); --bar: var(--gk-head); --field: rgba(0, 0, 0, .25); --line: var(--gk-edge); --soft: var(--gk-edge); --hover: rgba(255, 255, 255, .1);
-    --faint: var(--gk-accent); --muted: var(--gk-text); --fill: var(--gk-accent); --track: rgba(255, 255, 255, .2); --on-strong: var(--gk-book);
-  }
   .ps.gk-on .mask.turn-desk { background: var(--gk-inside, #301a6b) !important; }
   .ps.gk-on .paper-edge { box-shadow: none; }
   .gk-frame {
@@ -81,16 +79,16 @@ window.PsOnGartic.styles.garticLook = `
   .gk-step { font-family: var(--gk-black); font-size: calc(var(--k) * 46px); line-height: 1; color: #ffffff; text-shadow: 0 calc(var(--k) * 3px) 0 rgba(0, 0, 0, .25); }
   .gk-ready {
     display: flex; align-items: center; gap: calc(var(--k) * 8px); height: calc(var(--k) * 32px); padding: 0 calc(var(--k) * 16px) 0 calc(var(--k) * 4px);
-    border-radius: calc(var(--k) * 16px); background: #ffffff; color: #c8335a; box-shadow: 0 calc(var(--k) * 3px) 0 rgba(0, 0, 0, .2);
+    border-radius: calc(var(--k) * 16px); background: #ffffff; color: var(--gkp-ink, #c8335a); box-shadow: 0 calc(var(--k) * 3px) 0 rgba(0, 0, 0, .2);
     font-family: var(--gk-black); font-size: calc(var(--k) * 17px);
   }
-  .gk-ready-icon { display: flex; align-items: center; justify-content: center; width: calc(var(--k) * 26px); height: calc(var(--k) * 26px); border-radius: 50%; border: calc(var(--k) * 2px) solid #c8335a; }
+  .gk-ready-icon { display: flex; align-items: center; justify-content: center; width: calc(var(--k) * 26px); height: calc(var(--k) * 26px); border-radius: 50%; border: calc(var(--k) * 2px) solid var(--gkp-ink, #c8335a); }
   .gk-ready-icon .icon { width: calc(var(--k) * 16px); height: calc(var(--k) * 16px); }
-  .gk-ready-icon .icon .s, .gk-ready-icon .icon .t { fill: #c8335a; }
-  .gk-ready-icon .icon .ls, .gk-ready-icon .icon .lt { stroke: #c8335a; }
+  .gk-ready-icon .icon .s, .gk-ready-icon .icon .t { fill: var(--gkp-ink, #c8335a); }
+  .gk-ready-icon .icon .ls, .gk-ready-icon .icon .lt { stroke: var(--gkp-ink, #c8335a); }
   .gk-sent { pointer-events: auto; }
   .gk-sent .sending { margin: 0; padding: 0; flex-direction: column; gap: calc(var(--k) * 4px); font-family: var(--gk-font); font-size: calc(var(--k) * 12px); color: rgba(255, 255, 255, .85); }
-  .gk-sent .meter i { width: calc(var(--k) * 6px); height: calc(var(--k) * 12px); background: rgba(94, 24, 51, .55); }
+  .gk-sent .meter i { width: calc(var(--k) * 6px); height: calc(var(--k) * 12px); background: var(--gk-ring); }
   .gk-sent .meter i.used { background: #ffffff; }
 
   /* Gartic's clock: a dark round, a pie that empties, green to red; no time limit: its padlock */
@@ -183,7 +181,7 @@ window.PsOnGartic.styles.garticLook = `
   .gk-swatch:hover { z-index: 1; border-color: #ffffff; }
   .gk-swatch.on { z-index: 2; box-shadow: 0 0 0 calc(var(--k) * 2px) #ffffff; }
   .gk-colours hr { width: 100%; border: 0; border-top: calc(var(--k) * 2px) solid var(--gk-accent-soft); margin: calc(var(--k) * 9px) 0; }
-  .gk-now { height: calc(var(--k) * 52px); padding: 0; border: calc(var(--k) * 2px) solid rgb(67, 17, 31); border-radius: calc(var(--k) * 5px); box-shadow: inset 0 0 0 calc(var(--k) * 2px) rgba(255, 255, 255, .15); }
+  .gk-now { height: calc(var(--k) * 52px); padding: 0; border: calc(var(--k) * 2px) solid var(--gkp-line, rgb(67, 17, 31)); border-radius: calc(var(--k) * 5px); box-shadow: inset 0 0 0 calc(var(--k) * 2px) rgba(255, 255, 255, .15); }
   .gk-now.open { box-shadow: 0 0 0 calc(var(--k) * 2px) #ffffff; }
 
   /* left, under it: the paper's view; right: Gartic's tools, then ours */
@@ -209,7 +207,7 @@ window.PsOnGartic.styles.garticLook = `
   .gk-wide .icon { width: calc(var(--k) * 20px); height: calc(var(--k) * 20px); flex: none; }
   .gk-wide .icon .s, .gk-wide .icon .t, .gk-wide .icon .k { fill: var(--gk-accent); }
   .gk-wide .icon .ls, .gk-wide .icon .lt { stroke: var(--gk-accent); }
-  .gk-count { min-width: calc(var(--k) * 20px); height: calc(var(--k) * 20px); padding: 0 calc(var(--k) * 5px); border-radius: calc(var(--k) * 10px); background: #ffffff; color: #c8335a; font-family: var(--gk-black); font-size: calc(var(--k) * 11px); line-height: calc(var(--k) * 20px); text-align: center; }
+  .gk-count { min-width: calc(var(--k) * 20px); height: calc(var(--k) * 20px); padding: 0 calc(var(--k) * 5px); border-radius: calc(var(--k) * 10px); background: #ffffff; color: var(--gkp-ink, #c8335a); font-family: var(--gk-black); font-size: calc(var(--k) * 11px); line-height: calc(var(--k) * 20px); text-align: center; }
 
   /* under the notebook: Gartic's sizes and opacity box, and Done */
   .gk-bottom { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--k) * 18px); pointer-events: none; }
@@ -222,8 +220,8 @@ window.PsOnGartic.styles.garticLook = `
     border: calc(var(--k) * 2px) solid var(--gk-accent-soft); box-shadow: 0 0 0 calc(var(--k) * 2px) var(--gk-ring2); background: transparent;
   }
   .gk-size::before { content: ""; width: calc(var(--k) * (var(--dot) * 3.4px + 1px)); height: calc(var(--k) * (var(--dot) * 3.4px + 1px)); border-radius: 50%; background: var(--gk-accent-soft); }
-  .gk-size:hover { border-color: #ff8dae; }
-  .gk-size:hover::before { background: #ff8dae; }
+  .gk-size:hover { border-color: var(--gk-glyph-hover); }
+  .gk-size:hover::before { background: var(--gk-glyph-hover); }
   .gk-size.on { border-color: #ffffff; background: rgba(216, 216, 216, .31); }
   .gk-size.on::before { background: #ffffff; }
   .gk-op { gap: calc(var(--k) * 10px); }
@@ -231,8 +229,8 @@ window.PsOnGartic.styles.garticLook = `
   .gk-op-lo { width: calc(var(--k) * 20px); height: calc(var(--k) * 20px); background: var(--gk-accent-soft); border: calc(var(--k) * 2px) solid rgba(255, 255, 255, .7); box-sizing: border-box; }
   .gk-op-hi { width: calc(var(--k) * 26px); height: calc(var(--k) * 26px); background: #ffffff; }
   .gk-opacity { flex: 1; min-width: 0; height: calc(var(--k) * 24px); margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
-  .gk-opacity::-webkit-slider-runnable-track { height: calc(var(--k) * 5px); border-radius: 3px; background: #5e1833; }
-  .gk-opacity::-webkit-slider-thumb { -webkit-appearance: none; width: calc(var(--k) * 22px); height: calc(var(--k) * 22px); margin-top: calc(var(--k) * -8.5px); border-radius: 50%; background: #e86d92; border: 0; }
+  .gk-opacity::-webkit-slider-runnable-track { height: calc(var(--k) * 5px); border-radius: 3px; background: var(--gkp-panel, #5e1833); }
+  .gk-opacity::-webkit-slider-thumb { -webkit-appearance: none; width: calc(var(--k) * 22px); height: calc(var(--k) * 22px); margin-top: calc(var(--k) * -8.5px); border-radius: 50%; background: var(--gkp-thumb, #e86d92); border: 0; }
   .gk-opacity:disabled { opacity: .4; cursor: default; }
   .gk-done { pointer-events: auto; flex: none; display: flex; align-items: center; padding: calc(var(--k) * 2px); border-radius: calc(var(--k) * 10px); border: calc(var(--k) * 2px) solid #201255; box-shadow: 0 calc(var(--k) * 2px) 0 rgba(0, 0, 0, .25); background: #201255; }
   .gk-done .btn.main {
@@ -250,17 +248,19 @@ window.PsOnGartic.styles.garticLook = `
   .gk-done .btn.main.empty { opacity: .75; }
   .gk-done .btn.main.sending, .gk-done .btn.main.handed-in { background: linear-gradient(180deg, #c1a6db 0%, #b499d1 94.29%); }
 
-  /* the window next to a button: Gartic's box, our sections inside it in Gartic's colours */
+  /* the window next to a button: Gartic's box, our sections inside it in Gartic's colours, or the
+     theme's or the skin's (--gkp-*, from interface/gartic-look.js colours()) */
   .gk-pop {
     pointer-events: auto; z-index: 5; width: calc(var(--k) * 300px); max-height: calc(100vh - 20px); overflow-y: auto; overflow-x: hidden;
-    padding: calc(var(--k) * 12px); border-radius: calc(var(--k) * 10px); background: #5e1833;
-    border: calc(var(--k) * 2px) solid rgba(255, 110, 153, .55); box-shadow: 0 0 0 calc(var(--k) * 3px) rgba(94, 24, 51, .8), 0 calc(var(--k) * 10px) calc(var(--k) * 24px) rgba(0, 0, 0, .35);
-    --panel: #5e1833; --bar: #4d1229; --field: #42101f; --line: #3a0c1d; --soft: rgba(255, 142, 175, .3); --hover: rgba(255, 142, 175, .16);
-    --on: rgba(216, 216, 216, .31); --text: #ffffff; --muted: #ffc4d6; --faint: #ff8eaf; --strong: #ffffff; --on-strong: #5e1833;
-    --track: rgba(255, 142, 175, .35); --fill: #ff8eaf; font-family: var(--gk-font);
+    padding: calc(var(--k) * 12px); border-radius: calc(var(--k) * 10px); background: var(--panel);
+    border: calc(var(--k) * 2px) solid var(--gkp-edge, rgba(255, 110, 153, .55)); box-shadow: 0 0 0 calc(var(--k) * 3px) var(--gkp-ring, rgba(94, 24, 51, .8)), 0 calc(var(--k) * 10px) calc(var(--k) * 24px) rgba(0, 0, 0, .35);
+    --panel: var(--gkp-panel, #5e1833); --bar: var(--gkp-bar, #4d1229); --field: var(--gkp-field, #42101f); --line: var(--gkp-line, #3a0c1d);
+    --soft: var(--gkp-soft, rgba(255, 142, 175, .3)); --hover: var(--gkp-hover, rgba(255, 142, 175, .16)); --on: var(--gkp-on, rgba(216, 216, 216, .31));
+    --text: var(--gkp-text, #ffffff); --muted: var(--gkp-muted, #ffc4d6); --faint: var(--gkp-faint, #ff8eaf); --strong: var(--gkp-strong, #ffffff);
+    --on-strong: var(--gkp-on-strong, #5e1833); --track: var(--gkp-track, rgba(255, 142, 175, .35)); --fill: var(--gkp-fill, #ff8eaf); font-family: var(--gk-font);
     scrollbar-width: thin; scrollbar-color: var(--gk-accent-soft) transparent;
   }
-  .gk-pop > h2 { margin: 0 0 calc(var(--k) * 10px); font-family: var(--gk-black); font-size: calc(var(--k) * 15px); letter-spacing: .06em; text-transform: uppercase; color: #ff8eaf; }
+  .gk-pop > h2 { margin: 0 0 calc(var(--k) * 10px); font-family: var(--gk-black); font-size: calc(var(--k) * 15px); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
   .gk-pop-body { display: flex; flex-direction: column; gap: calc(var(--k) * 12px); }
   .gk-pop section { padding: 0; border: 0; background: transparent; }
   .gk-pop section > h2 { padding: 0; margin: 0 0 calc(var(--k) * 8px); font-size: calc(var(--k) * 13px); }
@@ -370,75 +370,86 @@ window.PsOnGartic.styles.garticLook = `
      (banco-gartic/tools/misure-gartic.js); the Studio parts inside follow its colours */
   .ps.gk-look .shade { background: rgba(0, 0, 0, .8); }
   .ps.gk-look .window {
-    --panel: #4b2299; --bar: rgba(37, 28, 92, .4); --field: rgba(37, 28, 92, .45); --line: #8952dc; --soft: rgba(231, 223, 255, .35);
-    --hover: rgba(241, 236, 255, .14); --on: rgba(231, 223, 255, .22); --text: #e7e0ff; --muted: #cfc4f2; --faint: #b9aae8; --strong: #5cffb6; --on-strong: #201255;
+    /* Gartic's purple, or a theme's colours (--gkw-*, from interface/gartic-look.js colours()) */
+    --w-top: var(--gkw-top, #7454f9); --w-bottom: var(--gkw-bottom, #7311b0); --w-line: var(--gkw-line, #8952dc); --w-well: var(--gkw-well, rgba(37, 28, 92, .4));
+    --w-ink: var(--gkw-ink, #e7dfff); --w-ink-soft: var(--gkw-ink-soft, #ded8ef); --w-title: var(--gkw-title, #5cffb6); --w-title-edge: var(--gkw-title-edge, rgb(32, 18, 85));
+    --w-on-ink: var(--gkw-on-ink, #3e2288); --w-lit-edge: var(--gkw-lit-edge, #fefeff); --w-ink-hi: var(--gkw-ink-hi, #ffffff); --w-chip: var(--gkw-chip, rgba(231, 223, 255, .2));
+    --w-halo: var(--gkw-halo, rgba(17, 0, 69, .3)); --w-hover: var(--gkw-hover, rgba(241, 236, 255, .25)); --w-hover-soft: var(--gkw-hover-soft2, rgba(241, 236, 255, .12)); --w-option: var(--gkw-option, #ffffff);
+    --w-main-top: var(--gkw-main-top, #fbf6ff); --w-main-bottom: var(--gkw-main-bottom, #e7d0ff); --w-main-ink: var(--gkw-main-ink, #301a6b); --w-main-edge: var(--gkw-main-edge, #a890e8);
+    --w-main-hover-top: var(--gkw-main-hover-top, #ffffff); --w-main-hover-bottom: var(--gkw-main-hover-bottom, #efe0ff);
+    --w-arrow: var(--gkw-arrow, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Cpath d='M1 1l6 7 6-7' fill='none' stroke='%23E7DFFF' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"));
+    --panel: var(--gkw-panel, #4b2299); --bar: var(--w-well); --field: var(--gkw-field, rgba(37, 28, 92, .45)); --line: var(--w-line); --soft: var(--gkw-soft, rgba(231, 223, 255, .35));
+    --hover: var(--gkw-hover-soft, rgba(241, 236, 255, .14)); --on: var(--gkw-on, rgba(231, 223, 255, .22)); --text: var(--gkw-text, #e7e0ff); --muted: var(--gkw-muted, #cfc4f2);
+    --faint: var(--gkw-faint, #b9aae8); --strong: var(--w-title); --on-strong: var(--gkw-on-strong, #201255);
     font-family: "Bold", var(--font); color: var(--text);
-    background: url(/images/textura.png) center / cover, linear-gradient(215deg, #7454f9 0%, #7311b0 85%);
+    background: url(/images/textura.png) center / cover, linear-gradient(215deg, var(--w-top) 0%, var(--w-bottom) 85%);
     border: 4px solid rgba(29, 29, 27, .15); border-radius: 12px;
     box-shadow: inset 0 2px 0 rgba(255, 255, 255, .15), 0 3px 0 rgba(255, 255, 255, .15), 0 24px 60px -20px rgba(0, 0, 0, .7);
   }
-  .ps.gk-look .window-head { height: 64px; padding: 0 12px 0 20px; background: transparent; border-bottom: 2px solid #8952dc; }
-  .ps.gk-look .window-head > svg.icon { color: #5cffb6; }
+  .ps.gk-look .window-head { height: 64px; padding: 0 12px 0 20px; background: transparent; border-bottom: 2px solid var(--w-line); }
+  .ps.gk-look .window-head > svg.icon { color: var(--w-title); }
   .ps.gk-look .window-head h1, .ps.gk-look .section-head h2.section-title {
-    font-family: "Black", var(--font); font-weight: 400; font-size: 24px; color: #5cffb6; text-transform: uppercase; letter-spacing: .02em;
-    text-shadow: rgb(32, 18, 85) 2px 1.5px 0, rgb(32, 18, 85) 1.76px 2.46px 0, rgb(32, 18, 85) 1.08px 3.18px 0, rgb(32, 18, 85) 0.14px 3.49px 0, rgb(32, 18, 85) -0.83px 3.32px 0, rgb(32, 18, 85) -1.6px 2.7px 0, rgb(32, 18, 85) -1.98px 1.78px 0, rgb(32, 18, 85) -1.87px 0.8px 0, rgb(32, 18, 85) -1.31px -0.01px 0, rgb(32, 18, 85) -0.42px -0.46px 0, rgb(32, 18, 85) 0.57px -0.42px 0, rgb(32, 18, 85) 1.42px 0.09px 0, rgb(32, 18, 85) 1.92px 0.94px 0;
+    font-family: "Black", var(--font); font-weight: 400; font-size: 24px; color: var(--w-title); text-transform: uppercase; letter-spacing: .02em;
+    text-shadow: var(--w-title-edge) 2px 1.5px 0, var(--w-title-edge) 1.76px 2.46px 0, var(--w-title-edge) 1.08px 3.18px 0, var(--w-title-edge) 0.14px 3.49px 0, var(--w-title-edge) -0.83px 3.32px 0, var(--w-title-edge) -1.6px 2.7px 0, var(--w-title-edge) -1.98px 1.78px 0, var(--w-title-edge) -1.87px 0.8px 0, var(--w-title-edge) -1.31px -0.01px 0, var(--w-title-edge) -0.42px -0.46px 0, var(--w-title-edge) 0.57px -0.42px 0, var(--w-title-edge) 1.42px 0.09px 0, var(--w-title-edge) 1.92px 0.94px 0;
   }
-  .ps.gk-look .window-head .btn:last-child { width: 40px; height: 40px; color: #e7dfff; border: 2px solid #e7dfff; border-radius: 8px; box-shadow: 0 0 0 3px rgba(17, 0, 69, .3); }
-  .ps.gk-look .window-head .btn:last-child:hover { background: rgba(241, 236, 255, .25); }
+  .ps.gk-look .window-head .btn:last-child { width: 40px; height: 40px; color: var(--w-ink); border: 2px solid var(--w-ink); border-radius: 8px; box-shadow: 0 0 0 3px var(--w-halo); }
+  .ps.gk-look .window-head .btn:last-child:hover { background: var(--w-hover); }
   /* the sections, as Gartic's tabs on their side */
-  .ps.gk-look .settings-nav { padding: 12px; gap: 6px; background: rgba(37, 28, 92, .4); border-right: 2px solid #8952dc; }
+  .ps.gk-look .settings-nav { padding: 12px; gap: 6px; background: var(--w-well); border-right: 2px solid var(--w-line); }
   .ps.gk-look .nav-item {
-    min-height: 42px; border-radius: 8px; color: #ded8ef; font-family: "Black", var(--font); font-weight: 400; font-size: 14px;
+    min-height: 42px; border-radius: 8px; color: var(--w-ink-soft); font-family: "Black", var(--font); font-weight: 400; font-size: 14px;
     text-transform: uppercase; letter-spacing: .02em; transition: all .1s ease-in-out;
   }
-  .ps.gk-look .nav-item:hover { background: rgba(241, 236, 255, .25); color: #ffffff; }
-  .ps.gk-look .nav-item.on { background: #e7dfff; color: #3e2288; box-shadow: inset 0 0 0 2px #fefeff; }
-  .ps.gk-look .nav-foot { color: #b9aae8; }
-  .ps.gk-look .section-head p, .ps.gk-look .row small, .ps.gk-look .x-what { font-family: "Regular", var(--font); color: #e7e0ff; }
-  .ps.gk-look .group-title { font-family: "Black", var(--font); font-weight: 400; font-size: 17px; color: #e7e0ff; text-transform: uppercase; }
-  .ps.gk-look .group, .ps.gk-look .x-card { background: rgba(37, 28, 92, .4); border: 2px solid #8952dc; border-radius: 15px; }
-  .ps.gk-look .row b, .ps.gk-look .x-name b { font-family: "Black", var(--font); font-weight: 400; font-size: 16px; color: #e7e0ff; text-transform: uppercase; }
-  .ps.gk-look .x-state { background: rgba(231, 223, 255, .2); color: #e7e0ff; font-family: "Black", var(--font); text-transform: uppercase; font-size: 11px; }
-  .ps.gk-look .x-card[data-state="here"] .x-state { background: #5cffb6; color: #201255; }
+  .ps.gk-look .nav-item:hover { background: var(--w-hover); color: var(--w-ink-hi); }
+  .ps.gk-look .nav-item.on { background: var(--w-ink); color: var(--w-on-ink); box-shadow: inset 0 0 0 2px var(--w-lit-edge); }
+  .ps.gk-look .nav-foot { color: var(--faint); }
+  .ps.gk-look .section-head p, .ps.gk-look .row small, .ps.gk-look .x-what { font-family: "Regular", var(--font); color: var(--text); }
+  .ps.gk-look .group-title { font-family: "Black", var(--font); font-weight: 400; font-size: 17px; color: var(--text); text-transform: uppercase; }
+  .ps.gk-look .group, .ps.gk-look .x-card { background: var(--w-well); border: 2px solid var(--w-line); border-radius: 15px; }
+  .ps.gk-look .row b, .ps.gk-look .x-name b { font-family: "Black", var(--font); font-weight: 400; font-size: 16px; color: var(--text); text-transform: uppercase; }
+  .ps.gk-look .x-state { background: var(--w-chip); color: var(--text); font-family: "Black", var(--font); text-transform: uppercase; font-size: 11px; }
+  .ps.gk-look .x-card[data-state="here"] .x-state { background: var(--w-title); color: var(--on-strong); }
   /* Gartic's two-way switch (its album settings): OFF and ON, the one picked lit */
   .ps.gk-look .window .switch {
     width: auto; min-width: 150px; height: 42px; display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; padding: 0; position: relative; flex: none;
-    border: 2px solid #e7dfff; border-radius: 8px; background: transparent; box-shadow: 0 0 0 3px rgba(17, 0, 69, .3);
+    border: 2px solid var(--w-ink); border-radius: 8px; background: transparent; box-shadow: 0 0 0 3px var(--w-halo);
     font-family: "Black", var(--font); font-size: 15px; text-transform: uppercase;
   }
-  .ps.gk-look .window .switch::before, .ps.gk-look .window .switch::after { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; padding: 0 12px; white-space: nowrap; color: #ded8ef; transition: color .1s ease-in-out; }
+  .ps.gk-look .window .switch::before, .ps.gk-look .window .switch::after { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; padding: 0 12px; white-space: nowrap; color: var(--w-ink-soft); transition: color .1s ease-in-out; }
   .ps.gk-look .window .switch::before { content: attr(data-off); }
   .ps.gk-look .window .switch::after { content: attr(data-on); }
-  .ps.gk-look .window .switch:not(.on)::before, .ps.gk-look .window .switch.on::after { color: #3e2288; }
-  .ps.gk-look .window .switch i { top: 2px; bottom: 2px; left: 2px; width: calc(50% - 4px); height: auto; border-radius: 5px; background: #e7dfff; box-shadow: inset 0 0 0 2px #fefeff; transition: left .1s ease-in-out; }
-  .ps.gk-look .window .switch.on i { left: calc(50% + 2px); background: #e7dfff; }
-  .ps.gk-look .window .switch.on { background: transparent; border-color: #e7dfff; }
-  .ps.gk-look .window .switch:hover:not(:disabled) { background: rgba(241, 236, 255, .12); }
+  .ps.gk-look .window .switch:not(.on)::before, .ps.gk-look .window .switch.on::after { color: var(--w-on-ink); }
+  .ps.gk-look .window .switch i { top: 2px; bottom: 2px; left: 2px; width: calc(50% - 4px); height: auto; border-radius: 5px; background: var(--w-ink); box-shadow: inset 0 0 0 2px var(--w-lit-edge); transition: left .1s ease-in-out; }
+  .ps.gk-look .window .switch.on i { left: calc(50% + 2px); background: var(--w-ink); }
+  .ps.gk-look .window .switch.on { background: transparent; border-color: var(--w-ink); }
+  .ps.gk-look .window .switch:hover:not(:disabled) { background: var(--w-hover-soft); }
   /* its outlined menus and choices */
   .ps.gk-look .window select {
-    -webkit-appearance: none; appearance: none; height: 46px; padding: 0 34px 0 12px; border: 2px solid #e7dfff; border-radius: 8px;
-    box-shadow: 0 0 0 3px rgba(17, 0, 69, .3); color: #e7dfff; font-family: "Black", var(--font); font-size: 15px; text-transform: uppercase;
-    background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Cpath d='M1 1l6 7 6-7' fill='none' stroke='%23E7DFFF' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 12px center / 14px 10px no-repeat;
+    -webkit-appearance: none; appearance: none; height: 46px; padding: 0 34px 0 12px; border: 2px solid var(--w-ink); border-radius: 8px;
+    box-shadow: 0 0 0 3px var(--w-halo); color: var(--w-ink); font-family: "Black", var(--font); font-size: 15px; text-transform: uppercase;
+    background: transparent var(--w-arrow) right 12px center / 14px 10px no-repeat;
   }
-  .ps.gk-look .window select option { color: #3e2288; background: #ffffff; }
-  .ps.gk-look .window .choice { border: 2px solid #e7dfff; border-radius: 8px; background: transparent; color: #ded8ef; font-family: "Black", var(--font); text-transform: uppercase; box-shadow: 0 0 0 3px rgba(17, 0, 69, .3); }
-  .ps.gk-look .window .choice:hover { background: rgba(241, 236, 255, .25); }
-  .ps.gk-look .window .choice.on { background: #e7dfff; color: #3e2288; box-shadow: inset 0 0 0 2px #fefeff, 0 0 0 3px rgba(17, 0, 69, .3); }
+  .ps.gk-look .window select option { color: var(--w-on-ink); background: var(--w-option); }
+  .ps.gk-look .window .choice { border: 2px solid var(--w-ink); border-radius: 8px; background: transparent; color: var(--w-ink-soft); font-family: "Black", var(--font); text-transform: uppercase; box-shadow: 0 0 0 3px var(--w-halo); }
+  .ps.gk-look .window .choice:hover { background: var(--w-hover); }
+  .ps.gk-look .window .choice.on { background: var(--w-ink); color: var(--w-on-ink); box-shadow: inset 0 0 0 2px var(--w-lit-edge), 0 0 0 3px var(--w-halo); }
   /* its white buttons, and outlined ones */
   .ps.gk-look .window .btn.main {
-    background: linear-gradient(180deg, #fbf6ff 0%, #e7d0ff 94.29%); color: #301a6b; border: 0; border-radius: 8px;
-    box-shadow: inset 0 0 0 2px #ffffff, 0 4px 0 #a890e8; font-family: "Black", var(--font); text-transform: uppercase;
+    background: linear-gradient(180deg, var(--w-main-top) 0%, var(--w-main-bottom) 94.29%); color: var(--w-main-ink); border: 0; border-radius: 8px;
+    box-shadow: inset 0 0 0 2px var(--w-main-hover-top), 0 4px 0 var(--w-main-edge); font-family: "Black", var(--font); text-transform: uppercase;
   }
-  .ps.gk-look .window .btn.main:hover { background: linear-gradient(180deg, #ffffff 0%, #efe0ff 94.29%); filter: none; }
-  .ps.gk-look .window .btn.line { border: 2px solid #e7dfff; border-radius: 8px; background: transparent; color: #e7dfff; box-shadow: 0 0 0 3px rgba(17, 0, 69, .3); }
-  .ps.gk-look .window .btn.line:hover { background: rgba(241, 236, 255, .25); }
+  .ps.gk-look .window .btn.main:hover { background: linear-gradient(180deg, var(--w-main-hover-top) 0%, var(--w-main-hover-bottom) 94.29%); filter: none; }
+  .ps.gk-look .window .btn.line { border: 2px solid var(--w-ink); border-radius: 8px; background: transparent; color: var(--w-ink); box-shadow: 0 0 0 3px var(--w-halo); }
+  .ps.gk-look .window .btn.line:hover { background: var(--w-hover); }
   .ps.gk-look .window input[type=text], .ps.gk-look .window input[type=number], .ps.gk-look .window textarea {
-    background: rgba(37, 28, 92, .45); border: 2px solid #e7dfff; border-radius: 8px; color: #e7dfff;
+    background: var(--field); border: 2px solid var(--w-ink); border-radius: 8px; color: var(--w-ink);
   }
 
   /* lists opened from it, in its colours */
   .ps.gk-on .pick-list, .ps.gk-look .pick-list {
-    --panel: #5e1833; --bar: #4d1229; --field: #42101f; --line: #3a0c1d; --soft: rgba(255, 142, 175, .3); --hover: rgba(255, 142, 175, .16);
-    --on: rgba(216, 216, 216, .31); --text: #ffffff; --muted: #ffc4d6; --faint: #ff8eaf; font-family: "Bold", var(--font);
+    --panel: var(--gkp-panel, #5e1833); --bar: var(--gkp-bar, #4d1229); --field: var(--gkp-field, #42101f); --line: var(--gkp-line, #3a0c1d);
+    --soft: var(--gkp-soft, rgba(255, 142, 175, .3)); --hover: var(--gkp-hover, rgba(255, 142, 175, .16)); --on: var(--gkp-on, rgba(216, 216, 216, .31));
+    --text: var(--gkp-text, #ffffff); --muted: var(--gkp-muted, #ffc4d6); --faint: var(--gkp-faint, #ff8eaf); --strong: var(--gkp-strong, #ffffff);
+    --on-strong: var(--gkp-on-strong, #5e1833); --track: var(--gkp-track, rgba(255, 142, 175, .35)); --fill: var(--gkp-fill, #ff8eaf); font-family: "Bold", var(--font);
   }
 `;

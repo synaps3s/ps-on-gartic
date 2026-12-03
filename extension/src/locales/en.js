@@ -1221,6 +1221,7 @@ window.PsOnGartic.i18n.add('en', 'English', {
   'about.version': 'Version {version}',
   'about.by': 'Made by {author}',
   'about.what': 'A cleaner, bigger, customisable drawing screen for Gartic Phone. It doesn\'t change the game: your lines are Gartic\'s own lines, and there is no way to put a picture into your drawing.',
+  'about.people': 'Thanks to',
   'about.thanks': 'Made with',
   'about.fonts': 'Font made for easy reading, SIL Open Font License',
   'about.iconsName': 'Icons',

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.8 (2026-12-03)
+
+- Gartic look with a theme of yours: the desk keeps Gartic's texture, rays and dots, in your colour (it went flat)
+- Gartic look with a theme of yours or a Garticverse skin: the windows by the tools (a tool's options, More tools, colour, layers) and the lists opened from them take its colours, not Gartic's bordeaux; so do the turn's counter, the opacity slider and the frame of the colour in use
+- Gartic look with a theme of yours: Settings and the other windows take its colours too, Gartic's texture kept. With Gartic's own colours they stay as they were
+- Settings › About thanks Rum and CrSira, who helped test Ps On Gartic; the README too
+
 ## 1.0.7 (2026-12-03)
 
 - Pens on Windows touch screens, like a Wacom Cintiq Pro or a 2-in-1, draw clean lines again. Chrome sends such a pen as touches as well, and Gartic drew with those too: lines came out doubled, broken into short strokes, with thin spikes to where the pen was. Gartic no longer gets them while Ps On Gartic draws the line; a finger still draws as before

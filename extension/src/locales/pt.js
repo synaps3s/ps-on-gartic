@@ -1221,6 +1221,7 @@ window.PsOnGartic.i18n.add('pt', 'Português (Brasil)', {
   'about.version': 'Versão {version}',
   'about.by': 'Feito por {author}',
   'about.what': 'Uma tela de desenho mais limpa, maior e personalizável para o Gartic Phone. Não muda o jogo: suas linhas são as próprias linhas do Gartic, e não tem como colocar uma imagem no seu desenho.',
+  'about.people': 'Obrigado a',
   'about.thanks': 'Feito com',
   'about.fonts': 'Fonte feita para ler com facilidade, SIL Open Font License',
   'about.iconsName': 'Ícones',

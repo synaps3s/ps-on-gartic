@@ -622,6 +622,12 @@
     const f = ps.ui.frame();
     if (f) f.classList.toggle('gk-themed', !!t.theme);
     if (f) f.style.removeProperty('--gk-inside');
+    // the windows and lists by the tools: Gartic's bordeaux unless a theme or a skin says otherwise
+    const POP = ['panel', 'bar', 'field', 'line', 'soft', 'hover', 'on', 'text', 'muted', 'faint', 'strong', 'on-strong', 'track', 'fill', 'edge', 'ring', 'thumb', 'ink'];
+    if (f) for (const k of POP) f.style.removeProperty('--gkp-' + k);
+    // Settings and the other windows: Gartic's purple unless a theme of yours says otherwise
+    if (f) for (const k of [...f.style]) if (k.startsWith('--gkw-')) f.style.removeProperty(k);
+    const popColours = (vals) => { if (f) for (const [k, v] of Object.entries(vals)) if (v && v !== 'rgba(0, 0, 0, 0)') f.style.setProperty('--gkp-' + k, v); };
     const sk = t.theme ? null : skin();
     skinKey = JSON.stringify(sk);
     root.classList.toggle('skinned', !!sk);
@@ -641,6 +647,8 @@
         f.style.setProperty('--gk-skin-colour', sk.deskColour);
         if (sk.book) f.style.setProperty('--gk-inside', sk.book);
       }
+      popColours({ panel: sk.book, bar: sk.head, field: 'rgba(0, 0, 0, .25)', line: sk.edge, soft: sk.edge, hover: 'rgba(255, 255, 255, .1)',
+        faint: sk.glyph, muted: '#ffffff', fill: sk.glyph, track: 'rgba(255, 255, 255, .2)', 'on-strong': sk.book, edge: sk.edge, ring: sk.box, thumb: sk.glyph });
       return;
     }
     if (!t.theme) return;
@@ -657,7 +665,29 @@
     st.setProperty('--gk-head-edge', T.mix(c.bar, '#ffffff', 0.15));
     st.setProperty('--gk-prompt', c.strong);
     st.setProperty('--gk-stroke', T.mix(c.bar, '#000000', 0.6));
-    if (f) { f.style.setProperty('--gk-desk-colour', c.desk); f.style.setProperty('--gk-inside', T.mix(c.bar, '#000000', 0.3)); }
+    popColours({ panel: c.panel, bar: c.bar, field: c.field, line: c.line, soft: c.soft, hover: c.hover, on: c.on, text: c.text, muted: c.muted,
+      faint: c.faint, strong: c.strong, 'on-strong': c['on-strong'], track: c.track, fill: c.fill,
+      edge: T.mix(c.panel, c.text, 0.4), ring: T.alpha(T.mix(c.panel, '#000000', 0.35), 80), thumb: c.faint, ink: T.mix(c.desk, '#000000', 0.25) });
+    const W = {
+      top: T.mix(c.panel, '#ffffff', 0.08), bottom: T.mix(c.panel, '#000000', 0.15), line: T.mix(c.panel, c.text, 0.35),
+      well: T.alpha(T.mix(c.panel, '#000000', 0.45), 40), field: T.alpha(T.mix(c.panel, '#000000', 0.45), 45),
+      ink: c.text, 'ink-soft': T.mix(c.text, c.panel, 0.1), 'ink-hi': c.text, 'lit-edge': c.text, 'on-ink': c.panel, option: c.text,
+      title: c.strong, 'title-edge': T.mix(c.panel, '#000000', 0.6), chip: T.alpha(c.text, 20),
+      halo: T.alpha(T.mix(c.panel, '#000000', 0.6), 30), hover: T.alpha(c.text, 25), 'hover-soft': T.alpha(c.text, 14), 'hover-soft2': T.alpha(c.text, 12),
+      'main-top': c.strong, 'main-bottom': T.mix(c.strong, '#000000', 0.08), 'main-ink': c['on-strong'], 'main-edge': T.mix(c.strong, '#000000', 0.35),
+      'main-hover-top': T.mix(c.strong, '#ffffff', 0.12), 'main-hover-bottom': c.strong,
+      panel: c.panel, soft: T.alpha(c.text, 35), on: T.alpha(c.text, 22), text: c.text, muted: c.muted, faint: c.faint, 'on-strong': c['on-strong'],
+      // the menus' arrow, in the text's colour
+      arrow: 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 14 10\'%3E%3Cpath d=\'M1 1l6 7 6-7\' fill=\'none\' stroke=\'%23'
+        + String(c.text).slice(1, 7) + '\' stroke-width=\'2.6\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E")',
+    };
+    if (f) for (const [k, v] of Object.entries(W)) if (v) f.style.setProperty('--gkw-' + k, v);
+    if (f) {
+      // darker at the top right, as Gartic's
+      f.style.setProperty('--gk-desk-colour', c.desk);
+      f.style.setProperty('--gk-desk-dark', T.mix(c.desk, '#000000', 0.3));
+      f.style.setProperty('--gk-inside', T.mix(c.bar, '#000000', 0.3));
+    }
   }
 
   ps.on('gartic-changed', () => { update(); if (pop && pop.kind === 'tool') fillPop(); });
