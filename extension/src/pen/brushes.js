@@ -10,13 +10,17 @@
   // A brush is one or more coats, each painted on its own mask and cut into bands.
   // size: multiple of the toolbar size; bands: [min alpha, Gartic opacity];
   // grain: share of the coat taken out, in specks of grainSize px; most: patches kept per copy, largest first.
+  // levels: instead of bands, how strong the stacked bands get, step by step, as the coat's alpha
+  // (pieces()); so the sent stroke is as bright as the preview, not just a faint veil.
+  // glow: the coat is the line's shape blurred like light, sigma = this many toolbar sizes, then
+  // brought up by gain (1 - (1 - a)^gain): crossing the line again doesn't pile it up into blotches.
   // Every patch is a piece, so grainy coats keep few: under ~35% grain the coat stays mostly in one piece.
   // The veil under a grainy coat (pencil, charcoal, bristle) is at Gartic's lowest opacity, 10%: it only
   // just fills the gaps.
   const BRUSHES = {
     pen: { group: 'general', kind: 'line' },
     soft: { group: 'general', coats: [{ size: 2.2, hard: 0.15, flow: 0.35, spacing: 0.12, bands: [[0.06, 3], [0.35, 4], [0.72, 9]] }] },
-    air: { group: 'general', coats: [{ size: 4, hard: 0, flow: 0.08, spacing: 0.08, bands: [[0.05, 2], [0.3, 2], [0.6, 3]] }] },
+    air: { group: 'general', coats: [{ size: 4, hard: 0, flow: 0.08, spacing: 0.08, levels: [0.08, 0.18, 0.3, 0.44, 0.6, 0.76, 0.9] }] },
     marker: { group: 'general', coats: [{ size: 1.6, hard: 0.9, flow: 1, spacing: 0.08, bands: [[0.5, 5]] }] },
     pencil: { group: 'dry', coats: [
       { size: 0.5, hard: 1, flow: 1, spacing: 0.12, bands: [[0.5, 1]] },
@@ -48,7 +52,7 @@
     rainbow: { group: 'special', kind: 'line', effect: 'rainbow' },
     pixel: { group: 'special', kind: 'line', effect: 'pixel' },
     glow: { group: 'special', coats: [
-      { size: 4.5, hard: 0, flow: 0.1, spacing: 0.08, bands: [[0.05, 2], [0.25, 3]] },
+      { size: 0.7, hard: 0.95, flow: 1, spacing: 0.1, glow: 0.8, gain: 4, levels: [0.08, 0.18, 0.3, 0.44, 0.6, 0.76, 0.9] },
       { size: 0.7, hard: 0.95, flow: 1, spacing: 0.1, bands: [[0.5, 10]] }] },
     bristle: { group: 'special', coats: [
       { size: 1.8, hard: 0.9, flow: 1, spacing: 0.1, bands: [[0.5, 1]] },
@@ -114,7 +118,9 @@
       const bristles = c.tip === 'bristle' ? Array.from({ length: c.bristles }, (_, i) => [rand(i + 1) * 2 - 1, 0.7 + 0.5 * rand(i + 40)])
         : c.tip === 'sumi' ? Array.from({ length: c.bristles }, (_, i) => [i === 0 ? -0.97 : i === 1 ? 0.97 : rand(i + 1) * 2 - 1, 0.7 + 0.6 * rand(i + 40)])
         : c.tip === 'rake' ? Array.from({ length: c.bristles }, (_, i) => [c.bristles > 1 ? -1 + (2 * i) / (c.bristles - 1) : 0, 1]) : null;
-      return { c, mask, ctx: mask.getContext('2d'), box: [Infinity, Infinity, -Infinity, -Infinity], radius: Math.max(1.2, size * c.size / 2), bristles };
+      // past size 10 the halo grows slowly: wide, its bands show as flat rings
+      const sigma = c.glow ? Math.max(1.5, Math.min(size * c.glow, 6 + size * 0.2)) : 0;
+      return { c, mask, ctx: mask.getContext('2d'), box: [Infinity, Infinity, -Infinity, -Infinity], radius: Math.max(1.2, size * c.size / 2), bristles, sigma, pad: 3 * sigma };
     });
     return { brush: b, coats, w, h, maps, pressure, colour, op, last: at, dir: [1, 0] };
   }
@@ -176,7 +182,7 @@
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
-      grow(k, x, y, r);
+      grow(k, x, y, r + k.pad);
     }
   }
 
@@ -404,6 +410,32 @@
     }
   }
 
+  // the coat's box, blurred, on a canvas of its own (at 0, 0)
+  function blurred(k, x0, y0, bw, bh) {
+    const c = document.createElement('canvas');
+    c.width = bw; c.height = bh;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.filter = 'blur(' + k.sigma + 'px)';
+    g.drawImage(k.mask, x0, y0, bw, bh, 0, 0, bw, bh);
+    return g;
+  }
+
+  // [[min alpha, Gartic opacity]] whose stack reaches each level (times the pen's opacity k):
+  // Gartic's opacities go by tenths, so each band takes the one that lands nearest, and covers
+  // the pixels past halfway between the last total and the new one
+  function stacked(levels, k) {
+    const out = [];
+    let total = 0;
+    for (const level of levels) {
+      const op = Math.max(1, Math.min(10, Math.round(10 * (1 - (1 - level * k) / (1 - total)))));
+      const next = 1 - (1 - total) * (1 - op / 10);
+      if (next > level * k + 0.08 && out.length) continue;
+      out.push([(total + next) / 2 / k, op]);
+      total = next;
+    }
+    return out;
+  }
+
   // [[colour, opacity], rects] per piece, faint ones first
   function pieces(s) {
     const out = [];
@@ -414,21 +446,23 @@
       const [x0, y0, x1, y1] = k.box.map((v, i) => Math.max(0, Math.min(i % 2 ? s.h : s.w, Math[i < 2 ? 'floor' : 'ceil'](v))));
       const bw = x1 - x0, bh = y1 - y0;
       if (bw < 1 || bh < 1) continue;
-      const data = k.ctx.getImageData(x0, y0, bw, bh).data;
+      const data = (c.glow ? blurred(k, x0, y0, bw, bh) : k.ctx).getImageData(c.glow ? 0 : x0, c.glow ? 0 : y0, bw, bh).data;
       const alpha = new Float32Array(bw * bh);
       const [gx, gy] = c.grainSize || [1, 1];
       for (let i = 0; i < alpha.length; i++) {
         let a = data[i * 4 + 3] / 255;
+        if (c.glow) a = 1 - Math.pow(1 - a, c.gain);
         if (a > 0 && c.grain && grainAt(Math.floor((x0 + (i % bw)) / gx), Math.floor((y0 + ((i / bw) | 0)) / gy)) < c.grain) a = 0;
         alpha[i] = a;
       }
       if (c.pattern) texture(alpha, bw, bh, x0, y0, c.pattern, Math.max(1, k.radius / 14));
       const most = c.most ? c.most * s.maps.length : Infinity;
-      const add = (list, op) => {
+      const add = (list, op, exact = false) => {
         list.sort((a, b) => b.size - a.size);
-        for (const g of list.slice(0, most)) for (const rects of patchRects(g.runs)) out.push([[s.colour, opOf(op)], rects]);
+        for (const g of list.slice(0, most)) for (const rects of patchRects(g.runs)) out.push([[s.colour, exact ? op : opOf(op)], rects]);
       };
-      for (const [min, op] of c.bands) add(patches(alpha, bw, bh, x0, y0, MIN_PATCH, (a) => a >= min), op);
+      if (c.levels) for (const [min, op] of stacked(c.levels, s.op / 10)) add(patches(alpha, bw, bh, x0, y0, MIN_PATCH, (a) => a >= min), op, true);
+      else for (const [min, op] of c.bands) add(patches(alpha, bw, bh, x0, y0, MIN_PATCH, (a) => a >= min), op);
       // watercolour: darker rim at the edge
       if (c.rim) {
         const [width, op] = c.rim;
@@ -480,7 +514,7 @@
     } else ctx.clearRect(p.rect.left + x0 * u, p.rect.top + y0 * u, w * u, h * u);
     ctx.save();
     ctx.globalAlpha = s.op / 10;
-    for (const k of s.coats) ctx.drawImage(tinted(s, k), x0, y0, w, h, p.rect.left + x0 * u, p.rect.top + y0 * u, w * u, h * u);
+    for (const k of s.coats) ctx.drawImage(k.c.glow ? halo(s, k, r) : tinted(s, k), x0, y0, w, h, p.rect.left + x0 * u, p.rect.top + y0 * u, w * u, h * u);
     ctx.restore();
   }
 
@@ -490,6 +524,22 @@
     const x0 = Math.max(0, Math.floor(b[0]) - 2), y0 = Math.max(0, Math.floor(b[1]) - 2);
     const x1 = Math.min(s.w, Math.ceil(b[2]) + 2), y1 = Math.min(s.h, Math.ceil(b[3]) + 2);
     return x1 - x0 >= 1 && y1 - y0 >= 1 ? [x0, y0, x1 - x0, y1 - y0] : null;
+  }
+
+  // a glow coat as pieces() will send it: blurred, then drawn gain times over itself
+  function halo(s, k, [x, y, w, h]) {
+    const t = tinted(s, k);
+    const make = () => { const c = document.createElement('canvas'); c.width = s.w; c.height = s.h; return c.getContext('2d'); };
+    const a = k.blurA || (k.blurA = make()), b = k.blurB || (k.blurB = make());
+    a.clearRect(x, y, w, h);
+    a.save();
+    a.beginPath(); a.rect(x, y, w, h); a.clip();
+    a.filter = 'blur(' + k.sigma + 'px)';
+    a.drawImage(t, x, y, w, h, x, y, w, h);
+    a.restore();
+    b.clearRect(x, y, w, h);
+    for (let i = 0; i < k.c.gain; i++) b.drawImage(a.canvas, x, y, w, h, x, y, w, h);
+    return b.canvas;
   }
 
   // the coat in the stroke's colour, brought up to date where it changed

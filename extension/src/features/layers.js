@@ -76,7 +76,8 @@
   const canvasId = (id) => 'ps-layer-' + id;
   let paperKey = '';
 
-  function paint(ctx, p, pieces) {
+  // m: drawn through it, while the selection's handles are dragged
+  function paint(ctx, p, pieces, m = null) {
     if (!pieces.length) return;
     ctx.save();
     ctx.beginPath();
@@ -84,6 +85,7 @@
     ctx.clip();
     ctx.translate(p.rect.left, p.rect.top);
     ctx.scale(p.unit, p.unit);
+    if (m) ctx.transform(...m);
     ps.render.draw(ctx, pieces);
     ctx.restore();
   }
@@ -124,6 +126,7 @@
     }
     if (stroke && stroke.id === id) paint(ctx, p, [stroke.piece]);
     if (grab && grab.kind === 'move' && grab.id === id) paint(ctx, p, grab.pieces.map((pc) => shift(pc, grab.dx, grab.dy)));
+    if (grab && grab.m && grab.id === id) paint(ctx, p, grab.pieces, grab.m);
   }
 
   // canvases in stack order
@@ -249,10 +252,12 @@
   ps.pen.setCapture(capture);
 
   // ----- select and move, on the waiting layer picked or Drawing's part -----
-  // Click a piece or drag a box around some, then drag them; arrows nudge, Delete removes.
+  // Click a piece or drag a box around some, then drag them; the box's handles resize and turn
+  // them; arrows nudge, Delete removes.
 
   let sel = null;  // { id, idx: Set of piece indexes }
-  let grab = null; // { id, pointer, kind: 'move' | 'box', from, to, dx, dy, pieces, add }
+  // { id, pointer, kind: 'move' | 'box' | 'scale' | 'turn', from, to, dx, dy, m, handle, box, pieces, add }
+  let grab = null;
 
   // pieces in paper units: pen = first point then steps, shapes = corners, fill = [x, y, w, h, ref] rects
   function pointsOf(pc) {
@@ -295,6 +300,62 @@
     else for (let i = 3; i + 1 < out.length; i += 2) { out[i] += dx; out[i + 1] += dy; }
     return out;
   }
+
+  // m: [a, b, c, d, e, f] as in canvas transform()
+  const ID = [1, 0, 0, 1, 0, 0];
+  const through = (m, [x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  const about = ([a, b, c, d], [ox, oy]) => [a, b, c, d, ox - a * ox - c * oy, oy - b * ox - d * oy];
+  // sides stay square to the paper's: flips, stretches, quarter turns
+  const square = (m) => (Math.abs(m[1]) < 1e-9 && Math.abs(m[2]) < 1e-9) || (Math.abs(m[0]) < 1e-9 && Math.abs(m[3]) < 1e-9);
+
+  // A piece through m, as pieces Gartic takes: lines stay lines, widths scaled with the area;
+  // rects and ellipses stay while square. Fills, and shapes turned at an angle, are drawn and cut
+  // into fill pieces again, whole pixels. loose: the Sketch's lines, not rounded
+  function transform(pc, m, loose = false) {
+    const [tool, id, look] = pc;
+    const k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+    const width = (w) => (loose ? w : Math.max(1, Math.round(w * k)));
+    if (tool === 1) {
+      const pts = pointsOf(pc).map((p) => through(m, p).map((v) => (loose ? v : Math.round(v))));
+      const v = [pts[0][0], pts[0][1]];
+      for (let i = 1; i < pts.length; i++) v.push(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      return [[1, id, [look[0], width(look[1]), look[2]], ...v]];
+    }
+    if (tool === 3 || (tool >= 4 && tool <= 7 && square(m))) {
+      const [p, q] = pointsOf(pc).map((pt) => through(m, pt).map(Math.round));
+      const ends = tool === 3 ? [...p, ...q] : [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])];
+      return [[tool, id, [look[0], width(look[1]), look[2]], ...ends]];
+    }
+    return refill(pc, m);
+  }
+
+  function refill(pc, m) {
+    const fill = pc[0] === 8;
+    const b = boxOf(pc);
+    const ends = [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]].map((p) => through(m, p));
+    const xs = ends.map((p) => p[0]), ys = ends.map((p) => p[1]);
+    const x0 = Math.max(0, Math.floor(Math.min(...xs)) - 1), y0 = Math.max(0, Math.floor(Math.min(...ys)) - 1);
+    const x1 = Math.min(1516, Math.ceil(Math.max(...xs)) + 1), y1 = Math.min(848, Math.ceil(Math.max(...ys)) + 1);
+    if (x1 <= x0 || y1 <= y0) return [];
+    const c = document.createElement('canvas');
+    c.width = x1 - x0; c.height = y1 - y0;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.setTransform(1, 0, 0, 1, -x0, -y0);
+    g.transform(...m);
+    if (fill) {
+      // one path: no seams between the rects
+      g.fillStyle = '#000';
+      g.beginPath();
+      for (let i = 3; i + 3 < pc.length; i += 5) g.rect(pc[i], pc[i + 1], pc[i + 2], pc[i + 3]);
+      g.fill();
+    } else ps.render.draw(g, [[pc[0], pc[1], ['#000000', pc[2][1], 10], ...pc.slice(3)]]);
+    const data = g.getImageData(0, 0, c.width, c.height).data;
+    const alpha = new Float32Array(c.width * c.height);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3] / 255;
+    const look = fill ? pc[2] : [pc[2][0], pc[2][2]];
+    return ps.brushes.patches(alpha, c.width, c.height, x0, y0, 1, (a) => a >= 0.5)
+      .flatMap((gr) => ps.brushes.patchRects(gr.runs)).map((rects) => [8, pc[1], look, ...rects]);
+  }
   // the Sketch (pen/brushes.js keeps its lines): Select and move handles them as pen pieces here
   const SK = 'sketch';
   const movable = () => (s.get('layer') === SK ? SK : picked());
@@ -321,7 +382,8 @@
 
   function renderSketch() {
     const d = data(SK);
-    const moving = grab && grab.kind === 'move' && grab.id === SK ? grab.pieces.map((pc) => shift(pc, grab.dx, grab.dy)) : [];
+    const moving = !grab || grab.id !== SK ? [] : grab.m ? grab.pieces.map((pc) => transform(pc, grab.m, true)[0])
+      : grab.kind === 'move' ? grab.pieces.map((pc) => shift(pc, grab.dx, grab.dy)) : [];
     if (d.hide || moving.length) {
       ps.brushes.drawSketch([...d.pieces.filter((x, i) => !(d.hide && d.hide.has(i))).map((x) => x.piece), ...moving].map(pointsOf));
       return;
@@ -332,10 +394,37 @@
     ps.brushes.setSketch(lines);
   }
 
+  // the box's handles, paper units: corners and sides 3 px out, the turning one above it (below
+  // when the box is at the paper's top)
+  const HANDLES = { nw: [0, 0], ne: [1, 0], se: [1, 1], sw: [0, 1], n: [0.5, 0], e: [1, 0.5], s: [0.5, 1], w: [0, 0.5] };
+  const TURN_PX = 22, NEAR_PX = 7;
+  const CURSOR = { nw: 'nwse', se: 'nwse', ne: 'nesw', sw: 'nesw', n: 'ns', s: 'ns', e: 'ew', w: 'ew', turn: 'turn' };
+  function handles(box, unit) {
+    const o = 3 / unit, [x0, y0, x1, y1] = [box[0] - o, box[1] - o, box[2] + o, box[3] + o];
+    const out = {};
+    for (const [k, [u, v]] of Object.entries(HANDLES)) out[k] = [x0 + (x1 - x0) * u, y0 + (y1 - y0) * v];
+    const up = y0 - TURN_PX / unit;
+    out.turn = [(x0 + x1) / 2, up >= 0 ? up : y1 + TURN_PX / unit];
+    return out;
+  }
+  // on a small box, inside it is for moving: only the turning handle counts there
+  function handleAt(box, [x, y], unit) {
+    const near = NEAR_PX / unit;
+    const small = Math.min(box[2] - box[0], box[3] - box[1]) * unit < NEAR_PX * 4;
+    const inside = x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3];
+    for (const [k, h] of Object.entries(handles(box, unit))) {
+      if (small && inside && k !== 'turn') continue;
+      if (Math.abs(x - h[0]) <= near && Math.abs(y - h[1]) <= near) return k;
+    }
+    return null;
+  }
+
   const union = (boxes) => boxes.reduce((u, b) => [Math.min(u[0], b[0]), Math.min(u[1], b[1]), Math.max(u[2], b[2]), Math.max(u[3], b[3])], [Infinity, Infinity, -Infinity, -Infinity]);
   const selBox = () => (sel && sel.idx.size ? union([...sel.idx].map((i) => boxOf(data(sel.id).pieces[i].piece))) : null);
 
+  let hadSel = false;
   function showSelection() {
+    if (!!sel !== hadSel) { hadSel = !!sel; ps.emit('selection'); }
     const ctx = ps.pen.overlay('ps-layer-select');
     if (!ctx) return;
     ctx.save();
@@ -348,21 +437,60 @@
       ? [Math.min(grab.from[0], grab.to[0]), Math.min(grab.from[1], grab.to[1]), Math.max(grab.from[0], grab.to[0]), Math.max(grab.from[1], grab.to[1])]
       : selBox();
     if (!box) return;
+    const screen = ([x, y]) => [p.rect.left + x * p.unit, p.rect.top + y * p.unit];
+    ctx.save();
+    ctx.lineWidth = 1;
+    if (grab && grab.m) {
+      // the box as it turns or stretches
+      const o = 3 / p.unit, b = grab.box;
+      const ends = [[b[0] - o, b[1] - o], [b[2] + o, b[1] - o], [b[2] + o, b[3] + o], [b[0] - o, b[3] + o]].map((q) => screen(through(grab.m, q)));
+      for (const [colour, offset] of [['#fff', 0], ['#000', 5]]) {
+        ctx.strokeStyle = colour;
+        ctx.setLineDash([5, 5]);
+        ctx.lineDashOffset = offset;
+        ctx.beginPath();
+        ends.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](q[0], q[1]));
+        ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
     const [dx, dy] = grab && grab.kind === 'move' ? [grab.dx, grab.dy] : [0, 0];
     const x = p.rect.left + (box[0] + dx) * p.unit - 3, y = p.rect.top + (box[1] + dy) * p.unit - 3;
     const w = (box[2] - box[0]) * p.unit + 6, h = (box[3] - box[1]) * p.unit + 6;
-    ctx.save();
-    ctx.lineWidth = 1;
     for (const [colour, offset] of [['#fff', 0], ['#000', 5]]) {
       ctx.strokeStyle = colour;
       ctx.setLineDash([5, 5]);
       ctx.lineDashOffset = offset;
       ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w), Math.round(h));
     }
+    if (!grab && sel) {
+      const at = handles(box, p.unit);
+      const px = (q) => screen(q).map((v) => Math.round(v) + 0.5);
+      const [tx, ty] = px(at.turn), [nx, ny] = px(at.turn[1] < box[1] ? at.n : at.s);
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#000';
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.moveTo(nx, ny);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(tx, ty, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      for (const k of Object.keys(HANDLES)) {
+        const [hx, hy] = px(at[k]);
+        ctx.fillRect(hx - 3.5, hy - 3.5, 7, 7);
+        ctx.strokeRect(hx - 3.5, hy - 3.5, 7, 7);
+      }
+    }
     ctx.restore();
   }
 
   function deselect() {
+    cursor(null);
     if (!sel && !grab) return;
     sel = null;
     if (grab) { data(grab.id).hide = null; changed(grab.id); grab = null; }
@@ -386,6 +514,32 @@
   function nudge(dx, dy) {
     if (!sel) return;
     edit(sel.id, (d) => { for (const i of sel.idx) d.pieces[i].piece = shift(d.pieces[i].piece, dx, dy); });
+  }
+
+  // the selection through m, as one undo step; what it became stays picked
+  function reshape(m) {
+    if (!sel) return;
+    const { id, idx } = sel;
+    edit(id, (d) => {
+      const out = [], now = new Set();
+      d.pieces.forEach((x, i) => {
+        if (!idx.has(i)) { out.push(x); return; }
+        for (const piece of transform(x.piece, m, id === SK)) { now.add(out.length); out.push({ ...x, piece }); }
+      });
+      d.pieces = out;
+      sel = now.size ? { id, idx: now } : null;
+    });
+  }
+
+  function flip(across) {
+    const b = selBox();
+    if (b) reshape(about(across === 'x' ? [-1, 0, 0, 1] : [1, 0, 0, -1], [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]));
+  }
+
+  // styles.js shows it
+  function cursor(kind) {
+    const html = document.documentElement;
+    if (kind) html.dataset.psHandle = kind; else delete html.dataset.psHandle;
   }
 
   function removeSelected() {
@@ -413,30 +567,62 @@
       if (!l.shown) setLayer(l.id, { shown: true });
       grab = { id: l.id, pointer: e.pointerId, from: at, to: null, dx: 0, dy: 0, pieces: [] };
       const box = sel && sel.id === l.id ? selBox() : null;
+      const handle = box && handleAt(box, at, ps.pen.paper().unit);
       let hit = -1;
       for (let i = d.pieces.length - 1; i >= 0 && hit < 0; i--) if (hits(d.pieces[i].piece, at)) hit = i;
-      if (box && at[0] >= box[0] - 4 && at[0] <= box[2] + 4 && at[1] >= box[1] - 4 && at[1] <= box[3] + 4) grab.kind = 'move';
+      if (handle) { grab.kind = handle === 'turn' ? 'turn' : 'scale'; grab.handle = handle; grab.m = ID; }
+      else if (box && at[0] >= box[0] - 4 && at[0] <= box[2] + 4 && at[1] >= box[1] - 4 && at[1] <= box[3] + 4) grab.kind = 'move';
       else if (hit >= 0) { sel = { id: l.id, idx: new Set([hit]) }; grab.kind = 'move'; }
       else { grab.kind = 'box'; grab.add = e.shiftKey; if (!e.shiftKey) sel = null; }
-      if (grab.kind === 'move') {
+      if (grab.kind !== 'box') {
         d.hide = sel.idx;
         changed(l.id);
         grab.pieces = [...sel.idx].sort((a, b) => a - b).map((i) => d.pieces[i].piece);
         grab.box = selBox();
+        grab.centre = [(grab.box[0] + grab.box[2]) / 2, (grab.box[1] + grab.box[3]) / 2];
       }
       render(l.id);
       showSelection();
     },
     pointermove(e) {
-      if (!grab || e.pointerId !== grab.pointer) return;
+      if (!grab) {
+        const box = sel && selBox(), at = box && paperAt(e);
+        const h = at && handleAt(box, at, ps.pen.paper().unit);
+        cursor(h ? CURSOR[h] : null);
+        return;
+      }
+      if (e.pointerId !== grab.pointer) return;
       e.stopImmediatePropagation();
       const at = paperAt(e);
       if (!at) return;
       if (grab.kind === 'box') { grab.to = at; showSelection(); return; }
-      // the whole selection stays on the paper
+      if (grab.kind === 'scale') {
+        // the side or corner across stays put; Shift on a corner keeps the shape
+        const b = grab.box, [u, v] = HANDLES[grab.handle];
+        const across = [b[0] + (b[2] - b[0]) * (1 - u), b[1] + (b[3] - b[1]) * (1 - v)];
+        const was = [b[0] + (b[2] - b[0]) * u, b[1] + (b[3] - b[1]) * v];
+        const ratio = (i) => {
+          const span = was[i] - across[i];
+          if (!span) return 1;
+          const r = (was[i] + at[i] - grab.from[i] - across[i]) / span;
+          return Math.abs(r * span) < 1 ? Math.sign(r || 1) / Math.abs(span) : r;
+        };
+        let sx = u === 0.5 ? 1 : ratio(0), sy = v === 0.5 ? 1 : ratio(1);
+        if (e.shiftKey && u !== 0.5 && v !== 0.5) { const k = Math.max(Math.abs(sx), Math.abs(sy)); sx = Math.sign(sx) * k; sy = Math.sign(sy) * k; }
+        grab.m = about([sx, 0, 0, sy], across);
+      } else if (grab.kind === 'turn') {
+        // Shift: steps of 15°
+        const c = grab.centre;
+        let a = Math.atan2(at[1] - c[1], at[0] - c[0]) - Math.atan2(grab.from[1] - c[1], grab.from[0] - c[0]);
+        if (e.shiftKey) a = Math.round(a / (Math.PI / 12)) * (Math.PI / 12);
+        grab.m = about([Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a)], c);
+      }
+      if (grab.m) { render(grab.id); showSelection(); return; }
+      // the whole selection stays on the paper; one already past an edge goes no further out, without a jump
       const b = grab.box;
-      grab.dx = Math.round(Math.max(-b[0], Math.min(1516 - b[2], at[0] - grab.from[0])));
-      grab.dy = Math.round(Math.max(-b[1], Math.min(848 - b[3], at[1] - grab.from[1])));
+      const keep = (d, lo, hi) => Math.round(Math.max(Math.min(0, lo), Math.min(Math.max(0, hi), d)));
+      grab.dx = keep(at[0] - grab.from[0], -b[0], 1516 - b[2]);
+      grab.dy = keep(at[1] - grab.from[1], -b[1], 848 - b[3]);
       render(grab.id);
       showSelection();
     },
@@ -452,6 +638,7 @@
         edit(g.id, (dd) => { for (const i of idx) dd.pieces[i].piece = shift(dd.pieces[i].piece, g.dx, g.dy); });
         return;
       }
+      if (g.m && g.m.some((v, i) => Math.abs(v - ID[i]) > 1e-9)) { reshape(g.m); return; }
       if (g.kind === 'box' && g.to) {
         const box = [Math.min(g.from[0], g.to[0]), Math.min(g.from[1], g.to[1]), Math.max(g.from[0], g.to[0]), Math.max(g.from[1], g.to[1])];
         const idx = new Set(g.add && sel && sel.id === g.id ? sel.idx : []);
@@ -477,7 +664,7 @@
     if (ps.classic()) return;
     // V and the other tool keys: core/keys.js
     if (ps.pen.mode() !== 'move') return;
-    if (e.key === 'Escape') { stop(); if (sel) deselect(); else ps.pen.setMode('draw'); return; }
+    if (e.key === 'Escape') { if (ps.ui.opened()) return; stop(); if (sel) deselect(); else ps.pen.setMode('draw'); return; }
     if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey)) {
       stop();
       const id = movable();
@@ -651,7 +838,9 @@
   });
 
   ps.layers = {
-    list, stack, add, remove, move, send, holds,
+    list, stack, add, remove, move, send, holds, flip,
+    // the picked pieces' box, paper units, or null
+    selection: () => (sel ? selBox() : null),
     rename: (id, name) => { const v = String(name || '').trim().slice(0, 40); if (v) setLayer(id, { name: v }); },
     toggle: (id) => { const l = byId(id); if (l) setLayer(id, { shown: !l.shown }); },
     pieces: (id) => data(id).pieces.length,

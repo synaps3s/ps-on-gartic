@@ -117,4 +117,24 @@ module.exports = {
     t.ok(['lin', 'curve', 'rect', 'ellipse', 'dropper', 'shift', 'select', 'ghost', 'symmetry', 'snap'].every((x) => o.includes(x)), 'every tool is there');
     t.ok(o.indexOf('symmetry') > o.indexOf('~'), 'bottom tools at the bottom');
   },
+
+  'Escape closes our window, list or popover first, with the hand or a tool on': async (t) => {
+    const g = t.page(await open());
+    const state = () => g.ps(() => ({ window: PsOnGartic.settingsWindow.isOpen(), list: !!document.querySelector('ps-on-gartic').shadowRoot.querySelector('.pick-list'), hand: PsOnGartic.zoom.hand(), mode: PsOnGartic.pen.mode() }));
+    const esc = async () => { await g.page.keyboard.press('Escape'); await g.page.waitForTimeout(150); return state(); };
+    await g.ps(() => { PsOnGartic.zoom.zoomIn(); PsOnGartic.zoom.setHand(true); PsOnGartic.settingsWindow.open(); });
+    await g.page.waitForTimeout(200);
+    t.eq(await esc(), { window: false, list: false, hand: true, mode: 'draw' }, 'the hand on: one Escape closes the window');
+    t.eq((await esc()).hand, false, 'the next one puts the hand down');
+    await g.ps(() => {
+      PsOnGartic.zoom.setHand(true);
+      const b = document.querySelector('ps-on-gartic').shadowRoot.querySelector('nav.tools .tool');
+      PsOnGartic.ui.showList(b, { label: 'x', choices: [[1, 'one']], get: () => 1, set() {} });
+    });
+    t.eq(await esc(), { window: false, list: false, hand: true, mode: 'draw' }, 'a list: closed first');
+    await g.ps(() => { PsOnGartic.zoom.setHand(false); PsOnGartic.pen.setMode('move'); PsOnGartic.settingsWindow.open(); });
+    await g.page.waitForTimeout(200);
+    t.eq(await esc(), { window: false, list: false, hand: false, mode: 'move' }, 'Select and move on: the window closes, the tool stays');
+    t.eq((await esc()).mode, 'draw', 'the next one leaves the tool');
+  },
 };

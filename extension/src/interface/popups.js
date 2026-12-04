@@ -193,5 +193,6 @@
       return !!read(w) || leftToGartic(box);
     },
     countdown: () => !!(count && count.started),
+    open: () => !!popWrapper,
   };
 })();

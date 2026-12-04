@@ -15,13 +15,14 @@
     { id: 'nata', name: 'NataDeGallery', by: 'NataDeBarbie', marks: '#natadegallery-installed-indicator' },
   ];
 
-  // NataDeGallery lets pages load its logo (its web_accessible_resources); the others, ours
+  // NataDeGallery lets pages load its logo (its web_accessible_resources); the others, ours.
+  // Asked for once seen: without it installed, each ask is an error in the console
   const ICON = { streamer: 'xStreamer', artist: 'xArtist', avatars: 'xAvatars', garticverse: 'xGarticverse', nata: 'xNata' };
   const LOGO = { nata: 'chrome-extension://midhbhoccbgfdhennnnnljidhadgndlb/logo.png' };
   function icon(id) {
     const { el } = ps.ui;
     const box = el('span', { class: 'x-icon', 'data-x': id }, ps.ui.icon(ICON[id] || 'puzzle'));
-    if (LOGO[id]) {
+    if (LOGO[id] && seen().includes(id)) {
       const img = el('img', { alt: '', src: LOGO[id] });
       img.addEventListener('load', () => box.replaceChildren(img), { once: true });
     }

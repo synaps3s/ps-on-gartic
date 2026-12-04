@@ -5,7 +5,7 @@
 // (IndexedDB; older ones in localStorage); one from a link travels with the theme's code.
 //   { id, name, base: 'dark' | 'light', c: { bar, panel, desk, text, strong },
 //     bg: { link? | file?, kind: 'image' | 'video', animated, where: 'desk' | 'all', fit: 'fill' | 'fit' | 'tile', dim, blur, see } | null,
-//     style, fx, layout }
+//     logo: { link? | file? } | null (in place of Gartic's, interface/gartic-paint.js), style, fx, layout }
 
 (() => {
   const ps = window.PsOnGartic;
@@ -137,7 +137,7 @@
     const t = {
       // from the Gartic theme: its colours, on the dark base
       id: 't' + Date.now().toString(36), name: ps.t('theme.newName'), base: f ? f.base : from === 'light' ? 'light' : 'dark',
-      c: f ? { ...f.c } : baseColours(from), bg: f && f.bg ? { ...f.bg } : null,
+      c: f ? { ...f.c } : baseColours(from), bg: f && f.bg ? { ...f.bg } : null, logo: f && f.logo ? { ...f.logo } : null,
       style: f && f.style ? { ...f.style } : null, fx: f && f.fx ? JSON.parse(JSON.stringify(f.fx)) : null, layout: f && f.layout ? { ...f.layout } : null,
       ...(extra || {}),
     };
@@ -162,10 +162,33 @@
     ps.themeFx.tidy();
   }
 
+  // a logo from your computer, kept in this browser; false if it isn't a picture or is too big
+  async function setLogoFile(id, file) {
+    if (!file || !/^image\//.test(file.type)) return false;
+    const ref = await ps.themeFx.keep(file).catch(() => null);
+    if (!ref || ref.tooBig) return false;
+    const t = byId(id);
+    if (t) save({ ...t, logo: { file: ref.file } });
+    ps.themeFx.tidy();
+    return true;
+  }
+  function setLogoLink(id, url) {
+    const t = byId(id);
+    if (!t || !/^https?:\/\//.test(url)) return;
+    save({ ...t, logo: { link: url } });
+    ps.themeFx.tidy();
+  }
+  function dropLogo(id) {
+    const t = byId(id);
+    if (t) save({ ...t, logo: null });
+    ps.themeFx.tidy();
+  }
+
   // what of a theme stays on this computer: files can't go in its code
   function localFiles(theme) {
     const out = [];
     if (theme.bg && !theme.bg.link) out.push('desk');
+    if (theme.logo && theme.logo.file) out.push('logo');
     for (const [slot, ref] of Object.entries(theme.fx || {})) if (ref && ref.file) out.push(slot);
     return out;
   }
@@ -175,7 +198,8 @@
     const bg = theme.bg && theme.bg.link ? { ...theme.bg, file: undefined } : null;
     const fx = {};
     for (const [slot, ref] of Object.entries(theme.fx || {})) if (ref && ref.link) fx[slot] = ref;
-    const data = { name: theme.name, base: theme.base, c: theme.c, bg, style: theme.style || null, fx, layout: theme.layout || null };
+    const logo = theme.logo && theme.logo.link ? { link: theme.logo.link } : null;
+    const data = { name: theme.name, base: theme.base, c: theme.c, bg, logo, style: theme.style || null, fx, layout: theme.layout || null };
     return CODE + btoa(unescape(encodeURIComponent(JSON.stringify(data))));
   }
 
@@ -226,7 +250,8 @@
       const bg = link ? { ...BG, where: d.bg.where === 'all' ? 'all' : 'desk', fit: ['fill', 'fit', 'tile'].includes(d.bg.fit) ? d.bg.fit : 'fill',
         dim: within(+d.bg.dim || 0, 0, 80), blur: within(+d.bg.blur || 0, 0, 20), see: within(+d.bg.see || 85, 40, 100),
         link, kind: ps.themeFx.linkKind(link), animated: /\.(gif|webp|apng)(\?|#|$)/i.test(link) } : null;
-      return { name: String(d.name || ps.t('theme.newName')).slice(0, 40), base: d.base === 'light' ? 'light' : 'dark', c: d.c, bg,
+      const logo = d.logo && typeof d.logo.link === 'string' && /^https?:\/\//.test(d.logo.link) ? { link: d.logo.link } : null;
+      return { name: String(d.name || ps.t('theme.newName')).slice(0, 40), base: d.base === 'light' ? 'light' : 'dark', c: d.c, bg, logo,
         style: cleanStyle(d.style), fx: cleanFx(d.fx), layout: cleanLayout(d.layout) };
     } catch (_) { return null; }
   }
@@ -237,7 +262,7 @@
 
   // the sites a theme loads pictures or videos from: they see who uses it, and when
   function sites(theme) {
-    const links = [theme && theme.bg && theme.bg.link, ...Object.values((theme && theme.fx) || {}).map((r) => r && r.link)];
+    const links = [theme && theme.bg && theme.bg.link, theme && theme.logo && theme.logo.link, ...Object.values((theme && theme.fx) || {}).map((r) => r && r.link)];
     const out = new Set();
     for (const l of links) { try { if (l) out.add(new URL(l).hostname); } catch (_) {} }
     return [...out];
@@ -266,5 +291,5 @@
   }
   ps.on('settings', () => { const f = ps.ui.frame && ps.ui.frame(); if (f) f.querySelectorAll('.theme-flip').forEach(sync); });
 
-  ps.themes = { button, own, byId, builtIn, colours, resolve, picture, setFile, setLink, save, create, remove, dropPicture, code, readCode, fromCode, sites, localFiles, flip, isLight: () => resolve(s.get('theme')).light };
+  ps.themes = { button, own, byId, builtIn, colours, resolve, picture, setFile, setLink, save, create, remove, dropPicture, setLogoFile, setLogoLink, dropLogo, code, readCode, fromCode, sites, localFiles, flip, isLight: () => resolve(s.get('theme')).light };
 })();

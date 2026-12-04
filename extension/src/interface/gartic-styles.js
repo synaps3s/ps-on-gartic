@@ -26,6 +26,11 @@ window.PsOnGartic.styles.garticLook = `
   .ps.gk-on.gk-themed:not(.bg-desk):not(.bg-all) .mask {
     background: url(/images/textura.png) center / cover no-repeat fixed, linear-gradient(215deg, var(--gk-desk-dark) 0%, var(--gk-desk-colour) 85%) fixed;
   }
+  /* a theme's picture that doesn't cover the desk (fit, tile, a video, a link that didn't load): Gartic's desk and texture round it */
+  .ps.gk-on.bg-desk .mask, .ps.gk-on.bg-all .mask {
+    background: var(--theme-image) center / var(--theme-size) var(--theme-repeat) fixed, url(/images/textura.png) center / cover no-repeat fixed,
+      linear-gradient(215deg, var(--gk-desk-dark, var(--desk)) 0%, var(--gk-desk-colour, var(--desk)) 85%) fixed;
+  }
   /* Garticverse's skin (interface/gartic-look.js skin()) */
   .ps.gk-on.gk-skinned:not(.bg-desk):not(.bg-all) .mask {
     background-color: var(--gk-skin-colour); background-image: var(--gk-skin-image); background-size: cover; background-position: center; background-repeat: no-repeat; background-attachment: fixed;
@@ -243,6 +248,14 @@ window.PsOnGartic.styles.garticLook = `
   .gk-done .btn.main:active { margin-bottom: calc(var(--k) * 2px); transform: translateY(calc(var(--k) * 2px)); background: linear-gradient(180deg, #dbc6f2 0%, #c4b1d9 94.29%); box-shadow: inset 0 0 0 calc(var(--k) * 2px) #ffffff, 0 calc(var(--k) * 2px) 0 #a890e8; }
   .gk-done .btn.main .gk-their-icon { width: calc(var(--k) * 34px); height: calc(var(--k) * 34px); flex: none; }
   .gk-done .btn.main .icon { width: calc(var(--k) * 32px); height: calc(var(--k) * 32px); padding: calc(var(--k) * 4px); border-radius: 50%; background: #201255; box-sizing: border-box; }
+  /* a theme of yours: the Done in its strong colour, as the main buttons in Settings (--gkw-main-*, gartic-look.js colours()) */
+  .ps.gk-themed .gk-done, .ps.gk-themed .gk-done .btn.main .icon { border-color: var(--gkw-title-edge); background: var(--gkw-title-edge); }
+  .ps.gk-themed .gk-done .btn.main {
+    color: var(--gkw-main-ink); background: linear-gradient(180deg, var(--gkw-main-top) 0%, var(--gkw-main-bottom) 94.29%);
+    box-shadow: inset 0 0 0 calc(var(--k) * 2px) var(--gkw-main-hover-top), 0 calc(var(--k) * 4px) 0 var(--gkw-main-edge);
+  }
+  .ps.gk-themed .gk-done .btn.main:hover { background: linear-gradient(180deg, var(--gkw-main-hover-top) 0%, var(--gkw-main-hover-bottom) 94.29%); }
+  .ps.gk-themed .gk-done .btn.main:active { background: linear-gradient(180deg, var(--gkw-main-bottom) 0%, var(--gkw-main-edge) 94.29%); box-shadow: inset 0 0 0 calc(var(--k) * 2px) var(--gkw-main-hover-top), 0 calc(var(--k) * 2px) 0 var(--gkw-main-edge); }
   .gk-done .btn.main .icon .s, .gk-done .btn.main .icon .t, .gk-done .btn.main .icon .k { fill: #5cffb6; }
   .gk-done .btn.main .icon .ls, .gk-done .btn.main .icon .lt { stroke: #5cffb6; }
   .gk-done .btn.main.empty { opacity: .75; }
@@ -252,7 +265,7 @@ window.PsOnGartic.styles.garticLook = `
      theme's or the skin's (--gkp-*, from interface/gartic-look.js colours()) */
   .gk-pop {
     pointer-events: auto; z-index: 5; width: calc(var(--k) * 300px); max-height: calc(100vh - 20px); overflow-y: auto; overflow-x: hidden;
-    padding: calc(var(--k) * 12px); border-radius: calc(var(--k) * 10px); background: var(--panel);
+    padding: calc(var(--k) * 12px); border-radius: calc(var(--k) * 10px); background: url(/images/textura.png) center / cover no-repeat fixed, var(--panel);
     border: calc(var(--k) * 2px) solid var(--gkp-edge, rgba(255, 110, 153, .55)); box-shadow: 0 0 0 calc(var(--k) * 3px) var(--gkp-ring, rgba(94, 24, 51, .8)), 0 calc(var(--k) * 10px) calc(var(--k) * 24px) rgba(0, 0, 0, .35);
     --panel: var(--gkp-panel, #5e1833); --bar: var(--gkp-bar, #4d1229); --field: var(--gkp-field, #42101f); --line: var(--gkp-line, #3a0c1d);
     --soft: var(--gkp-soft, rgba(255, 142, 175, .3)); --hover: var(--gkp-hover, rgba(255, 142, 175, .16)); --on: var(--gkp-on, rgba(216, 216, 216, .31));
@@ -444,6 +457,10 @@ window.PsOnGartic.styles.garticLook = `
   .ps.gk-look .window input[type=text], .ps.gk-look .window input[type=number], .ps.gk-look .window textarea {
     background: var(--field); border: 2px solid var(--w-ink); border-radius: 8px; color: var(--w-ink);
   }
+
+  /* Gartic's texture over our boxes too, as through its own: lists, the reference, Health, the Settings button, This game */
+  .ps.gk-look .pick-list, .ps.gk-look .float, .ps.gk-look .health { background: url(/images/textura.png) center / cover no-repeat fixed, var(--panel); }
+  .ps.gk-look .float-head, .ps.gk-look .gear-dock:not(.by-corner), .ps.gk-look .keeper { background: url(/images/textura.png) center / cover no-repeat fixed, var(--bar); }
 
   /* lists opened from it, in its colours */
   .ps.gk-on .pick-list, .ps.gk-look .pick-list {

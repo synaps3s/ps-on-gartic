@@ -181,6 +181,8 @@
   // a theme that no longer exists goes back to dark (it used to reset every theme but dark and light,
   // so the Gartic theme and yours were lost at each reload)
   if (!['dark', 'light', 'gartic'].includes(values.theme) && !values.customThemes.some((t) => t.id === values.theme)) { values.theme = 'dark'; dirty.add('theme'); }
+  // saved before there was a look to choose (0.28, 0.29): theirs was Studio, and stays until they choose
+  if (Object.keys(saved).length && !('look' in saved)) { values.look = 'studio'; dirty.add('look'); }
 
   // what's saved now, with this tab's own changes on top
   function save() {

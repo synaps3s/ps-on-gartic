@@ -66,6 +66,23 @@ module.exports = {
     t.eq(await opacity(), '1', 'another extension\'s opacity left alone');
   },
 
+  'after Artist Tools showed the frame before and put Gartic\'s .25 back, ours works again': async (t) => {
+    const g = t.page(await open());
+    await solo(g);
+    const opacity = () => g.ps(() => document.querySelector('.onion-test').style.opacity);
+    // its preview toggle (silly/artist-tools pages/draw.js): 1 while on, then '0.25' written back
+    await g.ps(() => { document.querySelector('.onion-test').style.opacity = '1'; });
+    await g.page.click('.anim-section .anim-row .seg button:has-text("50%")');
+    await g.page.waitForTimeout(400);
+    t.eq(await opacity(), '1', 'its preview on: left alone');
+    await g.ps(() => { document.querySelector('.onion-test').style.opacity = '0.25'; });
+    await g.page.waitForTimeout(700);
+    t.eq(await opacity(), '0.5', 'its preview off: ours again');
+    await g.page.click('.anim-section .anim-row .seg button:has-text("Off")');
+    await g.page.waitForTimeout(400);
+    t.eq(await opacity(), '0', 'and Off still works');
+  },
+
   'not in games where the other frames are someone else\'s': async (t) => {
     const g = t.page(await open());
     await solo(g, { first: 3 });

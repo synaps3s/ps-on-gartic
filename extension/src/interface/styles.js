@@ -39,10 +39,17 @@ window.PsOnGartic.styles = {
     html.ps-on .draw .core { border-radius: 0 !important; }
     /* Gartic's side column (z-index 999) sat over the bigger paper */
     html.ps-on:has(.draw) #__next > .side { display: none !important; }
-    html.ps-layer-move-on .draw .core, html.ps-layer-move-on .draw .core * { cursor: move !important; }
+    /* not over Streamer Tools' Safe Mode cover: its own cursor */
+    html.ps-layer-move-on .draw .core, html.ps-layer-move-on .draw .core :not(#drawingCensorOverlay) { cursor: move !important; }
+    /* over the selection's handles (features/layers.js) */
+    html.ps-layer-move-on[data-ps-handle=nwse] .draw .core, html.ps-layer-move-on[data-ps-handle=nwse] .draw .core :not(#drawingCensorOverlay) { cursor: nwse-resize !important; }
+    html.ps-layer-move-on[data-ps-handle=nesw] .draw .core, html.ps-layer-move-on[data-ps-handle=nesw] .draw .core :not(#drawingCensorOverlay) { cursor: nesw-resize !important; }
+    html.ps-layer-move-on[data-ps-handle=ns] .draw .core, html.ps-layer-move-on[data-ps-handle=ns] .draw .core :not(#drawingCensorOverlay) { cursor: ns-resize !important; }
+    html.ps-layer-move-on[data-ps-handle=ew] .draw .core, html.ps-layer-move-on[data-ps-handle=ew] .draw .core :not(#drawingCensorOverlay) { cursor: ew-resize !important; }
+    html.ps-layer-move-on[data-ps-handle=turn] .draw .core, html.ps-layer-move-on[data-ps-handle=turn] .draw .core :not(#drawingCensorOverlay) { cursor: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M17.5 8.5A7 7 0 1 0 19 13' stroke='%23fff' stroke-width='4.5'/%3E%3Cpath d='M17.5 8.5A7 7 0 1 0 19 13' stroke='%23000' stroke-width='1.7'/%3E%3C/g%3E%3Cpath d='M20.5 4v6.5H14z' fill='%23000' stroke='%23fff' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E\") 12 12, crosshair !important; }
     /* a turned paper reaches up under Gartic's header; our top bar already shows the prompt */
     html.ps-on.ps-turned .draw .header { visibility: hidden !important; }
-    html.ps-lasso-on .draw .core, html.ps-lasso-on .draw .core *, html.ps-gradient-on .draw .core, html.ps-gradient-on .draw .core * { cursor: crosshair !important; }
+    html.ps-lasso-on .draw .core, html.ps-lasso-on .draw .core :not(#drawingCensorOverlay), html.ps-gradient-on .draw .core, html.ps-gradient-on .draw .core :not(#drawingCensorOverlay) { cursor: crosshair !important; }
 
     /* screen changes (countdown, lobby, next screen) stay out of our frame; the draw screen doesn't animate */
     html.ps-on .fade-enter:has(.draw), html.ps-on .fade-enter-active:has(.draw), html.ps-on .fade-exit:has(.draw) { opacity: 1 !important; transition: none !important; }

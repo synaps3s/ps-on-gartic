@@ -91,6 +91,7 @@
       if (!t || typeof t !== 'object') continue;
       for (const ref of Object.values(t.fx || {})) if (ref && ref.file) used.add(ref.file);
       if (t.bg && t.bg.file) used.add(t.bg.file);
+      if (t.logo && t.logo.file) used.add(t.logo.file);
     }
     const keys = await run('readonly', (st) => st.getAllKeys()).catch(() => []);
     for (const k of keys || []) {

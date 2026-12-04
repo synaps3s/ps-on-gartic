@@ -223,15 +223,32 @@
     const others = [...ps.ui.frame().querySelectorAll('button[aria-label="' + label + '"]')].some(seen);
     const on = !others && !ps.lookChoice.open();
     if (g.classList.contains('hidden') === on) g.classList.toggle('hidden', !on);
-    // Classic: next to our way back, under Gartic's tools (the corner of the page is other extensions')
+    // Classic: next to our way back, under Gartic's tools (the corner of the page is other extensions').
+    // The first spot that covers nothing of Gartic's: short windows put the way back in Gartic's
+    // header, where left of it is Gartic's sound button
     const corner = on && !parts.corner.classList.contains('hidden') ? parts.corner.getBoundingClientRect() : null;
     const by = !!corner && corner.width > 0;
     g.classList.toggle('by-corner', by);
     if (by) {
+      const T = corner.height, RING = 3, W = document.documentElement.clientWidth, H = document.documentElement.clientHeight;
+      const theirs = [...document.querySelectorAll('.draw button, .draw .time, .draw .core, .draw .bottom, .draw .tools > div')]
+        .map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height);
+      const clock = document.querySelector('.draw .time'), tools = document.querySelector('.draw .tools > div');
+      const c = clock && clock.getBoundingClientRect(), tl = tools && tools.getBoundingClientRect();
       const under = corner.width > 60;
-      Object.assign(g.style, under
-        ? { left: corner.left + 'px', top: (corner.bottom + 16) + 'px', width: corner.width + 'px', bottom: 'auto' }
-        : { left: (corner.left - corner.width - 10) + 'px', top: corner.top + 'px', width: corner.width + 'px', bottom: 'auto' });
+      const spots = [
+        under && [corner.left, corner.bottom + 16, corner.width],
+        [corner.left - T - 10, corner.top, T],
+        // where the way back goes in taller windows
+        !under && tl && tl.width > 0 && [tl.left, tl.bottom + RING + 14, tl.width],
+        [corner.right + 10, corner.top, T],
+        c && c.width > 0 && [c.right + 10, c.top + (c.height - T) / 2, T],
+        c && c.width > 0 && [c.left + (c.width - T) / 2, c.bottom + 10, T],
+      ].filter(Boolean);
+      const free = ([x, y, w]) => x >= RING && y >= RING && x + w + RING <= W && y + T + RING <= H
+        && !theirs.some((r) => x - RING < r.right && r.left < x + w + RING && y - RING < r.bottom && r.top < y + T + RING);
+      const [x, y, w] = spots.find(free) || spots[0];
+      Object.assign(g.style, { left: x + 'px', top: y + 'px', width: w + 'px', bottom: 'auto' });
     } else if (g.style.top) g.removeAttribute('style');
     const left = on && !by ? (16 + g.offsetWidth + 8) + 'px' : '';
     if (parts.keeper.style.left !== left) parts.keeper.style.left = left;

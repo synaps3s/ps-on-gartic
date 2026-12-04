@@ -2662,10 +2662,10 @@
     if (!G.book()) return;
 
     if (curve.phase !== 'idle') {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); curveCancel(); return; }
+      if (e.key === 'Escape' && !ps.ui.opened()) { e.preventDefault(); e.stopImmediatePropagation(); curveCancel(); return; }
       if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); curveCommit(); return; }
     }
-    if (e.key === 'Escape' && (mode === 'copy' || mode === 'ghost')) { e.preventDefault(); e.stopImmediatePropagation(); setMode('draw'); return; }
+    if (e.key === 'Escape' && (mode === 'copy' || mode === 'ghost') && !ps.ui.opened()) { e.preventDefault(); e.stopImmediatePropagation(); setMode('draw'); return; }
 
     if (k >= 49 && k <= 57 && !e.ctrlKey && !e.metaKey) {
       if (busy()) {
@@ -2700,8 +2700,8 @@
 
   const css = `
   .ps-pen-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
-  html.ps-pen-copy-on .draw .core, html.ps-pen-copy-on .draw .core *,
-  html.ps-pen-ghost-on .draw .core, html.ps-pen-ghost-on .draw .core * { cursor: crosshair !important; }
+  html.ps-pen-copy-on .draw .core, html.ps-pen-copy-on .draw .core :not(#drawingCensorOverlay),
+  html.ps-pen-ghost-on .draw .core, html.ps-pen-ghost-on .draw .core :not(#drawingCensorOverlay) { cursor: crosshair !important; }
   `;
   function injectCss() {
     if (document.getElementById('ps-pen-css')) return;

@@ -198,7 +198,7 @@
 
   window.addEventListener('keydown', (e) => {
     const mode = ps.pen.mode();
-    if (e.key !== 'Escape' || (mode !== 'lasso' && mode !== 'gradient') || ps.elsewhere(e)) return;
+    if (e.key !== 'Escape' || (mode !== 'lasso' && mode !== 'gradient') || ps.elsewhere(e) || ps.ui.opened()) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     if (loop || drag) { loop = drag = null; showLoop(); showDrag(); } else ps.pen.setMode('draw');

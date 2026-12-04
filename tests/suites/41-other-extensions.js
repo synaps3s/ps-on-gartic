@@ -105,6 +105,25 @@ module.exports = {
     t.eq(await g.ps(() => PsOnGartic.settings.get('extArtistPalettes')), false, 'its palettes off');
   },
 
+  'NataDeGallery\'s logo is asked for only once it has been seen': async (t) => {
+    // each address an img is given, before the extension runs
+    const spy = () => {
+      window.__asked = [];
+      const set = Element.prototype.setAttribute;
+      Element.prototype.setAttribute = function (k, v) { if (this.tagName === 'IMG' && k === 'src') window.__asked.push(String(v)); return set.call(this, k, v); };
+    };
+    const nata = () => g.ps(() => window.__asked.filter((u) => u.startsWith('chrome-extension://midhbhoccbgfdhennnnnljidhadgndlb/')).length);
+    let g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ look: 'studio', lookChosen: true }) }, before: spy }));
+    await g.ps(() => PsOnGartic.settingsWindow.open('extensions'));
+    await g.page.waitForTimeout(300);
+    t.eq(await g.page.locator('.x-card[data-x="nata"] .x-icon .icon').count(), 1, 'never seen: our own icon');
+    t.eq(await nata(), 0, 'never seen: its logo not asked for');
+    g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ look: 'studio', lookChosen: true, seenExtensions: ['nata'] }) }, before: spy }));
+    await g.ps(() => PsOnGartic.settingsWindow.open('extensions'));
+    await g.page.waitForTimeout(300);
+    t.eq(await nata(), 1, 'seen once: asked for');
+  },
+
   'Streamer Tools: its preview panel off our drawing screen unless asked, then over it': async (t) => {
     const g = t.page(await open());
     await g.page.evaluate(() => { const l = document.createElement('div'); l.id = 'bookingLayer'; l.style.position = 'absolute'; l.innerHTML = '<div id="preview-pane">Preview Panel</div>'; document.body.append(l); });
@@ -140,6 +159,33 @@ module.exports = {
     await g.page.waitForTimeout(800);
     t.eq(await g.ps(() => __props.data.length), 0, 'no line under the cover');
     t.ok(await g.ps(() => window.__uncovered) >= 1, 'the click reached Streamer Tools');
+  },
+
+  'Streamer Tools\' Safe Mode cover keeps its own cursor under our tools\'': async (t) => {
+    const g = t.page(await open());
+    // as it puts it (silly/streamer-tools pages/draw/drawCensor.js): in .core, its cursor inline
+    await g.page.evaluate(() => {
+      const o = document.createElement('div');
+      o.id = 'drawingCensorOverlay';
+      o.style.cssText = 'position: absolute; inset: 0; z-index: 10; cursor: pointer';
+      document.querySelector('.draw .core').append(o);
+    });
+    const cursors = await g.ps(() => {
+      const html = document.documentElement, o = document.getElementById('drawingCensorOverlay');
+      const out = {};
+      for (const cls of ['ps-layer-move-on', 'ps-lasso-on', 'ps-gradient-on', 'ps-pen-copy-on', 'ps-pen-ghost-on']) {
+        html.classList.add(cls);
+        for (const h of cls === 'ps-layer-move-on' ? ['', 'nwse', 'turn'] : ['']) {
+          if (h) html.dataset.psHandle = h; else delete html.dataset.psHandle;
+          out[cls + (h ? ':' + h : '')] = getComputedStyle(o).cursor;
+        }
+        html.classList.remove(cls);
+      }
+      delete html.dataset.psHandle;
+      return out;
+    });
+    t.ok(Object.values(cursors).every((c) => c === 'pointer'), 'its pointer under each: ' + JSON.stringify(cursors));
+    t.eq(await g.ps(() => { document.documentElement.classList.add('ps-layer-move-on'); return getComputedStyle(document.querySelector('.draw .core canvas')).cursor; }), 'move', 'the paper still gets ours');
   },
 
   'Artist Tools\' keys: Cmd/Ctrl with a letter and [ ] stop at our drawing screen, Gartic\'s still pass, H once': async (t) => {

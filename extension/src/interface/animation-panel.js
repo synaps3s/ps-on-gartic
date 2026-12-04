@@ -107,15 +107,16 @@
     if (found) found.dataset.psOnion = '';
     return found || null;
   }
-  // only what we set is taken back: another extension may show or hide the frame before itself
+  // another extension may show or hide the frame before itself: left alone then. Free again when
+  // it's as we left it or as Gartic has it ('0.25' is what Artist Tools writes back, pages/draw.js)
   function applyOnion(on) {
     const c = onionCanvas();
     if (!c) return;
     const v = s.get('onion');
     const want = on && v !== 0.25 ? String(v) : '';
-    const ours = c.dataset.psOnion || '';
-    if (want === ours) return;
-    if (c.style.opacity === ours) c.style.opacity = want;
+    const now = c.style.opacity;
+    if (now !== (c.dataset.psOnion || '') && now !== '' && now !== '0.25') return;
+    if (now !== want) c.style.opacity = want;
     c.dataset.psOnion = want;
   }
 

@@ -2,6 +2,25 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.0.9',
+    date: '2026-12-04',
+    changes: [
+      'Select and move resizes, turns and flips: the corners and sides of the box resize what\'s picked (Shift keeps its shape), the round handle turns it (Shift: steps of 15°), Flip in the tool\'s options mirrors it. One undo for each change. Brush strokes turned at an angle stay bucket pieces Gartic takes',
+      'Glow and airbrush go to Gartic as strong as they show on your paper: they came out fainter',
+      'Gartic look with a theme of yours: Gartic\'s own screens take its colours too, not only the drawing screen: home, lobby, album and the rest. Gartic\'s texture stays where your colour goes, on the windows, lists and buttons too, and Done takes your colours',
+      'A light theme keeps Gartic\'s cards light with dark words on them, and the titles get a thin light outline instead of the thick dark one. Empty seats in the lobby stay as Gartic draws them',
+      'A theme can have its own logo in place of Gartic\'s, on its home, in the lobby, the album and the results: Settings › Look › Logo, from a file or a link. Only you see it',
+      'Settings › Look, in the Gartic look: a small Gartic lobby in the theme\'s colours and logo, changing as you edit it',
+      'Escape closes the window, list or popover of ours that\'s open with one press: with the hand tool, Select and move, the shapes and the other tools it took two',
+      'A Sketch line past the paper\'s edge no longer jumps when you pick it up with Select and move',
+      'The onion skin\'s Off, 25 and 50 work again after Artist Tools changed it',
+      'If you used Ps On Gartic before there was a look to choose and never chose one, you keep the Studio look until you do',
+      'Classic: the Settings button never covers Gartic\'s buttons, in short or narrow windows too',
+      'Streamer Tools\' Safe Mode cover keeps its own pointer over our paper',
+      'NataDeGallery\'s logo is asked for only once the extension has been found: no more errors in the browser\'s console',
+    ],
+  },
+  {
     version: '1.0.8',
     date: '2026-12-03',
     changes: [

@@ -35,6 +35,16 @@ module.exports = {
     t.eq(await r.ps(() => PsOnGartic.settings.get('reference')), { open: true, x: 40, y: 120, w: 320 }, 'the reference window');
   },
 
+  'saved before there was a look to choose: Studio until asked; a new install, the Gartic look': async (t) => {
+    // lib.js gives every test a look: taken off again before the extension reads it
+    const noLook = () => { const k = 'ps-on-gartic:settings'; const v = JSON.parse(localStorage.getItem(k)); delete v.look; localStorage.setItem(k, JSON.stringify(v)); };
+    const nothing = () => localStorage.removeItem('ps-on-gartic:settings');
+    const g = t.page(await open({ storage: { [KEY]: JSON.stringify({ theme: 'light', langFollows: true }) }, before: noLook }));
+    t.eq(await g.ps(() => [PsOnGartic.settings.get('look'), PsOnGartic.settings.get('lookChosen'), JSON.parse(localStorage.getItem('ps-on-gartic:settings')).look]), ['studio', false, 'studio'], 'Studio, kept, still to be asked');
+    const h = t.page(await open({ before: nothing }));
+    t.eq(await h.ps(() => PsOnGartic.settings.get('look')), 'gartic', 'nothing saved: the Gartic look');
+  },
+
   'with saved layers of the wrong kind Gartic\'s own Done still gets the press': async (t) => {
     const g = t.page(await open({ storage: { [KEY]: JSON.stringify({ mode: 'classic', layers: null, confirmDone: 'always' }) } }));
     await g.ps(() => {

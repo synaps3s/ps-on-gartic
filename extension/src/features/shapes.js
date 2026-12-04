@@ -166,7 +166,7 @@
   ps.pen.addMode('shapes', { cls: 'ps-shapes-on', enter: () => { drag = null; show(); }, leave: () => { drag = null; show(); } }, routes);
 
   window.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || ps.pen.mode() !== 'shapes' || ps.elsewhere(e)) return;
+    if (e.key !== 'Escape' || ps.pen.mode() !== 'shapes' || ps.elsewhere(e) || ps.ui.opened()) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     if (drag) { drag = null; show(); } else ps.pen.setMode('draw');

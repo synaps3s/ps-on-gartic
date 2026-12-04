@@ -95,7 +95,7 @@
       title: ps.t('theme.local.title'), iconName: 'copy',
       body: () => [
         el('p', { class: 'explain' }, ps.t('theme.local.note')),
-        el('ul', { class: 'local-list' }, local.map((slot) => el('li', null, ps.t(slot === 'desk' ? 'theme.picture' : 'theme.fx.slot.' + slot)))),
+        el('ul', { class: 'local-list' }, local.map((slot) => el('li', null, ps.t(slot === 'desk' ? 'theme.picture' : slot === 'logo' ? 'theme.logo' : 'theme.fx.slot.' + slot)))),
         el('p', { class: 'explain' }, ps.t('theme.local.links')),
         el('div', { class: 'inline done-actions' },
           el('button', { class: 'btn line', onclick: () => ps.windows.close() }, ps.t('theme.local.cancel')),
@@ -152,6 +152,12 @@
     } });
     const link = el('input', { type: 'text', class: 'text', placeholder: 'https://...', 'aria-label': ps.t('theme.picture.link'), onkeydown: (e) => e.stopPropagation() });
     const useLink = () => T().setLink(theme.id, link.value.trim());
+    const logoFile = el('input', { type: 'file', accept: 'image/*', class: 'hidden', onchange: async (e) => {
+      const f0 = e.target.files[0];
+      if (f0 && !(await T().setLogoFile(theme.id, f0))) say(ps.t('theme.picture.tooBig'), refresh);
+    } });
+    const logoLink = el('input', { type: 'text', class: 'text', placeholder: 'https://...', 'aria-label': ps.t('theme.logo'), onkeydown: (e) => e.stopPropagation() });
+    const logo = theme.logo && (theme.logo.link || theme.logo.file) ? theme.logo : null;
     const paste = el('input', { type: 'text', class: 'text', placeholder: 'PSOG-THEME:...', 'aria-label': ps.t('theme.paste'), onkeydown: (e) => e.stopPropagation() });
     const bg = theme.bg;
     const name = el('input', { type: 'text', class: 'text', value: theme.name, 'aria-label': ps.t('theme.name'), maxlength: '40', onkeydown: (e) => e.stopPropagation(), onchange: (e) => set({ name: e.target.value.trim() || theme.name }) });
@@ -233,6 +239,14 @@
             bg.where === 'all' ? f.row(ps.t('theme.see'), ps.t('theme.see.note'), slider('see', 40, 100, '%')) : null,
           ] : null),
 
+        f.group(ps.t('theme.logo'),
+          f.row(ps.t('theme.logo'), ps.t('theme.logo.note') + ' ' + ps.t(logo ? (logo.link ? 'theme.picture.isLink' : 'theme.picture.isFile') : 'theme.picture.none'),
+            el('span', { class: 'inline wrap' }, logoFile,
+              el('button', { class: 'btn line', onclick: () => logoFile.click() }, icon('picture'), ps.t('theme.picture.file')),
+              logo ? el('button', { class: 'btn line danger', onclick: () => T().dropLogo(theme.id) }, ps.t('theme.picture.remove')) : null)),
+          f.row(ps.t('theme.picture.link'), null, el('span', { class: 'inline field-use' }, logoLink,
+            el('button', { class: 'btn line', onclick: () => T().setLogoLink(theme.id, logoLink.value.trim()) }, icon('link'), ps.t('theme.picture.use'))))),
+
         lock(f.group(ps.t('theme.fx'),
           el('p', { class: 'group-note' }, ps.t('theme.fx.note')),
           ...FX().SLOTS.flatMap(fxRow))),
@@ -248,7 +262,10 @@
           f.row(ps.t('theme.paste'), ps.t('theme.paste.note'), el('span', { class: 'inline field-use' }, paste, el('button', { class: 'btn line', onclick: () => addCode(paste.value, refresh) }, ps.t('theme.paste.go')))),
           f.row(ps.t('theme.delete'), null, el('button', { class: 'btn line danger', onclick: () => T().remove(theme.id) }, icon('trash'), ps.t('theme.delete')))),
         note ? el('div', { class: 'note' }, note) : null),
-      el('div', { class: 'theme-side' }, preview(theme, true), el('p', { class: 'muted' }, ps.t('theme.preview.note'))));
+      el('div', { class: 'theme-side' }, preview(theme, true), el('p', { class: 'muted' }, ps.t(ps.garticLook() ? 'theme.preview.noteGartic' : 'theme.preview.note')),
+        // Gartic's own screens in the Gartic look: its lobby with this theme's colours and logo (interface/gartic-paint.js)
+        locked ? el('div', { class: 'gk-lobby', style: { marginTop: '14px', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 0 0 1px var(--line), 0 14px 30px -14px rgba(0,0,0,.6)' } }, ps.garticPaint.lobby(theme)) : null,
+        locked ? el('p', { class: 'muted' }, ps.t('theme.lobby.note')) : null));
   }
 
   ps.settingsWindow.add({

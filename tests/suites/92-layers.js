@@ -307,6 +307,123 @@ module.exports = {
     t.ok(ys.length >= 1 && ys.every((y) => y < 200 / unit), 'the line in the box is gone, the other stays');
   },
 
+  'select and move: the handles resize and turn what is picked, Flip mirrors it, one Ctrl+Z each': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    const id = await newLayer(g);
+    await line(g, [120, 120], [320, 160]);
+    await g.page.keyboard.press('v');
+    const p = await paper(g);
+    const unit = await g.ps(() => PsOnGartic.pen.paper().unit);
+    await g.page.mouse.click(p.x + 220, p.y + 140);
+    await g.page.waitForTimeout(150);
+    const box = () => g.ps(() => PsOnGartic.layers.selection());
+    const piece = () => g.ps((l) => PsOnGartic.layers.piecesOf(l)[0], id);
+    const b0 = await box(), pc0 = await piece();
+    t.ok(b0, 'picked');
+    // the corner handles sit 3 px out of the box
+    const corner = [p.x + b0[2] * unit + 3, p.y + b0[3] * unit + 3];
+    await g.page.mouse.move(...corner);
+    t.eq(await g.ps(() => document.documentElement.dataset.psHandle), 'nwse', 'the cursor shows the corner');
+    await g.page.mouse.down();
+    await g.page.mouse.move(corner[0] + 100, corner[1] + 50, { steps: 8 });
+    await g.page.mouse.up();
+    await g.page.waitForTimeout(200);
+    const b1 = await box(), pc1 = await piece();
+    // the box takes in half the line's width, which grows by the area: a few units either way
+    t.ok(Math.abs((b1[2] - b1[0]) - (b0[2] - b0[0]) - 100 / unit) <= 6 && Math.abs((b1[3] - b1[1]) - (b0[3] - b0[1]) - 50 / unit) <= 6, 'bigger with the mouse: ' + b0.map(Math.round) + ' -> ' + b1.map(Math.round));
+    t.ok(Math.abs(b1[0] - b0[0]) <= 3 && Math.abs(b1[1] - b0[1]) <= 3, 'the corner across stays put');
+    t.ok(pc1[0] === 1 && pc1[2][1] > pc0[2][1], 'still a line, thicker: ' + pc0[2][1] + ' -> ' + pc1[2][1]);
+    t.ok(pc1.slice(3).every(Number.isInteger), 'whole numbers');
+    // the round handle above the box, turned a quarter with Shift
+    const c = [p.x + (b1[0] + b1[2]) / 2 * unit, p.y + (b1[1] + b1[3]) / 2 * unit];
+    const top = [c[0], p.y + b1[1] * unit - 3 - 22];
+    await g.page.mouse.move(...top);
+    t.eq(await g.ps(() => document.documentElement.dataset.psHandle), 'turn', 'the cursor shows the turn');
+    await g.page.mouse.down();
+    await g.page.keyboard.down('Shift');
+    const r = c[1] - top[1];
+    for (let i = 1; i <= 8; i++) { const a = -Math.PI / 2 + (Math.PI / 2) * i / 8; await g.page.mouse.move(c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)); }
+    await g.page.mouse.up();
+    await g.page.keyboard.up('Shift');
+    await g.page.waitForTimeout(200);
+    const b2 = await box();
+    t.ok(Math.abs((b2[3] - b2[1]) - (b1[2] - b1[0])) <= 2 && Math.abs((b2[2] - b2[0]) - (b1[3] - b1[1])) <= 2, 'a quarter turn: ' + b1.map(Math.round) + ' -> ' + b2.map(Math.round));
+    const pc2 = await piece();
+    await g.page.click('.opts .btn:has-text("Horizontal")');
+    await g.page.waitForTimeout(150);
+    const pc3 = await piece(), b3 = await box();
+    t.ok(Math.abs(pc3[3] - (b2[0] + b2[2] - pc2[3])) <= 1 && pc3[4] === pc2[4], 'Flip › Horizontal mirrors it in its box');
+    t.ok(Math.abs(b3[0] - b2[0]) <= 1 && Math.abs(b3[2] - b2[2]) <= 1, 'in the same place');
+    for (let i = 0; i < 3; i++) { await g.page.keyboard.press('Control+z'); await g.page.waitForTimeout(150); }
+    t.eq(await piece(), pc0, 'three Ctrl+Z: as it was');
+    t.eq(await g.ps(() => __g.data.length), 0, 'nothing sent');
+  },
+
+  'select and move: a brush stroke turned at an angle stays fill pieces Gartic takes': async (t) => {
+    const g = t.page(await open({ storage: settings({ brush: 'soft' }) }));
+    await g.ps((s) => new Function('return ' + s)()(), fakeReact.toString());
+    const id = await newLayer(g);
+    await line(g, [120, 160], [420, 200]);
+    const before = await g.ps((l) => PsOnGartic.layers.piecesOf(l), id);
+    await g.page.keyboard.press('v');
+    await g.page.keyboard.press('Control+a');
+    const p = await paper(g);
+    const unit = await g.ps(() => PsOnGartic.pen.paper().unit);
+    const b = await g.ps(() => PsOnGartic.layers.selection());
+    const c = [p.x + (b[0] + b[2]) / 2 * unit, p.y + (b[1] + b[3]) / 2 * unit];
+    const top = [c[0], p.y + b[1] * unit - 3 - 22];
+    await g.page.mouse.move(...top);
+    await g.page.mouse.down();
+    const r = c[1] - top[1];
+    for (let i = 1; i <= 6; i++) { const a = -Math.PI / 2 + (Math.PI / 6) * i / 6; await g.page.mouse.move(c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)); }
+    await g.page.mouse.up();
+    await g.page.waitForTimeout(300);
+    const after = await g.ps((l) => PsOnGartic.layers.piecesOf(l), id);
+    t.ok(after.length >= before.length && after.every((v) => v[0] === 8), before.length + ' fill pieces -> ' + after.length);
+    t.eq([...new Set(after.map((v) => v[2][1]))].sort(), [...new Set(before.map((v) => v[2][1]))].sort(), 'the same opacities');
+    const valid = (v) => {
+      if (v[7] !== 0) return false;
+      const r = [];
+      for (let i = 3; i < v.length; i += 5) r.push(v.slice(i, i + 5));
+      return r.every(([x, y, w, h, from], i) => {
+        const q = r[from / 5];
+        if (![x, y, w, h, from].every(Number.isInteger) || !q || (i && from / 5 === i)) return false;
+        if (i === 0) return true;
+        const touchY = y + h === q[1] || q[1] + q[3] === y, overlapX = x < q[0] + q[2] && q[0] < x + w;
+        return touchY && overlapX;
+      });
+    };
+    t.ok(after.every(valid), 'every piece as the server wants it');
+    const tilt = await g.ps(() => PsOnGartic.layers.selection());
+    t.ok(tilt[3] - tilt[1] > b[3] - b[1] + 40, 'taller, as turned: ' + Math.round(b[3] - b[1]) + ' -> ' + Math.round(tilt[3] - tilt[1]));
+    await g.ps((l) => PsOnGartic.layers.send(l), id);
+    await g.page.waitForTimeout(2500);
+    t.eq(await g.ps(() => __props.data.length), after.length, 'all in Gartic\'s drawing');
+  },
+
+  'the Sketch stretches too, from a side handle': async (t) => {
+    const g = t.page(await open({ storage: settings({ layer: 'sketch', sketchShown: true }) }));
+    await line(g, [120, 120], [320, 160]);
+    await g.page.click('nav.tools button[aria-label^="Select and move"]');
+    const p = await paper(g);
+    const unit = await g.ps(() => PsOnGartic.pen.paper().unit);
+    await g.page.mouse.click(p.x + 220, p.y + 140);
+    const b = await g.ps(() => PsOnGartic.layers.selection());
+    const side = [p.x + b[2] * unit + 3, p.y + (b[1] + b[3]) / 2 * unit];
+    await g.page.mouse.move(...side);
+    await g.page.mouse.down();
+    await g.page.mouse.move(side[0] + 120, side[1] + 40, { steps: 6 });
+    await g.page.mouse.up();
+    await g.page.waitForTimeout(200);
+    const l = await g.ps(() => PsOnGartic.brushes.sketchLines()[0]);
+    const xs = l.map((q) => q[0]), ys = l.map((q) => q[1]);
+    // the box is the line and 3 units round it: the points stretch with it from its left side
+    const W = b[2] - b[0], k = (W + 120 / unit) / W;
+    t.ok(Math.abs((Math.max(...xs) - Math.min(...xs)) - (W - 6) * k) <= 2, 'wider by the drag: ' + Math.round(W - 6) + ' -> ' + Math.round(Math.max(...xs) - Math.min(...xs)));
+    t.ok(Math.abs((Math.max(...ys) - Math.min(...ys)) - (b[3] - b[1] - 6)) <= 1, 'as tall as before');
+    t.ok(Math.abs(Math.min(...xs) - (b[0] + 3 + 3 * (k - 1))) <= 2, 'from the left side');
+  },
+
   'brush strokes wait too, and go out as fill pieces': async (t) => {
     const g = t.page(await open({ storage: settings({ brush: 'marker' }) }));
     await g.ps((s) => new Function('return ' + s)()(), fakeReact.toString());
@@ -347,6 +464,30 @@ module.exports = {
     await g.page.waitForTimeout(300);
     t.eq(await firstX(), before, 'Ctrl+Z puts it back');
     t.eq(await g.ps(() => PsOnGartic.settings.get('layer')), 'sketch', 'still on the Sketch');
+  },
+
+  'the Sketch: a line past the paper\'s edge does not jump when picked up': async (t) => {
+    const g = t.page(await open({ storage: settings({ layer: 'sketch', sketchShown: true }) }));
+    const unit = await g.ps(() => PsOnGartic.pen.paper().unit);
+    await line(g, [160, 140], [-40 * unit, 160]);
+    const left = () => g.ps(() => Math.round(Math.min(...PsOnGartic.brushes.sketchLines()[0].map((q) => q[0]))));
+    const before = await left();
+    t.ok(before < 0, 'drawn past the left edge: ' + before);
+    await g.page.click('nav.tools button[aria-label^="Select and move"]');
+    const p = await paper(g);
+    await g.page.mouse.move(p.x + 100, p.y + 145);
+    await g.page.mouse.down();
+    await g.page.mouse.move(p.x + 110, p.y + 145, { steps: 3 });
+    await g.page.mouse.up();
+    await g.page.waitForTimeout(300);
+    const after = await left();
+    t.ok(Math.abs(after - before - 10 / unit) <= 2, 'moved by the drag only: ' + before + ' -> ' + after);
+    await g.page.mouse.move(p.x + 110, p.y + 145);
+    await g.page.mouse.down();
+    await g.page.mouse.move(p.x + 60, p.y + 145, { steps: 3 });
+    await g.page.mouse.up();
+    await g.page.waitForTimeout(300);
+    t.ok(Math.abs((await left()) - after) <= 1, 'dragged further out: it stays where it was: ' + (await left()));
   },
 
   'the Sketch: lines drawn after a move are not lost to Ctrl+Z': async (t) => {

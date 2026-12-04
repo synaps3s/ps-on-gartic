@@ -120,6 +120,42 @@ module.exports = {
     t.ok(fills.every(rooted), 'all valid');
   },
 
+  'airbrush and glow go to Gartic as strong as they show, gone over again too': async (t) => {
+    for (const brush of ['air', 'glow']) {
+      const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ brush }) } }));
+      await g.ps((s) => new Function('return ' + s)()(), fakeReact.toString());
+      const p = await g.ps(() => { const r = document.querySelector('.draw .core').getBoundingClientRect(); return { x: r.left, y: r.top }; });
+      await g.page.mouse.move(p.x + 150, p.y + 150);
+      await g.page.mouse.down();
+      for (let k = 0; k < 4; k++) for (let i = 1; i <= 12; i++) { const j = k % 2 ? 12 - i : i; await g.page.mouse.move(p.x + 150 + j * 25, p.y + 150 + j * 6); }
+      // the preview's alpha per paper pixel, just before the pen lifts
+      const seen = await g.ps(() => {
+        const c = document.getElementById('ps-pen-paint'), r = c.getBoundingClientRect(), P = PsOnGartic.pen.paper();
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        const out = new Float32Array(1516 * 848);
+        for (let y = 0; y < 848; y++) for (let x = 0; x < 1516; x++) {
+          const sx = Math.floor((P.rect.left + (x + 0.5) * P.unit - r.left) * c.width / r.width), sy = Math.floor((P.rect.top + (y + 0.5) * P.unit - r.top) * c.height / r.height);
+          if (sx >= 0 && sy >= 0 && sx < c.width && sy < c.height) out[y * 1516 + x] = d[(sy * c.width + sx) * 4 + 3] / 255;
+        }
+        return Array.from(out);
+      });
+      await g.page.mouse.up();
+      await g.page.waitForTimeout(2500);
+      const fills = await g.ps(() => __sent.map(([, d]) => d).filter((d) => d.startsWith('42[2,7,')).map((d) => JSON.parse(d.slice(2))[2].v).filter((v) => v[0] === 8));
+      const sent = new Float32Array(1516 * 848);
+      for (const v of fills) for (let i = 3; i < v.length; i += 5) for (let y = v[i + 1]; y < v[i + 1] + v[i + 3]; y++) for (let x = v[i]; x < v[i] + v[i + 2]; x++) sent[y * 1516 + x] = 1 - (1 - sent[y * 1516 + x]) * (1 - v[2][1] / 10);
+      let n = 0, err = 0, top = [0, 0];
+      for (let i = 0; i < sent.length; i++) {
+        if (!seen[i] && !sent[i]) continue;
+        n++;
+        err += Math.abs(seen[i] - sent[i]);
+        top = [Math.max(top[0], seen[i]), Math.max(top[1], sent[i])];
+      }
+      t.ok(top[1] >= top[0] - 0.12, brush + ': strongest ' + top[1].toFixed(2) + ' sent, ' + top[0].toFixed(2) + ' shown');
+      t.ok(err / n < 0.06, brush + ': ' + (err / n).toFixed(3) + ' off on average, ' + fills.length + ' pieces');
+    }
+  },
+
   'brushes follow the symmetry': async (t) => {
     const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ brush: 'marker' }) } }));
     await g.ps((s) => new Function('return ' + s)()(), fakeReact.toString());

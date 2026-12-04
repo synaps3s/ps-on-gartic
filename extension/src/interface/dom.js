@@ -157,5 +157,10 @@
   // a countdown's colour by the part of the time left: green, yellow at half, red at the end
   const timeTint = (part) => 'hsl(' + Math.round(120 * Math.max(0, Math.min(1, part))) + ' 85% 52%)';
 
-  ps.ui = { el, icon, mount, soundButton, hideButton, ink, picker, showList, closeList, timeTint, frame: () => frame, host: () => host };
+  // one of ours open over the page (window, list, popover, popup): Escape closes it first, before
+  // it puts the hand down (zoom.js) or leaves a tool, whose listeners come first
+  const opened = () => !!openList || document.documentElement.classList.contains('ps-window')
+    || !!(ps.garticScreen && ps.garticScreen.popOpen()) || !!(ps.popups && ps.popups.open());
+
+  ps.ui = { el, icon, mount, soundButton, hideButton, ink, picker, showList, closeList, opened, timeTint, frame: () => frame, host: () => host };
 })();

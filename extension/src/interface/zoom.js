@@ -82,7 +82,7 @@
   // Gartic resets zoom each turn
   ps.on('turn', () => { zoom = 1; hand = false; changed(); });
   // taken here: other extensions use Escape too (Streamer Tools hides everything with it)
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && hand && !ps.elsewhere(e)) { e.stopPropagation(); setHand(false); } }, true);
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && hand && !ps.elsewhere(e) && !ps.ui.opened()) { e.stopPropagation(); setHand(false); } }, true);
 
   ps.zoom = { zoomIn, zoomOut, whole, setHand, level: () => zoom, hand: () => hand, middle: () => middle };
 })();

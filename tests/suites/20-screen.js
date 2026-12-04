@@ -95,6 +95,28 @@ module.exports = {
     t.eq(await g.page.locator('header.bar').isVisible(), true, 'back to Ps On Gartic');
   },
 
+  'Classic: the Settings button covers nothing of Gartic\'s, short windows too': async (t) => {
+    const where = async (width, height) => {
+      const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ mode: 'classic' }) }, width, height }));
+      await g.page.waitForTimeout(1200);
+      return g.ps(() => {
+        const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
+        const sr = document.querySelector('ps-on-gartic').shadowRoot;
+        const gear = box(sr.querySelector('.gear-dock')), corner = box(sr.querySelector('.corner'));
+        const hit = (a, z) => a[0] < z[2] && z[0] < a[2] && a[1] < z[3] && z[1] < a[3];
+        const covered = [...document.querySelectorAll('.draw button, .draw .time, .draw .core, .draw .bottom, .draw .tools > div')]
+          .filter((e) => e.getBoundingClientRect().width && hit(gear, box(e))).map((e) => e.className.replace(/jsx-\w+ ?/g, '').trim());
+        return { gear, corner, covered, inside: gear[0] >= 0 && gear[1] >= 0 && gear[2] <= innerWidth && gear[3] <= innerHeight };
+      });
+    };
+    const tall = await where(1600, 900);
+    t.ok(tall.gear[0] === tall.corner[0] && tall.gear[1] > tall.corner[3], 'a tall window: under our way back ' + JSON.stringify(tall));
+    for (const [w, h] of [[1600, 460], [1600, 420], [1200, 420], [1600, 380]]) {
+      const r = await where(w, h);
+      t.ok(!r.covered.length && r.inside, w + 'x' + h + ': covers nothing, in the window ' + JSON.stringify(r));
+    }
+  },
+
   'a line drawn on the bigger paper lands under the pen': async (t) => {
     // pen extras off, so the line is Gartic's own
     const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ ends: 'off', smoothing: 'off', perfectShapes: false }) } }));
