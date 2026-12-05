@@ -12,7 +12,12 @@
 
   ps.garticLook = () => s.get('look') === 'gartic';
   // windows (Settings first) dress as Gartic's on every page while this look is on: interface/gartic-styles.js
-  const lookClass = () => { const f = ps.ui.frame(); if (f) f.classList.toggle('gk-look', ps.garticLook()); };
+  const lookClass = () => {
+    const f = ps.ui.frame();
+    if (f) f.classList.toggle('gk-look', ps.garticLook());
+    // Gartic's moderator page has no texture: in the Gartic look it gets it, as Gartic's other screens
+    document.documentElement.classList.toggle('ps-gk-mod', ps.garticLook() && ps.modPage.site());
+  };
   ps.on('settings', (k) => { if (k === 'look' || k === '*') lookClass(); });
 
   // Gartic's tools box: [its tool, its glyph, our id for the key and the name]
@@ -613,12 +618,13 @@
   // the built-in themes keep Gartic's own colours; one of yours paints its boxes, notebook and desk;
   // else Garticverse's skin, if there is one
   function colours() {
-    if (!root) return;
+    // the moderator's page has no drawing screen (src/start.js): there only the windows take them
+    const box = root || document.createElement('div');
     const t = ps.themes.resolve(s.get('theme'));
-    const st = root.style;
+    const st = box.style;
     const VARS = ['--gk-desk', '--gk-box', '--gk-edge', '--gk-ring', '--gk-glyph', '--gk-text', '--gk-book', '--gk-head', '--gk-head-edge', '--gk-prompt', '--gk-stroke', '--gk-tool-edge'];
     for (const v of VARS) st.removeProperty(v);
-    root.classList.toggle('themed', !!t.theme);
+    box.classList.toggle('themed', !!t.theme);
     const f = ps.ui.frame();
     if (f) f.classList.toggle('gk-themed', !!t.theme);
     if (f) f.style.removeProperty('--gk-inside');
@@ -630,7 +636,7 @@
     const popColours = (vals) => { if (f) for (const [k, v] of Object.entries(vals)) if (v && v !== 'rgba(0, 0, 0, 0)') f.style.setProperty('--gkp-' + k, v); };
     const sk = t.theme ? null : skin();
     skinKey = JSON.stringify(sk);
-    root.classList.toggle('skinned', !!sk);
+    box.classList.toggle('skinned', !!sk);
     if (f) f.classList.toggle('gk-skinned', !!sk);
     if (sk) {
       const put = (k, v) => { if (v && v !== 'rgba(0, 0, 0, 0)') st.setProperty(k, v); };
@@ -642,7 +648,7 @@
       if (hex(sk.head)) put('--gk-head-edge', mix(hex(sk.head), '#ffffff', 0.15));
       if (hex(sk.book)) put('--gk-stroke', mix(hex(sk.book), '#000000', 0.6));
       if (f) {
-        const img = sk.deskImage && sk.deskImage !== 'none' ? (/gradient/.test(sk.deskImage) ? 'url(/images/textura.png), ' + sk.deskImage : sk.deskImage) : 'none';
+        const img = sk.deskImage && sk.deskImage !== 'none' ? (/gradient/.test(sk.deskImage) ? 'url(' + ps.modPage.texture + '), ' + sk.deskImage : sk.deskImage) : 'none';
         f.style.setProperty('--gk-skin-image', img);
         f.style.setProperty('--gk-skin-colour', sk.deskColour);
         if (sk.book) f.style.setProperty('--gk-inside', sk.book);
@@ -690,6 +696,7 @@
     }
   }
 
+  ps.on('mod-start', () => { lookClass(); colours(); });
   ps.on('gartic-changed', () => { update(); if (pop && pop.kind === 'tool') fillPop(); });
   ps.on('pen', update);
   ps.on('zoom', update);

@@ -66,6 +66,20 @@ module.exports = {
   },
 };
 
+// the time is the one Gartic gives (its /mod page: 12 s and 1.5 s for each card): with many cards
+// the moderator isn't hurried, with few the blocked are confirmed in time all the same
+module.exports['the clock is Gartic\'s: 12 s, and 1.5 s more for each card'] = async (t) => {
+  const many = Array.from({ length: 14 }, (_, i) => ({ id: i, user: { nick: 'P' + i }, type: 2, data: i === 5 ? 'my teacher is so stupid' : 'a cat number ' + i }));
+  for (const [list, want] of [[LIST, ['0:16', '0:17']], [many, ['0:32', '0:33']]]) {
+    const g = t.page(await open({ storage: settings() }));
+    await g.ps((a) => new Function('return ' + a[0])()(a[1]), [fakeMod.toString(), list]);
+    await g.page.waitForTimeout(300);
+    const clock = await g.page.locator('.mod-screen .al-ring strong').innerText();
+    t.ok(want.includes(clock), list.length + ' cards: ' + clock);
+    await g.close();
+  }
+};
+
 // the moderator's page between turns, as Gartic's _app lays it out: its page in #content, its
 // popups next to it in #__next. here() stands in for the mod.garticphone.com address.
 const waiting = () => {
@@ -148,4 +162,87 @@ module.exports['the clock ticks without drawing the cards again'] = async (t) =>
   t.eq(a[0], 6, 'one picture per drawing');
   t.eq(b[0], a[0], 'none made again in 3 s');
   t.ok(a[1] !== b[1], 'while the clock went on: ' + a[1] + ' then ' + b[1]);
+};
+
+// mod.garticphone.com: no screen of ours there but this one (src/start.js)
+const onModSite = async (g) => { await g.ps(() => { PsOnGartic.modPage.site = () => true; }); };
+const why = (g) => g.ps(() => [...document.querySelectorAll('.optionRate section')].map((x) => {
+  const c = getComputedStyle(x, '::before').content;
+  return c === 'none' || c === 'normal' ? null : c.replace(/"/g, '');
+}));
+
+module.exports['in the Gartic look: banned words blocked on Gartic\'s own page, each card saying why, confirmed by itself in time; our Settings over it'] = async (t) => {
+  const g = t.page(await open({ storage: settings({ look: 'gartic' }) }));
+  await onModSite(g);
+  await mod(g);
+  t.eq(await g.ps(() => document.querySelector('ps-on-gartic').shadowRoot.querySelector('.mod-screen').classList.contains('hidden')), true, 'Gartic\'s page');
+  t.eq(await g.page.locator('.mod-back').isVisible(), false, 'no button to ours: it would do nothing');
+  t.eq(await g.ps(() => __toggles), [1], 'the stupid one blocked all the same');
+  t.eq(await why(g), [null, 'Banned word: stupid', null], 'and its card says why');
+  const gear = g.page.locator('.gear-dock').last();
+  t.ok(await gear.isVisible(), 'our Settings in a corner');
+  await gear.click();
+  await g.page.waitForTimeout(300);
+  t.ok(await g.page.locator('.window').first().isVisible(), 'and they open');
+  await g.page.keyboard.press('Escape');
+  t.eq(await g.ps(() => __confirmed), 0, 'not confirmed yet');
+  await g.page.waitForTimeout(14500);
+  t.eq(await g.ps(() => __confirmed), 1, 'confirmed by itself with about 3 s left, or Gartic would let it through');
+};
+
+module.exports['in the Gartic look: a card let through by hand stays through; Gartic\'s Confirm pressed by hand isn\'t pressed again'] = async (t) => {
+  const g = t.page(await open({ storage: settings({ look: 'gartic' }) }));
+  await mod(g);
+  t.eq(await g.ps(() => __toggles), [1], 'blocked by itself');
+  await g.ps(() => document.querySelectorAll('.optionRate')[1].click());
+  await g.page.waitForTimeout(800);
+  t.eq(await g.ps(() => __toggles), [1, 1], 'let through on Gartic\'s card, and not blocked again');
+  t.eq(await why(g), [null, null, null], 'nothing says blocked');
+  await g.ps(() => document.querySelectorAll('.optionRate')[0].click());
+  await g.ps(() => document.querySelector('[class*="Rate_bottom"] button').click());
+  await g.page.waitForTimeout(15000);
+  t.eq(await g.ps(() => __confirmed), 1, 'once, by the moderator');
+};
+
+// as Gartic's page really does it (React): a card's click sets the blocked list from the one of
+// its last drawing, so clicks made before it draws again overwrite each other
+const garticLike = (list) => {
+  const root = document.createElement('div');
+  root.className = 'Rate_rate__x';
+  root.innerHTML = '<div class="Rate_list__x"></div><div class="Rate_bottom__x"><div><span><button class="button">CONFIRM</button></span></div></div>';
+  let drawn = [];
+  window.__sent = null;
+  const cards = list.map((item) => {
+    const c = document.createElement('div');
+    c.className = 'optionRate Rate_option__x';
+    c.innerHTML = '<div class="Rate_filter__x"><span><p></p></span></div><section><p></p></section>';
+    c.querySelector('p').textContent = item.data;
+    c.querySelector('section p').textContent = item.user.nick;
+    c.addEventListener('click', () => {
+      const next = drawn.includes(item.id) ? drawn.filter((x) => x !== item.id) : [...drawn, item.id];
+      setTimeout(() => { drawn = next; for (const [i, el] of cards.entries()) el.classList.toggle('Rate_block__x', drawn.includes(list[i].id)); });
+    });
+    root.querySelector('.Rate_list__x').append(c);
+    return c;
+  });
+  root.querySelector('button').addEventListener('click', () => { window.__sent = drawn.slice(); });
+  document.getElementById('__next').append(root);
+  root.__reactFiber$test = { memoizedProps: { className: root.className }, return: { memoizedProps: { lang: {}, socket: {}, data: { turnNum: 0, list } }, return: null } };
+  PsOnGartic.ui.frame().append(PsOnGartic.modScreen.build());
+};
+
+module.exports['two banned sentences in one turn: both blocked, though Gartic\'s page keeps only the last of the clicks made before it draws again'] = async (t) => {
+  const list = [
+    { id: 0, user: { nick: 'Lia' }, type: 2, data: 'my stupid neighbour' },
+    { id: 1, user: { nick: 'Teo' }, type: 2, data: 'pizza on the moon' },
+    { id: 2, user: { nick: 'Ada' }, type: 2, data: 'you idiot' },
+  ];
+  for (const look of ['gartic', 'studio']) {
+    const g = t.page(await open({ storage: settings({ look }) }));
+    await g.ps((a) => new Function('return ' + a[0])()(a[1]), [garticLike.toString(), list]);
+    await g.page.waitForTimeout(1500);
+    t.eq(await g.ps(() => [...document.querySelectorAll('.optionRate')].map((c) => /Rate_block/.test(c.className))), [true, false, true], look + ' look: both on Gartic\'s page');
+    await g.ps(() => document.querySelector('[class*="Rate_bottom"] button').click());
+    t.eq(await g.ps(() => __sent), [0, 2], look + ' look: and both sent with Confirm');
+  }
 };

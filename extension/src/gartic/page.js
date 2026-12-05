@@ -13,6 +13,21 @@
   const isDone = (x) => typeof x.emit === 'function' && typeof x.setPopup === 'function' && 'onChange' in x && 'event' in x;
   const doneByProps = () => (ps.lobby ? [...document.querySelectorAll('.draw button')].find((b) => ps.lobby.propsOf(b, isDone, 8)) || null : null);
 
+  // Gartic's clock on the page on show. Between two pages the old one stays 800 ms on its way out
+  // (fade-exit), and for a moment the game has moved on while the page hasn't: those clocks have
+  // the new turn's start with the old page's time (2:30 of a drawing on the check's 18 s).
+  // Each page, its screen (Gartic's _app) and its own class (its chunk)
+  const PAGE = { start: [3, 'first'], reply: [9, 'first'], write: [4, 'write'], draw: [5, 'draw'], memory: [5, 'memory'], mod: [11, 'mod'] };
+  function clockProps(test) {
+    const [screen, page] = PAGE[location.pathname.split('/').filter(Boolean).pop()] || [];
+    for (const n of document.querySelectorAll('.time')) {
+      if (n.closest('.fade-exit') || (page && !n.closest('.' + page))) continue;
+      const e = ps.lobby && ps.lobby.propsOf(n, test, 6);
+      if (e && (!screen || +e.screen === screen)) return e;
+    }
+    return null;
+  }
+
   ps.gartic = {
     // Gartic units, whatever the size on screen
     PAPER: { w: 1516, h: 848 },
@@ -72,9 +87,7 @@
     // left: it's hours:minutes since the round began, shown when there is no countdown.
     // { left, total } in ms, or null when there's no countdown (or no clock).
     time() {
-      // the same clock on the drawing, sentence and describe pages
-      const clock = $('.draw .time') || $('.first .time, .write .time, .mod .time');
-      const e = clock && ps.lobby && ps.lobby.propsOf(clock, (x) => 'timeStarted' in x && 'elapsedTime' in x, 6);
+      const e = clockProps((x) => 'timeStarted' in x && 'elapsedTime' in x);
       if (!e || !e.timeStarted || !(e.value > 0)) return null;
       // speeds 11, 9, 10, 5, 8, 3, 1 and screens 5, 11 as in Gartic's code
       let r = +e.value;
@@ -93,8 +106,7 @@
     // with no countdown (Masterpiece, no time limit): ms since the round began, as Gartic counts
     // it (elapsedBase = performance.now() less the server's elapsed time, when it came)
     elapsed() {
-      const clock = $('.draw .time') || $('.first .time, .write .time, .mod .time');
-      const e = clock && ps.lobby && ps.lobby.propsOf(clock, (x) => 'elapsedBase' in x && 'timeStarted' in x, 6);
+      const e = clockProps((x) => 'elapsedBase' in x && 'timeStarted' in x);
       // below zero when the round began before this page was opened; 0 is Gartic's 'not yet'
       if (!e || (e.timeStarted && e.value > 0) || !Number.isFinite(e.elapsedBase) || e.elapsedBase === 0) return null;
       return Math.max(0, performance.now() - e.elapsedBase);

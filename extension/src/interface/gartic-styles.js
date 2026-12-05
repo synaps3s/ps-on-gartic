@@ -1,8 +1,11 @@
 // Styles of the Gartic look (interface/gartic-look.js): Gartic's measures and colours, read from its
 // page and written here our own way. Gartic's fonts ("Black", "Bold", "ico") and pictures
-// (/images/...) are the ones its page already loads, from its own site. --k scales it all.
+// (/images/...) are the ones its page already loads, from its own site; the moderator's site hasn't
+// the texture, there it comes from garticphone.com (gartic/mod.js). --k scales it all.
 
-window.PsOnGartic.styles.garticLook = `
+(() => {
+  const texture = 'url(' + window.PsOnGartic.modPage.texture + ')';
+  window.PsOnGartic.styles.garticLook = `
   .gk {
     --gk-desk: none;
     --gk-box: rgba(94, 24, 51, .6); --gk-edge: rgba(255, 110, 153, .3); --gk-ring: rgba(94, 24, 51, .6);
@@ -21,14 +24,14 @@ window.PsOnGartic.styles.garticLook = `
 
   /* the desk: Gartic's own on the drawing page, under its texture; a theme of yours colours it, texture and all */
   .ps.gk-on:not(.bg-desk):not(.bg-all) .mask {
-    background: url(/images/textura.png) center / cover no-repeat fixed, linear-gradient(215deg, #991050 0%, #e74d4e 85%) fixed;
+    background: ${texture} center / cover no-repeat fixed, linear-gradient(215deg, #991050 0%, #e74d4e 85%) fixed;
   }
   .ps.gk-on.gk-themed:not(.bg-desk):not(.bg-all) .mask {
-    background: url(/images/textura.png) center / cover no-repeat fixed, linear-gradient(215deg, var(--gk-desk-dark) 0%, var(--gk-desk-colour) 85%) fixed;
+    background: ${texture} center / cover no-repeat fixed, linear-gradient(215deg, var(--gk-desk-dark) 0%, var(--gk-desk-colour) 85%) fixed;
   }
   /* a theme's picture that doesn't cover the desk (fit, tile, a video, a link that didn't load): Gartic's desk and texture round it */
   .ps.gk-on.bg-desk .mask, .ps.gk-on.bg-all .mask {
-    background: var(--theme-image) center / var(--theme-size) var(--theme-repeat) fixed, url(/images/textura.png) center / cover no-repeat fixed,
+    background: var(--theme-image) center / var(--theme-size) var(--theme-repeat) fixed, ${texture} center / cover no-repeat fixed,
       linear-gradient(215deg, var(--gk-desk-dark, var(--desk)) 0%, var(--gk-desk-colour, var(--desk)) 85%) fixed;
   }
   /* Garticverse's skin (interface/gartic-look.js skin()) */
@@ -265,7 +268,7 @@ window.PsOnGartic.styles.garticLook = `
      theme's or the skin's (--gkp-*, from interface/gartic-look.js colours()) */
   .gk-pop {
     pointer-events: auto; z-index: 5; width: calc(var(--k) * 300px); max-height: calc(100vh - 20px); overflow-y: auto; overflow-x: hidden;
-    padding: calc(var(--k) * 12px); border-radius: calc(var(--k) * 10px); background: url(/images/textura.png) center / cover no-repeat fixed, var(--panel);
+    padding: calc(var(--k) * 12px); border-radius: calc(var(--k) * 10px); background: ${texture} center / cover no-repeat fixed, var(--panel);
     border: calc(var(--k) * 2px) solid var(--gkp-edge, rgba(255, 110, 153, .55)); box-shadow: 0 0 0 calc(var(--k) * 3px) var(--gkp-ring, rgba(94, 24, 51, .8)), 0 calc(var(--k) * 10px) calc(var(--k) * 24px) rgba(0, 0, 0, .35);
     --panel: var(--gkp-panel, #5e1833); --bar: var(--gkp-bar, #4d1229); --field: var(--gkp-field, #42101f); --line: var(--gkp-line, #3a0c1d);
     --soft: var(--gkp-soft, rgba(255, 142, 175, .3)); --hover: var(--gkp-hover, rgba(255, 142, 175, .16)); --on: var(--gkp-on, rgba(216, 216, 216, .31));
@@ -395,7 +398,7 @@ window.PsOnGartic.styles.garticLook = `
     --hover: var(--gkw-hover-soft, rgba(241, 236, 255, .14)); --on: var(--gkw-on, rgba(231, 223, 255, .22)); --text: var(--gkw-text, #e7e0ff); --muted: var(--gkw-muted, #cfc4f2);
     --faint: var(--gkw-faint, #b9aae8); --strong: var(--w-title); --on-strong: var(--gkw-on-strong, #201255);
     font-family: "Bold", var(--font); color: var(--text);
-    background: url(/images/textura.png) center / cover, linear-gradient(215deg, var(--w-top) 0%, var(--w-bottom) 85%);
+    background: ${texture} center / cover, linear-gradient(215deg, var(--w-top) 0%, var(--w-bottom) 85%);
     border: 4px solid rgba(29, 29, 27, .15); border-radius: 12px;
     box-shadow: inset 0 2px 0 rgba(255, 255, 255, .15), 0 3px 0 rgba(255, 255, 255, .15), 0 24px 60px -20px rgba(0, 0, 0, .7);
   }
@@ -459,8 +462,8 @@ window.PsOnGartic.styles.garticLook = `
   }
 
   /* Gartic's texture over our boxes too, as through its own: lists, the reference, Health, the Settings button, This game */
-  .ps.gk-look .pick-list, .ps.gk-look .float, .ps.gk-look .health { background: url(/images/textura.png) center / cover no-repeat fixed, var(--panel); }
-  .ps.gk-look .float-head, .ps.gk-look .gear-dock:not(.by-corner), .ps.gk-look .keeper { background: url(/images/textura.png) center / cover no-repeat fixed, var(--bar); }
+  .ps.gk-look .pick-list, .ps.gk-look .float, .ps.gk-look .health { background: ${texture} center / cover no-repeat fixed, var(--panel); }
+  .ps.gk-look .float-head, .ps.gk-look .gear-dock:not(.by-corner), .ps.gk-look .keeper { background: ${texture} center / cover no-repeat fixed, var(--bar); }
 
   /* lists opened from it, in its colours */
   .ps.gk-on .pick-list, .ps.gk-look .pick-list {
@@ -470,3 +473,4 @@ window.PsOnGartic.styles.garticLook = `
     --on-strong: var(--gkp-on-strong, #5e1833); --track: var(--gkp-track, rgba(255, 142, 175, .35)); --fill: var(--gkp-fill, #ff8eaf); font-family: "Bold", var(--font);
   }
 `;
+})();

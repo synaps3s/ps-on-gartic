@@ -61,16 +61,36 @@
     if (file.size > MAX_BYTES) return { tooBig: true };
     const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     await run('readwrite', (st) => st.put(file, id));
+    share(id, file);
     return { file: id, kind: kindOf(file.type) };
   }
 
+  // the moderator's page is another site, with an IndexedDB of its own: src/bridge.js keeps a
+  // copy of each file (up to 2 MB) and hands it over there
+  const share = (id, blob) => window.postMessage({ psFileKeep: { id, blob } }, '*');
+  function shared(id) {
+    return new Promise((done) => {
+      const on = (e) => {
+        const f = e.source === window && e.data && e.data.psOnGarticBridge && e.data.psFile;
+        if (!f || f.id !== id) return;
+        end(f.blob instanceof Blob ? f.blob : null);
+      };
+      const end = (blob) => { window.removeEventListener('message', on); clearTimeout(wait); done(blob); };
+      const wait = setTimeout(() => end(null), 3000);
+      window.addEventListener('message', on);
+      window.postMessage({ psFileAsk: id }, '*');
+    });
+  }
   const urls = new Map();
   function urlOf(ref) {
     if (!ref) return Promise.resolve(null);
     if (ref.link) return Promise.resolve(ref.link);
     if (!ref.file) return Promise.resolve(null);
     if (!urls.has(ref.file)) {
-      urls.set(ref.file, run('readonly', (st) => st.get(ref.file)).then((blob) => (blob ? URL.createObjectURL(blob) : null)).catch(() => null));
+      const id = ref.file;
+      urls.set(id, run('readonly', (st) => st.get(id)).catch(() => null)
+        .then((blob) => blob || shared(id).then((b) => { if (b) run('readwrite', (st) => st.put(b, id)).catch(() => {}); return b; }))
+        .then((blob) => (blob ? URL.createObjectURL(blob) : null)).catch(() => null));
     }
     return urls.get(ref.file);
   }
@@ -85,14 +105,22 @@
       return Array.isArray(list) ? list : [];
     } catch (_) { return []; }
   }
-  async function tidy() {
+  function inUse(themes) {
     const used = new Set();
-    for (const t of [...ps.themes.own(), ...savedThemes()]) {
+    for (const t of themes) {
       if (!t || typeof t !== 'object') continue;
       for (const ref of Object.values(t.fx || {})) if (ref && ref.file) used.add(ref.file);
       if (t.bg && t.bg.file) used.add(t.bg.file);
       if (t.logo && t.logo.file) used.add(t.logo.file);
     }
+    return used;
+  }
+  // kept before they were shared (1.0.9 and older): the bridge takes those it hasn't got
+  function shareAll() {
+    for (const id of inUse(ps.themes.own())) run('readonly', (st) => st.get(id)).then((blob) => { if (blob) share(id, blob); }).catch(() => {});
+  }
+  async function tidy() {
+    const used = inUse([...ps.themes.own(), ...savedThemes()]);
     const keys = await run('readonly', (st) => st.getAllKeys()).catch(() => []);
     for (const k of keys || []) {
       if (used.has(k) || Date.now() - keptAt(k) < FRESH) continue;
@@ -285,7 +313,7 @@
     if (['theme', 'customThemes', '*'].includes(k)) { applyStyle(); applyFx(); }
     if (k === 'theme' && s.get('theme') !== lastTheme) { lastTheme = s.get('theme'); applyLayout(ps.themes.byId(lastTheme)); }
   });
-  ps.on('start', () => { applyStyle(); applyFx(); setTimeout(() => tidy().catch(() => {}), 30000); });
+  ps.on('start', () => { applyStyle(); applyFx(); setTimeout(shareAll, 5000); setTimeout(() => tidy().catch(() => {}), 30000); });
   ps.on('language', () => setTimeout(() => { applyStyle(); applyFx(); }, 0));
   ps.on('gartic-changed', () => applyFx());
 

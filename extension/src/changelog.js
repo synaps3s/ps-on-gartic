@@ -2,6 +2,20 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.1.0',
+    date: '2026-12-05',
+    changes: [
+      'Your settings, themes (their logos and pictures too) and word lists are on the moderator\'s page as well. To Chrome mod.garticphone.com is another site, with its own data: the extension now keeps a copy in its own storage, on your computer only (its one new permission), and what you change on one page is on the other at once. Pictures and videos from your computer bigger than 2 MB stay on the site where you added them',
+      'Moderator\'s page in the Gartic look: sentences with a banned word are blocked by themselves on Gartic\'s own page too, each blocked card says which word, and if you don\'t confirm, it\'s confirmed just before the time runs out, so they stay blocked',
+      'Two sentences with a banned word in the same turn are both blocked: only the last one was',
+      'The moderator\'s page has our Settings button in a corner when Gartic\'s own page is on show. In the Gartic look, Settings there look like Gartic\'s, in your theme\'s colours, and the page gets Gartic\'s texture like Gartic\'s other screens',
+      'A theme of yours colours the moderator\'s page too: its logo in place of Gartic\'s, the word on the moderation badge stays white, and the players\' icon shows on light cards',
+      'The moderator\'s clock is Gartic\'s: 12 seconds, and 1.5 more for each card (it was always 17). With many players you\'re no longer hurried: it was confirmed by itself after 14 seconds',
+      'The clock no longer jumps between turns: at the end of a drawing it went back to 2:30 while waiting for the moderator, and the first sentence\'s went up again before the next page',
+      'Undo on a drawing still waiting to go out (a gradient, a big fill) takes its pieces off the queue: they were all sent anyway, and then taken back',
+    ],
+  },
+  {
     version: '1.0.9',
     date: '2026-12-04',
     changes: [

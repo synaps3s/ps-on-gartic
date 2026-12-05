@@ -77,6 +77,8 @@
   const show = (part, on) => part.classList.toggle('hidden', !on);
 
   function arrange(live) {
+    // the moderator's page has none of these (src/start.js), and its settings change too
+    if (!parts.bar) return;
     const onDraw = ps.gartic.screen() === 'draw' && !!ps.gartic.book();
     const psMode = onDraw && s.get('mode') === 'ps';
     // the Gartic look: the same screen in Gartic's dress (interface/gartic-look.js)

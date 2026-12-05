@@ -48,7 +48,7 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 - **Gartic's popups and its countdown,** drawn like the rest: the questions and warnings as our own windows (our buttons press Gartic's), and 3, 2, 1 on the white paper before the game.
 - **Every page of the game in the same style:** the first sentence, the one where you describe a drawing, and the scores, built over Gartic's own pages.
 - **Your animation as it grows:** playing Animation on your own, a panel plays every frame so far, at the speed you like, with the previous frame faintly under the paper if you want it.
-- **Moderation:** the host can kick players from the lobby, and Gartic's moderation rule gets a proper window with the moderator's link. The moderator's page (mod.garticphone.com) is redrawn too: block a drawing or a sentence for everyone before it shows up.
+- **Moderation:** the host can kick players from the lobby, and Gartic's moderation rule gets a proper window with the moderator's link. The moderator's page (mod.garticphone.com) is redrawn too: block a drawing or a sentence for everyone before it shows up. Sentences with a banned word are blocked by themselves, in the Gartic look on Gartic's own page too, each card saying which word, and confirmed in time if you don't.
 - **Streamer mode:** the album waits for you. Each page, the first one too, shows up first in a small window only you see, and goes on screen when you press "Show it", or you skip it.
 - **A word filter** for streams, on or off: a list of banned words for each language (yours first), plus words of your own. They're covered in prompts, names and the album, and with the moderator's page they can be blocked for everyone.
 - **A Gartic theme:** a special one, in Gartic's own colours and fonts: its violet-to-red desk, the chunky lavender buttons with the dark outline, mint titles. Pick it in Settings › Look.
@@ -120,7 +120,7 @@ Installed by hand, when a new version is out, a button in the lobby says so and 
 
 ### Your settings stay
 
-Your settings, themes, palettes, signature and word lists aren't kept in the extension's folder: Chrome keeps them with Gartic Phone's site data. Updating doesn't touch them, and neither does removing and adding the extension again. They only go if you clear Gartic's site data or your browsing data, or move to another browser or computer.
+Your settings, themes, palettes, signature and word lists aren't kept in the extension's folder: Chrome keeps them with Gartic Phone's site data. Updating doesn't touch them, and neither does removing and adding the extension again. They only go if you clear Gartic's site data or your browsing data, or move to another browser or computer. The extension keeps a copy in its own storage too (the one permission it asks for), because to Chrome the moderator's page, mod.garticphone.com, is another site: that way your theme, its logo and your word lists are there as well, and what you change on one is on the other at once. Pictures and videos from your computer bigger than 2 MB stay only on the site where you added them.
 
 ### Good to know
 
@@ -173,7 +173,7 @@ Everything is plain JavaScript that Chrome runs as it is: nothing is compiled or
 
 | Folder | What's in it |
 |---|---|
-| `bridge.js` | The only file on Chrome's side: tells the rest where the fonts are, asks GitHub for the latest version, and reads the Twitch chat for Settings › Creator |
+| `bridge.js` | The only file on Chrome's side: tells the rest where the fonts are, asks GitHub for the latest version, keeps the copy of your settings the moderator's page shares, and reads the Twitch chat for Settings › Creator |
 | `core/` | The basics: settings, the log, the words of the interface |
 | `locales/` | The words in each language: English, Italian, Spanish, Brazilian Portuguese and French |
 | `gartic/` | Everything that knows about Gartic: where its buttons are, its connection to the server, the paper size |

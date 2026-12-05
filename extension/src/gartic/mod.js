@@ -2,7 +2,8 @@
 // recorded in the lab (recordings/2026-11-27-20-40-38-mod-host). Each turn the server sends
 // 7,38 {turnNum, list: [{id, user, type (2 sentence, 1 drawing), data}]}; the page shows a card
 // per item (div.optionRate, its onClick blocks or lets it through, class Rate_block when blocked)
-// and Confirm sends 7 [turnNum, blocked ids]. Unconfirmed, the server goes on after about 17 s.
+// and Confirm sends 7 [turnNum, blocked ids]. Unconfirmed, the server goes on after 12 s and 1.5 s
+// a card (the others' clock), and about 2 s more.
 
 (() => {
   const ps = window.PsOnGartic;
@@ -10,6 +11,8 @@
   const TYPE = { drawing: 1, text: 2 };
 
   const site = () => /^mod\./.test(location.hostname);
+  // Gartic's texture isn't on the moderator's site: there it comes from garticphone.com
+  const texture = site() ? 'https://garticphone.com/images/textura.png' : '/images/textura.png';
   const rate = () => $('[class*="Rate_rate"]');
 
   // the page component's props: { lang, socket, data: { turnNum, list } }
@@ -78,5 +81,5 @@
     return true;
   }
 
-  ps.modPage = { TYPE, site, here: () => !!rate() || site(), rating: () => !!props(), state, toggle, confirm, message, readable };
+  ps.modPage = { TYPE, site, texture, here: () => !!rate() || site(), rating: () => !!props(), state, toggle, confirm, message, readable };
 })();

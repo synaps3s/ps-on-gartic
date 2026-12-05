@@ -210,11 +210,15 @@
     const url = logoUrl(t.theme);
     if (url) {
       const u = 'url("' + url.replace(/"/g, '%22') + '")';
-      // the lobby's, album's and results' logo, the small one over the sentence, and the home's animated one
-      out.push('#__next figure.logo-garticphone, #__next .logo > figure { background-image: ' + u + ' !important; background-size: contain !important; background-position: center !important; background-repeat: no-repeat !important; }',
+      // the lobby's, album's and results' logo, the moderator's page's, the small one over the sentence, and the home's animated one
+      out.push('#__next figure.logo-garticphone, #__next .logo > figure, #__next [class*="Header_logo__"] { background-image: ' + u + ' !important; background-size: contain !important; background-position: center !important; background-repeat: no-repeat !important; }',
         '#__next .logo > span:first-child { background: ' + u + ' center / contain no-repeat !important; }',
         '#__next .logo > span:first-child > * { visibility: hidden !important; }');
     }
+    // the moderator's page: its badge is a purple picture, the word on it stays white; a light
+    // theme's light cards would hide the players' white icon
+    out.push('#__next .moderationMode p { color: #fff !important; }');
+    if (p.light) out.push('#__next [class*="Rate_option__"] section::after { filter: brightness(0) opacity(.55) !important; }');
     if (!tag) { tag = document.createElement('style'); tag.id = ID; }
     const text = out.join('\n');
     if (tag.textContent !== text) tag.textContent = text;
@@ -293,7 +297,7 @@
     const half = (Math.abs(vw * Math.sin(a)) + Math.abs(vh * Math.cos(a))) / 2, cx = vx + vw / 2, cy = vy + vh / 2;
     const page = grad(k.page[0], k.page[1], [cx - Math.sin(a) * half, cy + Math.cos(a) * half, cx + Math.sin(a) * half, cy - Math.cos(a) * half], 0.85);
     out.push('<rect ' + at({ x: vx, y: vy, width: vw, height: vh, fill: page, 'data-part': 'page' }) + '/>',
-      '<image ' + at({ href: '/images/textura.png', x: vx, y: vy, width: vw, height: vh, preserveAspectRatio: 'xMidYMid slice' }) + '/>');
+      '<image ' + at({ href: ps.modPage.texture, x: vx, y: vy, width: vw, height: vh, preserveAspectRatio: 'xMidYMid slice' }) + '/>');
     path(box(217, 50, 1186, 766, [12, 12, 12, 12]), { fill: 'none', stroke: 'rgba(29,29,27,.15)', 'stroke-width': 4 });
     out.push('<image ' + at({ href: '/images/phone.svg', x: 730, y: 80, width: 160, height: 92, preserveAspectRatio: 'xMidYMid meet', 'data-part': 'logo' }) + '/>');
 

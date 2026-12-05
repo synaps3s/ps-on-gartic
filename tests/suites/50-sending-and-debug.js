@@ -32,7 +32,9 @@ module.exports = {
       return { given, sent: __sent.map(([at, d]) => [Math.round(at - t0), d]) };
     });
     const sent = out.sent.filter(([, d]) => d !== '3');
-    t.eq(sent.map(([, d]) => d), out.given, 'every message, in the order given');
+    // 29 was undone while it waited: neither it nor its undo goes out (more in 51-queue-turns)
+    const kept = out.given.filter((d) => !d.includes('[8,29]') && d !== '42[2,7,{"t":0,"d":2,"v":29}]');
+    t.eq(sent.map(([, d]) => d), kept, 'every message, in the order given, but the piece undone while it waited');
     const starts = sent.filter(([, d]) => d.includes('"d":1,')).map(([at]) => at);
     const most = (w) => Math.max(...starts.map((a) => starts.filter((b) => b >= a && b < a + w).length));
     t.ok(most(2000) <= 12, 'at most 12 new pieces in any 2 s (' + most(2000) + ')');

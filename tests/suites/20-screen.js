@@ -192,6 +192,55 @@ module.exports['no time limit: the top bar shows how long the round has been goi
   t.ok(/gone by/.test(text) && /1:02:0[5-9]/.test(text), 'an hour and two minutes gone: ' + JSON.stringify(text));
 };
 
+// Between two turns Gartic brings the new page in while the old one fades out (800 ms), and for a
+// moment the game has moved on before the page has. Each of those clocks has the new turn's start
+// with its own page's time: the clock read is the page on show's, as it is
+module.exports['between turns the clock is the page on show\'s: not the old one on its way out, nor the old page with the new turn'] = async (t) => {
+  const fs = require('fs');
+  const path = require('path');
+  const { getBrowser, ROOT } = require('../lib');
+  const ctx = await (await getBrowser()).newContext({ viewport: { width: 1600, height: 900 } });
+  // at Gartic's own addresses, as its pages are: the screen is in the path
+  await ctx.route(/^https:\/\/garticphone\.com\//, (r) => {
+    const p = new URL(r.request().url()).pathname;
+    const f = p === '/draw' ? path.join(ROOT, 'tests/mock/page.html') : p === '/fake-gartic.js' ? path.join(ROOT, 'tests/mock/fake-gartic.js') : path.join(ROOT, decodeURIComponent(p));
+    if (f.startsWith(ROOT) && fs.existsSync(f)) r.fulfill({ path: f }); else r.fulfill({ status: 404, body: '' });
+  });
+  try {
+    const page = await ctx.newPage();
+    await page.addInitScript(() => localStorage.setItem('ps-on-gartic:settings', JSON.stringify({ look: 'studio', language: 'en' })));
+    await page.goto('https://garticphone.com/draw');
+    await page.waitForTimeout(700);
+    const left = () => page.evaluate(() => { const x = PsOnGartic.gartic.time(); return x && Math.round(x.total / 1000); });
+    // what Gartic's clock gets: from the game the screen and when it began, from its page the time
+    const clock = (sel, value, screen) => page.evaluate(([sel, value, screen]) => {
+      document.querySelector(sel).__reactFiber$test = { memoizedProps: { className: 'time' }, return: { memoizedProps: { timeStarted: true, value, elapsedTime: performance.now(), elapsedBase: performance.now(), speed: 2, screen, turnNum: 1, turnMax: 4, reduced: false }, return: null } };
+    }, [sel, value, screen]);
+    await clock('.draw .time', 150000, 5);
+    t.eq(await left(), 150, 'the drawing: its 2:30');
+    await clock('.draw .time', 150000, 11);
+    t.eq(await left(), null, 'the drawing is over, the check (11) not on show yet: no time, rather than 2:30 again');
+    await page.evaluate(() => {
+      history.replaceState(null, '', '/mod');
+      document.querySelector('.draw').parentElement.classList.add('fade-exit', 'fade-exit-active');
+      const m = document.createElement('div');
+      m.className = 'mod';
+      m.innerHTML = '<div class="time"></div>';
+      document.querySelector('#content').append(m);
+    });
+    await clock('.mod .time', 18000, 11);
+    t.eq(await left(), 18, 'the check comes in: its 18 s, not the drawing\'s 2:30 fading out');
+    // the next drawing: the game is on it (5), its page not in yet, the check's still there
+    await page.evaluate(() => {
+      history.replaceState(null, '', '/draw');
+      document.querySelector('.draw').parentElement.classList.remove('fade-exit', 'fade-exit-active');
+      document.querySelector('.draw').classList.replace('draw', 'gone');
+    });
+    await clock('.mod .time', 18000, 5);
+    t.eq(await left(), null, 'the drawing not in yet: no time, rather than the check\'s 18 s');
+  } finally { await ctx.close(); }
+};
+
 // A resize of the window reaches everyone, other extensions too (they place their pieces with it);
 // Gartic's own scale, which the resize resets, is ours again before the next paint
 module.exports['a resize of the window: other extensions hear it, and the paper never shows at Gartic\'s own size'] = async (t) => {

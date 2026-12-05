@@ -192,20 +192,27 @@
       const v = dirty.has(k) || !(k in now) ? undefined : clean(k, now[k]);
       out[k] = v === undefined ? values[k] : v;
     }
-    try { localStorage.setItem(KEY, JSON.stringify(out)); dirty.clear(); } catch (e) { ps.log.warn('settings', 'Could not save settings', e); }
+    try { localStorage.setItem(KEY, JSON.stringify(out)); dirty.clear(); } catch (e) { ps.log.warn('settings', 'Could not save settings', e); return; }
+    // src/bridge.js copies them for the other site (the moderator's page is mod.garticphone.com)
+    window.postMessage({ psSettingsSaved: true }, '*');
   }
   // saved modes are gone since 0.28.0, from the saved settings too; and what was of the wrong kind
   if (['modes', 'examplesAdded', 'activeMode'].some((k) => k in saved) || dirty.size || Object.keys(defaults).some((k) => k in saved && clean(k, saved[k]) === undefined)) save();
 
-  // another tab of Gartic saved: its changes come here too
-  window.addEventListener('storage', (e) => {
-    if (e.storageArea !== localStorage || (e.key !== KEY && e.key !== null)) return;
+  // another tab of Gartic saved, or the other site (src/bridge.js): its changes come here too
+  function reload(where) {
     const next = load(read(), true);
     const changed = Object.keys(defaults).filter((k) => !dirty.has(k) && JSON.stringify(values[k]) !== JSON.stringify(next[k]));
     if (!changed.length) return;
     for (const k of changed) values[k] = next[k];
-    ps.log.info('settings', 'Changed in another tab: ' + changed.join(', '));
+    ps.log.info('settings', 'Changed ' + where + ': ' + changed.join(', '));
     for (const k of changed) ps.emit('settings', k);
+  }
+  window.addEventListener('storage', (e) => {
+    if (e.storageArea === localStorage && (e.key === KEY || e.key === null)) reload('in another tab');
+  });
+  window.addEventListener('message', (e) => {
+    if (e.source === window && e.data && e.data.psOnGarticBridge && e.data.psSettings === 'changed') reload('on the other site');
   });
 
   // what the log and the report may show: the chat's verify word and channel stay out of them

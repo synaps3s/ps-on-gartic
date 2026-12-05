@@ -136,6 +136,39 @@ module.exports = {
     t.ok(/phone\.svg/.test((await look(g)).logo), 'removed: Gartic\'s again');
   },
 
+  'the moderator\'s page (CSS modules, build EMfMudoFpUSPEDWgf41P0): the theme\'s logo, the badge\'s word white on its purple picture, the players\' icon seen on light cards': async (t) => {
+    const modPage = () => {
+      const st = document.createElement('style');
+      st.setAttribute('data-n-href', '/_next/static/css/modtest.css');
+      st.textContent = 'p{color:#FFF}.Header_logo__h1sXA{background-image:url(/images/phone.svg);background-size:contain}'
+        + '.Header_moderationMode__JO_LB{background-image:url(/images/moderationMode.svg)}.Rate_option__MfFJr{background-color:#8F68E8;border:2px solid #23036c}'
+        + '.Rate_option__MfFJr section:after{content:"";display:flex;width:18px;height:18px;background-image:url(/images/icoUser.svg)}';
+      document.head.append(st);
+      const d = document.createElement('div');
+      d.innerHTML = '<div class="moderationMode Header_moderationMode__JO_LB"><p>MODERATION</p></div><a class="Header_logo__h1sXA"></a>'
+        + '<div class="optionRate Rate_option__MfFJr"><section><p>Ada</p></section></div>';
+      document.getElementById('__next').append(d);
+    };
+    const seen = (g) => g.ps(() => ({
+      logo: getComputedStyle(document.querySelector('.Header_logo__h1sXA')).backgroundImage,
+      badge: getComputedStyle(document.querySelector('.moderationMode p')).color,
+      card: getComputedStyle(document.querySelector('.optionRate')).backgroundColor,
+      icon: getComputedStyle(document.querySelector('.optionRate section'), '::after').filter,
+    }));
+    for (const [c, light] of [[LIGHT, true], [DARK, false]]) {
+      const g = t.page(await open(settings('gartic', c)));
+      await g.ps(() => PsOnGartic.themes.setLogoLink('tP', 'https://example.com/me.png'));
+      await g.ps((f) => new Function('return (' + f + ')()')(), modPage.toString());
+      await g.page.waitForTimeout(500);
+      const v = await seen(g);
+      const w = light ? 'light' : 'dark';
+      t.ok(v.logo.includes('https://example.com/me.png'), w + ': the theme\'s logo in place of Gartic\'s: ' + v.logo);
+      t.eq(v.badge, 'rgb(255, 255, 255)', w + ': the badge\'s word stays white on its purple picture');
+      t.ok(light ? lights(v.card)[0] > 0.7 && v.icon !== 'none' : v.icon === 'none', w + ': the players\' white icon ' + (light ? 'darkened on the light card' : 'as it is') + ': ' + v.card + ' / ' + v.icon);
+      await g.close();
+    }
+  },
+
   'Settings › Look: the logo next to the picture, open in the Gartic look': async (t) => {
     const g = t.page(await open(settings('gartic', DARK)));
     await g.ps(() => PsOnGartic.settingsWindow.open('look'));

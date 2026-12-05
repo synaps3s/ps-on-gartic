@@ -19,6 +19,9 @@
   const isDraw = (d) => typeof d === 'string' && d.startsWith('42[2,7,');
   const isNewPiece = (d) => isDraw(d) && /^42\[2,7,\{"t":-?\d+,"d":1,/.test(d);
   const isPing = (d) => d === '2' || d === '3';
+  // 42[2,7,{t,d:2,v:id}] undoes a piece; d 1 starts one (or redoes it), d 3 finishes it
+  const undoOf = (d) => { const m = /^42\[2,7,\{"t":(-?\d+),"d":2,"v":(\d+)\}/.exec(d); return m ? m[1] + ':' + m[2] : null; };
+  const pieceOf = (d) => { const m = /^42\[2,7,\{"t":(-?\d+),"d":[13],"v":\[\d+,(\d+)/.exec(d); return m ? m[1] + ':' + m[2] : null; };
   // on "connect" Gartic joins (_app: m.emit(1 | 3 | 5 | 8, ...)); all it sends after is 42[2,...
   const isJoin = (d) => d.startsWith('42[') && !d.startsWith('42[2,');
   const isReady = (d) => d.startsWith('42[2,15,');
@@ -145,6 +148,21 @@
     ps.stats.add('messages dropped', gone.length);
     lost(late ? 0 : pieces, 0, why + ': ' + gone.length + ' waiting messages not sent (' + pieces + ' pieces' + (done ? ', Done' : '') + ')', late ? pieces : 0);
     ps.emit('sending', queue.length);
+  }
+
+  // undone while still waiting (a big fill, a gradient): the server never had it, so neither the
+  // piece nor its undo goes out, and what's behind them doesn't wait for them
+  function cancel(d) {
+    const key = undoOf(d);
+    if (!key || !queue.some((it) => isNewPiece(it.d) && pieceOf(it.d) === key)) return false;
+    const stay = queue.filter((it) => pieceOf(it.d) !== key);
+    queue.length = 0;
+    for (const it of stay) queue.push(it);
+    ps.stats.add('pieces undone before they went out');
+    // the wait was for the piece that's gone
+    if (timer) { clearTimeout(timer); timer = null; }
+    pump();
+    return true;
   }
 
   // ----- reconnecting -----
@@ -340,6 +358,7 @@
     if (this !== socket) switchTo(this);
     if (isPing(d)) return originalSend.call(this, d);
     seen(this, d);
+    if (cancel(d)) return undefined;
     // engine.io's and socket.io's own ('2probe', '5', '40') and the join never wait behind pieces
     if (!d.startsWith('42') || isJoin(d)) { goOut(this, d); return undefined; }
     if (queue.length || (hold && hold.ws === this) || (isNewPiece(d) && (wait() > 0 || backlog(this) > BACKLOG))) {

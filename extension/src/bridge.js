@@ -1,6 +1,6 @@
-// Isolated-world script: passes the extension's base URL (fonts) to the page, and asks GitHub
-// which release is the latest (interface/update-notice.js). Here and not in the page, so that
-// Gartic's own rules for its page don't get in the way. Only the version comes back.
+// Isolated-world script: passes the extension's base URL (fonts) to the page, shares the settings
+// with the moderator's page, and asks GitHub which release is the latest (interface/update-notice.js).
+// Here and not in the page, so that Gartic's own rules for its page don't get in the way.
 
 document.documentElement.dataset.psOnGarticBase = chrome.runtime.getURL('');
 
@@ -21,6 +21,78 @@ document.documentElement.dataset.psOnGarticBase = chrome.runtime.getURL('');
       })
       .catch(() => {});
   } catch (_) { /* no storage: no check */ }
+})();
+
+// The moderator's page is mod.garticphone.com: another site to Chrome, with its own site data.
+// The page keeps the settings in its localStorage (core/settings.js reads them at once, as it
+// loads) and its theme files in IndexedDB (interface/theme-fx.js); a copy of both stays in the
+// extension's own storage, and each site takes it from there. The moderator's page never starts
+// that copy: garticphone.com's settings would be lost under its defaults.
+(() => {
+  const KEY = 'ps-on-gartic:settings';
+  const FILE_MAX = 2 * 1024 * 1024;
+  const store = chrome.storage && chrome.storage.local;
+  if (!store) return;
+  const mod = /^mod\./.test(location.hostname);
+  const tell = (msg) => window.postMessage({ psOnGarticBridge: true, ...msg }, '/');
+  const local = () => { try { return localStorage.getItem(KEY); } catch (_) { return null; } };
+  let ready = false, shared = false;
+
+  function take(v) {
+    if (typeof v !== 'string' || v === local()) return;
+    try { localStorage.setItem(KEY, v); } catch (_) { return; }
+    tell({ psSettings: 'changed' });
+  }
+  function give() {
+    const v = local();
+    if (!ready || !v || (mod && !shared)) return;
+    store.set({ settings: v }).then(() => { shared = true; }).catch(() => {});
+  }
+
+  const keys = () => (store.getKeys ? store.getKeys() : store.get(null).then(Object.keys));
+  const fileId = (id) => typeof id === 'string' && /^m[0-9a-z]{6,20}$/.test(id);
+  function keep(id, blob) {
+    if (!fileId(id) || !(blob instanceof Blob) || blob.size > FILE_MAX) return;
+    keys().then((ks) => {
+      if (ks.includes('file:' + id)) return;
+      const r = new FileReader();
+      r.onload = () => store.set({ ['file:' + id]: r.result }).catch(() => {});
+      r.readAsDataURL(blob);
+    }).catch(() => {});
+  }
+  function hand(id) {
+    if (!fileId(id)) return;
+    store.get('file:' + id).then((r) => {
+      const m = /^data:([^;,]*);base64,(.*)$/.exec(r['file:' + id] || '');
+      let blob = null;
+      if (m) { const b = atob(m[2]); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); blob = new Blob([a], { type: m[1] }); }
+      tell({ psFile: { id, blob } });
+    }).catch(() => tell({ psFile: { id, blob: null } }));
+  }
+  // files no theme of the shared settings uses; one kept in the last few minutes may be about to be
+  function tidy() {
+    let used;
+    try { used = JSON.stringify(JSON.parse(local() || '{}').customThemes || []); } catch (_) { return; }
+    keys().then((ks) => {
+      const old = ks.filter((k) => k.startsWith('file:') && !used.includes('"' + k.slice(5) + '"') && Date.now() - parseInt(k.slice(6, 14), 36) > 10 * 60 * 1000);
+      if (old.length) store.remove(old);
+    }).catch(() => {});
+  }
+
+  store.get('settings').then((r) => {
+    ready = true;
+    if (typeof r.settings === 'string') { shared = true; take(r.settings); } else give();
+    if (!mod) setTimeout(tidy, 30000);
+  }).catch(() => {});
+  chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.settings && ready) take(ch.settings.newValue); });
+  // saved here, or in another tab of this site
+  window.addEventListener('storage', (e) => { if (e.key === KEY) give(); });
+  window.addEventListener('message', (e) => {
+    if (e.source !== window || !e.data || e.data.psOnGarticBridge) return;
+    if (e.data.psSettingsSaved) give();
+    else if (e.data.psFileKeep) keep(e.data.psFileKeep.id, e.data.psFileKeep.blob);
+    else if (e.data.psFileAsk) hand(e.data.psFileAsk);
+  });
 })();
 
 // Twitch chat for Settings › Creator (features/creator.js): read only, as an anonymous viewer

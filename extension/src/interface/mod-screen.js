@@ -1,6 +1,7 @@
 // The moderator's page in Studio, over Gartic's (gartic/mod.js), which stays underneath and in
 // charge: our cards press Gartic's, Confirm presses its button. Sentences with a banned word
-// (features/words.js) are blocked as they arrive, for everyone; a click lets one through.
+// (features/words.js) are blocked as they arrive, for everyone, on Gartic's page too (the Gartic
+// look); a click lets one through.
 
 (() => {
   const ps = window.PsOnGartic;
@@ -8,7 +9,9 @@
   const el = (...a) => ps.ui.el(...a);
   const icon = (n) => ps.ui.icon(n);
   const M = () => ps.modPage;
-  const GARTIC_WAIT = 17; // s, measured once in the lab: then the server goes on with what isn't blocked
+  // s: the others' clock while you check, as Gartic's /mod page sets it (12 s and 1.5 s for each
+  // card); its server goes on about 2 s later, with what isn't blocked
+  const wait = (st) => 12 + 1.5 * st.cards.length;
 
   let root = null, timer = 0;
   const p = {};
@@ -60,26 +63,71 @@
     if (p.back) p.back.remove();
     p.back = el('button', { class: 'mod-back hidden', title: ps.t('mod.backToOurs.note'), onclick: () => s.set('studioMod', true) }, icon('album'), ps.t('mod.backToOurs'));
     ps.ui.frame().append(p.back);
+    // our Settings over Gartic's page: on this site there's no screen of ours with them (layout.js isn't here)
+    if (p.gear) p.gear.remove();
+    p.gear = M().site() ? el('button', { class: 'gear-dock hidden', title: ps.name + ': ' + ps.t('settings.title'), 'aria-label': ps.name + ': ' + ps.t('settings.title'), onclick: () => ps.settingsWindow.open() },
+      el('img', { class: 'logo', src: ps.logo, alt: '' }), icon('settings')) : null;
+    if (p.gear) ps.ui.frame().append(p.gear);
     return root;
   }
 
-  function confirm() {
+  // counted once a turn, whoever confirms: our button, Gartic's or the clock
+  function counted() {
     const st = M().state();
-    if (st) for (const c of st.cards) if (c.blocked) perPlayer.set(c.item.user.nick, (perPlayer.get(c.item.user.nick) || 0) + 1);
-    if (st) confirmed = st.turnNum + ':' + st.cards.length;
+    if (!st || confirmed === st.turnNum + ':' + st.cards.length) return;
+    confirmed = st.turnNum + ':' + st.cards.length;
+    for (const c of st.cards) if (c.blocked) perPlayer.set(c.item.user.nick, (perPlayer.get(c.item.user.nick) || 0) + 1);
+  }
+  function confirm() {
+    counted();
     M().confirm();
   }
+  document.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('[class*="Rate_bottom"] button')) counted(); }, true);
 
-  // banned words: blocked once, as the turn arrives; a card let through stays through
+  // banned words: blocked once, as the turn arrives; a card let through stays through. One click
+  // a round: Gartic's page sets its list from the one it last drew, so a second click before it
+  // draws again would undo the first
   function autoBlock(st) {
-    if (!s.get('wordsOn') || !s.get('wordsModAuto')) return;
+    if (!s.get('wordsOn') || !s.get('wordsModAuto')) return false;
     for (const c of st.cards) {
       const id = idOf(st, c);
       if (c.item.type !== M().TYPE.text || auto.has(id) || letGo.has(id) || c.blocked) continue;
       if (!ps.words.find(c.item.data)) continue;
       auto.add(id);
       M().toggle(c.item.id);
+      return true;
     }
+    return false;
+  }
+
+  // on Gartic's page, a card blocked for a word says which (styles.js)
+  function why(st) {
+    for (const c of st.cards) {
+      const foot = c.el && c.el.querySelector('section');
+      if (!foot) continue;
+      const word = auto.has(idOf(st, c)) ? ps.words.find(c.item.data) : null;
+      const text = word ? ps.t('mod.word', { word }) : null;
+      if (foot.getAttribute('data-ps-why') === text) continue;
+      if (text) foot.setAttribute('data-ps-why', text); else foot.removeAttribute('data-ps-why');
+    }
+  }
+
+  // banned words and the clock, whichever page is on show: unconfirmed, Gartic lets everything
+  // through, so with something blocked it's confirmed just before the time runs out
+  function guard() {
+    const st = M().state();
+    let clicked = false;
+    if (st) {
+      const tk = st.turnNum + ':' + st.cards.length;
+      if (tk !== turnKey) { turnKey = tk; turnAt = performance.now(); }
+      clicked = autoBlock(st);
+    }
+    const now = M().state();
+    const left = now ? Math.max(0, Math.ceil(wait(now) - (performance.now() - turnAt) / 1000)) : 0;
+    // not in the round of a click: Gartic's page hasn't drawn it yet, Confirm would send the list before it
+    if (now && !clicked && left <= 3 && confirmed !== turnKey && now.cards.some((c) => c.blocked)) { ps.log.info('mod', 'Confirmed by itself before the time ran out'); confirm(); }
+    if (now) why(now);
+    return [now, left];
   }
 
   function click(st, c) {
@@ -113,16 +161,7 @@
 
   function update() {
     if (!root || root.classList.contains('hidden')) return;
-    const st = M().state();
-    if (st) {
-      const tk = st.turnNum + ':' + st.cards.length;
-      if (tk !== turnKey) { turnKey = tk; turnAt = performance.now(); }
-      autoBlock(st);
-    }
-    const now = M().state();
-    const left = now ? Math.max(0, Math.ceil(GARTIC_WAIT - (performance.now() - turnAt) / 1000)) : 0;
-    // unconfirmed, Gartic lets everything through: with something blocked, confirm just before
-    if (now && left <= 3 && confirmed !== turnKey && now.cards.some((c) => c.blocked)) { ps.log.info('mod', 'Confirmed by itself before the time ran out'); confirm(); }
+    const [now, left] = guard();
     // the seconds left change only the clock (below), not the cards
     const k = JSON.stringify([now && now.turnNum, now && now.cards.map((c) => [c.item.id, c.blocked]), filter, s.get('wordsOn'), s.get('wordsModAuto'), s.get('theme'), ps.i18n.current(), now ? '' : M().message()]);
     if (k !== key) { key = k; clockKey = ''; draw(now); }
@@ -134,7 +173,7 @@
     const k = st ? left + ':' + blocked : '-';
     if (k === clockKey) return;
     clockKey = k;
-    if (st) p.ring.replaceChildren(ring(left / GARTIC_WAIT), el('strong', null, '0:' + String(left).padStart(2, '0')), el('span', { class: 'muted' }, ps.t('mod.left')));
+    if (st) p.ring.replaceChildren(ring(left / wait(st)), el('strong', null, Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')), el('span', { class: 'muted' }, ps.t('mod.left')));
     p.status.textContent = !st ? ps.t('mod.status.wait') : blocked ? ps.t('mod.status.blocked', { n: blocked, s: left }) : ps.t('mod.status.none', { s: left });
   }
 
@@ -199,8 +238,11 @@
     document.documentElement.classList.toggle('ps-mod', can);
     const visible = can && !ps.popups.foreign();
     root.classList.toggle('hidden', !visible);
-    p.back.classList.toggle('hidden', !here || wanted);
+    // in the Gartic look ours is off: the button would do nothing
+    p.back.classList.toggle('hidden', !here || wanted || ps.garticLook());
+    if (p.gear) p.gear.classList.toggle('hidden', !here || visible);
     if (visible) update();
+    else if (here && M().rating()) guard();
   }
 
   ps.on('settings', (k) => { if (k.startsWith('words') || ['theme', 'studioMod', '*'].includes(k)) { key = ''; clockKey = ''; tick(); } });

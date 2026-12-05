@@ -289,3 +289,29 @@ module.exports = {
     t.eq(r.last, 3, 'the turn being drawn is whole');
   },
 };
+
+// undo of a big fill or gradient still on its way: Gartic's undo sends 42[2,7,{t,d:2,v:id}] for each
+// piece, newest first, behind everything waiting
+module.exports['undone before it went out: the piece and its undo both stay home, and nothing waits behind them'] = async (t) => {
+  const g = t.page(await page());
+  const r = await g.ps(async () => {
+    const ws = mk('ws');
+    ws.send('40');
+    ws.hear('42[2,11,{"turnNum":0,"screen":5,"previous":null}]');
+    for (let i = 1; i <= 40; i++) ws.send(piece(0, i));
+    await sleep(300);
+    const sentBefore = out(ws).filter((d) => d.startsWith('42[2,7,')).length;
+    for (let i = 40; i >= 1; i--) ws.send('42[2,7,' + JSON.stringify({ t: 0, d: 2, v: i }) + ']');
+    const waiting = PsOnGartic.socket.piecesWaiting();
+    ws.send('42[2,15,true]');
+    const doneAtOnce = out(ws).includes('42[2,15,true]');
+    await sleep(3000);
+    const all = out(ws).filter((d) => d.startsWith('42[2,7,')).map((d) => JSON.parse(d.slice(2))[2]);
+    return { sentBefore, waiting, doneAtOnce, pieces: all.filter((m) => m.d === 1).map((m) => m.v[1]), undos: all.filter((m) => m.d === 2).map((m) => m.v) };
+  });
+  t.ok(r.sentBefore > 0 && r.sentBefore < 40, 'some had gone out (' + r.sentBefore + ')');
+  t.eq(r.waiting, 0, 'none waits once undone');
+  t.ok(r.doneAtOnce, 'Done goes at once');
+  t.eq(r.pieces, Array.from({ length: r.sentBefore }, (_, i) => i + 1), 'no piece goes out after its undo');
+  t.eq(r.undos, Array.from({ length: r.sentBefore }, (_, i) => r.sentBefore - i), 'the undos go only for the pieces Gartic got');
+};

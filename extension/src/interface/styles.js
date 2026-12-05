@@ -70,6 +70,13 @@ window.PsOnGartic.styles = {
     html.ps-turns #content { visibility: hidden !important; }
     /* the moderator's page: its popups are #__next's children too, next to its page (_app) */
     html.ps-mod #__next > :not(.popup-wrapper) { visibility: hidden !important; }
+    html.ps-gk-mod #__next { background-image: url(https://garticphone.com/images/textura.png); background-repeat: no-repeat; background-size: cover; background-position: center; }
+    /* Gartic's own moderator page: a card blocked for a banned word says which (mod-screen.js) */
+    .optionRate[class*="Rate_block"] section[data-ps-why]::before {
+      content: attr(data-ps-why); position: absolute; left: 8px; top: 10px; z-index: 1; max-width: calc(100% - 56px);
+      padding: 5px 10px; border-radius: 13px; background: #e5484d; color: #fff; font: 13px/1.2 Bold, system-ui, sans-serif;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 0 rgba(0, 0, 0, .25);
+    }
     html.ps-turns #content .popup-wrapper { visibility: visible !important; }
     html.ps-turns #__next > .side { display: none !important; }
 
