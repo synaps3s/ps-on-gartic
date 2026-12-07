@@ -504,6 +504,80 @@ module.exports = {
     t.eq(await g.ps(() => PsOnGartic.brushes.sketchLines().length), 2, 'two lines');
     await g.page.keyboard.press('Control+z');
     await g.page.waitForTimeout(300);
-    t.eq(await g.ps(() => PsOnGartic.brushes.sketchLines().length), 2, 'still two after Ctrl+Z: the new one stays');
+    t.eq(await g.ps(() => PsOnGartic.brushes.sketchLines().length), 1, 'Ctrl+Z takes back the newest line');
+    await g.page.keyboard.press('Control+z');
+    await g.page.waitForTimeout(300);
+    t.eq(await g.ps(() => PsOnGartic.brushes.sketchLines().map((l) => Math.round(l[0][0]))), [Math.round(120 / (await g.ps(() => PsOnGartic.pen.paper().unit)))], 'then the move: the first line back where it was, not lost');
+  },
+
+  'near the end a card asks first, and nothing goes out in the middle of a line': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    const id = await newLayer(g);
+    await line(g, [120, 120], [520, 160]);
+    // 18 s left: more than they need, less than that and 15 s
+    await clock(g, { timeStarted: true, value: 60000, elapsed: 42000 });
+    await g.page.waitForTimeout(1600);
+    t.ok(await g.page.locator('.layers-ask').isVisible(), 'the card asks');
+    t.ok((await g.page.locator('.layers-ask').innerText()).includes('Layer'), 'naming the layer');
+    t.eq(await g.ps(() => __g.data.length), 0, 'nothing sent yet');
+    // drawing when the time is up
+    const p = await paper(g);
+    await g.page.mouse.move(p.x + 200, p.y + 300);
+    await g.page.mouse.down();
+    await g.page.mouse.move(p.x + 260, p.y + 330, { steps: 5 });
+    await clock(g, { timeStarted: true, value: 60000, elapsed: 57000 });
+    await g.page.waitForTimeout(2300);
+    t.eq(await g.ps(() => __g.data.length), 0, 'not while the pen is down');
+    await g.page.mouse.move(p.x + 320, p.y + 340, { steps: 5 });
+    await g.page.mouse.up();
+    await g.page.waitForTimeout(2300);
+    t.ok((await g.ps(() => __g.data.length)) >= 2, 'out as soon as the line ended, that line too');
+    t.eq(await g.ps((l) => PsOnGartic.layers.pieces(l), id), 0, 'nothing left waiting');
+    t.ok((await g.page.locator('.layers-ask').innerText()).includes(await g.ps(() => PsOnGartic.t('layer.auto.sentTitle'))), 'the card says they went');
+  },
+
+  '"Not yet" on the card: no more asking, and they still go at the last moment': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    const id = await newLayer(g);
+    await line(g, [120, 120], [520, 160]);
+    await clock(g, { timeStarted: true, value: 60000, elapsed: 42000 });
+    await g.page.waitForTimeout(1600);
+    await g.page.click('.layers-ask button:has-text("Not yet")');
+    await g.page.waitForTimeout(1200);
+    t.ok(!(await g.page.locator('.layers-ask').isVisible()), 'the card gone, not back');
+    t.eq(await g.ps(() => __g.data.length), 0, 'still waiting');
+    await clock(g, { timeStarted: true, value: 60000, elapsed: 56000 });
+    await g.page.waitForTimeout(2300);
+    t.ok((await g.ps(() => __g.data.length)) >= 1, 'gone at the last moment');
+    t.eq(await g.ps((l) => PsOnGartic.layers.pieces(l), id), 0, 'nothing left waiting');
+  },
+
+  'the arrow asks first: Cancel keeps them, Send sends them, "don\'t ask again" turns the question off': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    const id = await newLayer(g);
+    await line(g, [120, 120], [520, 160]);
+    await doneButton(g);
+    const label = await g.ps(() => PsOnGartic.t('layer.send'));
+    const arrow = (l) => 'aside.side .layer[data-layer="' + l + '"] button[aria-label="' + label + '"]';
+    await g.page.click(arrow(id));
+    await g.page.waitForTimeout(250);
+    t.ok(await g.page.locator('.window:has-text("Send the waiting layers?")').isVisible(), 'asked');
+    await g.page.click('.window button:has-text("Cancel")');
+    await g.page.waitForTimeout(600);
+    t.eq(await g.ps(() => __g.data.length), 0, 'Cancel: still waiting');
+    t.ok((await g.ps((l) => PsOnGartic.layers.pieces(l), id)) > 0, 'its pieces kept');
+    await g.page.click(arrow(id));
+    await g.page.waitForTimeout(250);
+    await g.page.click('.window button.main:has-text("Send")');
+    await g.page.waitForTimeout(1500);
+    t.ok((await g.ps(() => __g.data.length)) >= 1, 'Send: out');
+    const id2 = await newLayer(g);
+    await line(g, [120, 400], [520, 420]);
+    await g.page.click(arrow(id2));
+    await g.page.waitForTimeout(250);
+    await g.page.click('.window button:has-text("don\'t ask again")');
+    await g.page.waitForTimeout(1500);
+    t.eq(await g.ps((l) => PsOnGartic.layers.pieces(l), id2), 0, 'sent');
+    t.eq(await g.ps(() => PsOnGartic.settings.get('confirmLayers')), false, 'no more asking');
   },
 };

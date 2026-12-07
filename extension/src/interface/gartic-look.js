@@ -124,13 +124,16 @@
     p.colours = el('div', { class: 'gk-box gk-colours', role: 'group', 'aria-label': ps.t('colour.title') }, p.palettes, p.marks, p.marksLine, p.swatches, el('hr'), p.now);
 
     const viewButton = (id, ic, label, go) => (p[id] = el('button', { class: 'gk-tool small', title: label, 'aria-label': label, onclick: go }, icon(ic)));
-    p.levels = el('button', { class: 'gk-levels', title: ps.t('gk.view.reset'), onclick: () => { ps.zoom.whole(); ps.rotate.reset(); } });
+    p.levels = el('button', { class: 'gk-levels', title: ps.t('gk.view.reset'), onclick: () => { ps.zoom.whole(); ps.rotate.reset(); ps.rotate.mirror(false); } });
     p.view = el('div', { class: 'gk-box gk-view', role: 'group', 'aria-label': ps.t('gk.view') },
       viewButton('zoomOut', 'zoomOut', ps.t('zoom.out'), () => ps.zoom.zoomOut()), viewButton('zoomIn', 'zoomIn', ps.t('zoom.in'), () => ps.zoom.zoomIn()),
       viewButton('turnLeft', 'turnLeft', ps.t('turn.left'), () => ps.rotate.by(-15)), viewButton('turnRight', 'turnRight', ps.t('turn.right'), () => ps.rotate.by(15)),
-      viewButton('grid', 'grid', ps.t('paper.grid'), () => s.set('grid', !s.get('grid'))),
+      viewButton('mirror', 'mirror', ps.t('turn.mirror'), () => ps.rotate.mirror()),
+      viewButton('persp', 'perspective', ps.t('tool.perspective'), () => pickPersp()),
+      viewButton('grid', 'grid', ps.t('paper.grid'), () => gridList()),
       viewButton('reference', 'picture', ps.t('paper.reference'), () => { const ref = s.get('reference'); s.set('reference', { ...ref, open: !ref.open }); }),
       p.levels);
+    p.grid.setAttribute('aria-haspopup', 'listbox');
     p.left = el('div', { class: 'gk-col' }, p.colours, p.view);
 
     // right: Gartic's tools, then ours
@@ -224,6 +227,19 @@
     setTimeout(() => { update(); if (pop && pop.kind === 'more') fillPop(); }, 80);
   }
 
+  // its sizes, off among them, as in Studio
+  function gridList() {
+    closePop();
+    ps.ui.showList(p.grid, { label: ps.t('paper.grid'), choices: ps.grid.choices(), get: ps.grid.get, set: ps.grid.set, side: 'right' });
+  }
+
+  // the guides' points move while its window is open; closing it keeps the guides
+  function pickPersp() {
+    if (pop && pop.kind === 'persp') { closePop(); return; }
+    if (ps.pen.mode() !== 'persp') ps.toolsPanel.run('perspective');
+    setTimeout(() => { if (ps.pen.mode() === 'persp') showPop('persp', p.persp); update(); }, 80);
+  }
+
   // ours the pen is in: the + button shows it
   function ourTool() {
     const mode = ps.pen.mode();
@@ -286,6 +302,9 @@
         return b;
       })));
       if (ourTool()) borrow(opts, p.popBody);
+    } else if (pop.kind === 'persp') {
+      p.popTitle.textContent = ps.t('tool.perspective');
+      borrow(opts, p.popBody);
     } else if (pop.kind === 'colour') {
       p.popTitle.textContent = ps.t('colour.title');
       sec.colour.dataset.gk = 'colour';
@@ -352,7 +371,7 @@
     k = Math.max(0.68, Math.min(1.3, H / 900));
     root.style.setProperty('--k', k);
     const pad = 16 * k, gap = 24 * k, ring = 3 * k;
-    const col = 132 * k;
+    const col = 146 * k;
     const head = 86 * k, side = 8 * k, pages = 26 * k, rings = 22 * k;
     const bottom = 66 * k, under = 14 * k;
     const leftX = room.l + pad + ring, rightX = W - room.r - pad - ring - col;
@@ -499,6 +518,7 @@
     // tools: Gartic's picked one, or ours on +
     const now = ps.gartic.selectedTool() || 'pen';
     const ours = ourTool();
+    const guiding = ps.pen.mode() === 'persp';
     toolSet();
     const book = !!ps.gartic.book();
     const missing = { fil: !ps.gartic.toolButton('fil') && book, rec: !ps.gartic.toolButton('rec') && book, ell: !ps.gartic.toolButton('ell') && book };
@@ -506,7 +526,7 @@
       if (cls === 'dropper') continue;
       const off = !!missing[cls];
       if (b.disabled !== off) b.disabled = off;
-      b.classList.toggle('on', !ours && now === cls && !off);
+      b.classList.toggle('on', !ours && !guiding && now === cls && !off);
     }
     const hidden = ps.gartic.lastHidden();
     if (p.hideLast.dataset.on !== String(hidden)) {
@@ -548,16 +568,20 @@
     p.opacity.disabled = now === 'ers';
 
     // the paper's view
-    const z = ps.zoom.level(), angle = ps.rotate.angle();
+    const z = ps.zoom.level(), angle = ps.rotate.angle(), mirrored = ps.rotate.mirrored();
     p.zoomOut.disabled = z <= 1;
     p.zoomIn.disabled = z >= 3;
     p.grid.classList.toggle('on', !!s.get('grid'));
+    p.mirror.classList.toggle('on', mirrored);
+    p.mirror.setAttribute('aria-pressed', String(mirrored));
+    p.persp.classList.toggle('on', guiding || ps.perspective.shown());
+    if (!guiding && pop && pop.kind === 'persp') closePop();
     p.reference.classList.toggle('on', !!s.get('reference').open);
     // lit on the side the paper leans to
     p.turnLeft.classList.toggle('on', angle < 0);
     p.turnRight.classList.toggle('on', angle > 0);
     put(p.levels, Math.round(z * 100) + '% · ' + angle + '°');
-    p.levels.classList.toggle('on', z > 1 || !!angle);
+    p.levels.classList.toggle('on', z > 1 || !!angle || mirrored);
 
     // Solo animation games: their own button
     const sec = ps.sidePanel.sections();
@@ -702,6 +726,7 @@
   ps.on('zoom', update);
   ps.on('rotate', update);
   ps.on('layers', update);
+  ps.on('perspective', update);
   ps.on('kept', update);
   ps.on('ready', update);
   // a key's letter in the corner of each tool, as in Settings › Tools and keys

@@ -270,5 +270,53 @@ module.exports = {
     }).filter((x) => x !== null));
     t.ok(gaps.length >= 2 && gaps.every((x) => x >= 16), 'space above each title: ' + gaps.join(', '));
   },
+
+  'the view box: the grid offers its sizes, the mirror flips the view, Perspective opens its options': async (t) => {
+    const g = t.page(await open(GARTIC));
+    await g.page.click('.gk-view .gk-tool[aria-label="Grid"]');
+    await g.page.waitForTimeout(200);
+    const items = await g.page.locator('.pick-list .pick-item').allInnerTexts();
+    t.eq(items.length, 5, 'off and four sizes: ' + items.join(' | '));
+    await g.page.click('.pick-list .pick-item:has-text("3 × 3")');
+    await g.page.waitForTimeout(200);
+    t.eq(await g.ps(() => [PsOnGartic.settings.get('grid'), PsOnGartic.settings.get('gridStep')]), [true, 3], 'thirds on');
+    t.ok(await g.page.locator('.gk-view .gk-tool.on[aria-label="Grid"]').isVisible(), 'lit');
+    await g.page.click('.gk-view .gk-tool[aria-label="Grid"]');
+    await g.page.click('.pick-list .pick-item:has-text("Off")');
+    t.eq(await g.ps(() => PsOnGartic.settings.get('grid')), false, 'and off');
+
+    await g.page.click('.gk-view .gk-tool[aria-label^="Mirror the view"]');
+    await g.page.waitForTimeout(300);
+    t.ok(await g.ps(() => PsOnGartic.rotate.mirrored()), 'mirrored');
+    t.ok(await g.page.locator('.gk-view .gk-tool.on[aria-label^="Mirror the view"]').isVisible(), 'lit');
+    await g.page.click('.gk-view .gk-levels');
+    await g.page.waitForTimeout(300);
+    t.ok(!(await g.ps(() => PsOnGartic.rotate.mirrored())), 'the view back as it was');
+
+    await g.page.click('.gk-view .gk-tool[aria-label="Perspective"]');
+    await g.page.waitForTimeout(400);
+    t.eq(await g.ps(() => PsOnGartic.pen.mode()), 'persp', 'its points to move');
+    t.ok(await g.page.locator('.gk-pop:has-text("Kind")').isVisible(), 'its options next to it');
+    t.eq(await g.page.locator('.gk-tools .gk-tool.on').count(), 0, 'no tool of Gartic\'s lit');
+    const p = await paper(g);
+    await g.page.mouse.click(p.l + 200, p.t + 150);
+    await g.page.waitForTimeout(250);
+    t.ok(await g.page.locator('.gk-pop:has-text("Kind")').isVisible(), 'the window stays while the points move');
+    t.eq(await g.ps(() => __g.data.length), 0, 'nothing drawn');
+    await g.page.keyboard.press('Escape');
+    await g.page.waitForTimeout(250);
+    t.ok(!(await g.page.locator('.gk-pop').isVisible()), 'Esc: the window closes first');
+    await g.page.keyboard.press('Escape');
+    await g.page.waitForTimeout(250);
+    t.eq(await g.ps(() => PsOnGartic.pen.mode()), 'draw', 'again: drawing again');
+    t.ok(await g.ps(() => PsOnGartic.perspective.shown()), 'the guides stay');
+  },
+
+  'the boxes breathe: Gartic\'s tools a little apart, across and down': async (t) => {
+    const g = t.page(await open(GARTIC));
+    const b = await g.page.evaluate(() => [...document.querySelector('ps-on-gartic').shadowRoot.querySelectorAll('.gk-tools > .gk-tool')].slice(0, 3).map((x) => x.getBoundingClientRect()).map((r) => ({ l: r.left, r: r.right, t: r.top, b: r.bottom })));
+    const across = b[1].l - b[0].r, down = b[2].t - b[0].b;
+    t.ok(across >= 14 && down >= 14, 'apart: ' + Math.round(across) + ' across, ' + Math.round(down) + ' down');
+  },
 };
 

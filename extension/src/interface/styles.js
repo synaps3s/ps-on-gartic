@@ -50,6 +50,10 @@ window.PsOnGartic.styles = {
     /* a turned paper reaches up under Gartic's header; our top bar already shows the prompt */
     html.ps-on.ps-turned .draw .header { visibility: hidden !important; }
     html.ps-lasso-on .draw .core, html.ps-lasso-on .draw .core :not(#drawingCensorOverlay), html.ps-gradient-on .draw .core, html.ps-gradient-on .draw .core :not(#drawingCensorOverlay) { cursor: crosshair !important; }
+    /* the perspective's points (features/perspective.js) */
+    html.ps-persp-on .draw .core, html.ps-persp-on .draw .core :not(#drawingCensorOverlay) { cursor: crosshair !important; }
+    html.ps-persp-on[data-ps-persp=grab] .draw .core, html.ps-persp-on[data-ps-persp=grab] .draw .core :not(#drawingCensorOverlay) { cursor: grab !important; }
+    html.ps-persp-on[data-ps-persp=grabbing] .draw .core, html.ps-persp-on[data-ps-persp=grabbing] .draw .core :not(#drawingCensorOverlay) { cursor: grabbing !important; }
 
     /* screen changes (countdown, lobby, next screen) stay out of our frame; the draw screen doesn't animate */
     html.ps-on .fade-enter:has(.draw), html.ps-on .fade-enter-active:has(.draw), html.ps-on .fade-exit:has(.draw) { opacity: 1 !important; transition: none !important; }
@@ -222,6 +226,11 @@ window.PsOnGartic.styles = {
     .health-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .health-table td { padding: 4px 12px 4px 0; }
     .health-table td.bad { color: #ff8a65; font-weight: 600; }
+    /* the waiting layers about to go out (features/layers.js) */
+    .health.layers-ask { width: min(360px, calc(100vw - 32px)); box-shadow: 0 0 0 2px var(--strong), 0 18px 40px -12px rgba(0,0,0,.7); }
+    .layers-ask .ask-icon { display: flex; color: var(--strong); }
+    .layers-ask .health-actions { justify-content: flex-end; }
+    .layers-ask .health-actions.hidden { display: none; }
     .gridlines { position: absolute; pointer-events: none !important; }
 
     /* buttons */

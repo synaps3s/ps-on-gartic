@@ -206,4 +206,99 @@ module.exports = {
     });
     t.ok(inked > 100, 'drawn on the sketch (' + inked + ' pixels)');
   },
+
+  'a see-through pen line goes out as one even fill: no darker spots where its size changes': async (t) => {
+    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ ends: 'short' }) } }));
+    await g.ps((s) => new Function('return ' + s)()(), fakeReact.toString());
+    await g.ps(() => PsOnGartic.controls.setOpacity(5));
+    await g.page.waitForTimeout(300);
+    await stroke(g);
+    const fills = await g.ps(() => __sent.map(([, d]) => d).filter((d) => d.startsWith('42[2,7,')).map((d) => JSON.parse(d.slice(2))[2].v).filter((v) => v[0] === 8));
+    t.ok(fills.length >= 1, fills.length + ' fill piece(s)');
+    t.ok(fills.every(rooted), 'every one as the server wants it');
+    t.ok(fills.every((v) => v[2][1] === 5), 'at the opacity picked, 50%');
+    t.eq(await g.ps(() => __g.data.length), 0, 'none of Gartic\'s line pieces, which overlap where they join');
+    const cover = new Map();
+    for (const v of fills) for (let i = 3; i < v.length; i += 5) for (let x = v[i]; x < v[i] + v[i + 2]; x++) { const k = x + ',' + v[i + 1]; cover.set(k, (cover.get(k) || 0) + 1); }
+    t.ok([...cover.values()].every((n) => n === 1), 'no point painted twice (' + cover.size + ' points)');
+    // tapered: thin where it starts, full in the middle
+    const thick = (x) => [...cover.keys()].filter((k) => +k.split(',')[0] === x).length;
+    const xs = [...cover.keys()].map((k) => +k.split(',')[0]);
+    const a = Math.min(...xs), b = Math.max(...xs);
+    t.ok(thick(Math.round(a + 4)) < thick(Math.round((a + b) / 2)), 'thinner at its end: ' + thick(Math.round(a + 4)) + ' against ' + thick(Math.round((a + b) / 2)));
+    t.eq(await g.ps(() => __props.data.length), fills.length, 'Gartic has them in its own drawing');
+    // the test page's undo button doesn't reach pieces put in Gartic's drawing: ours knows them as one line
+    t.ok(await g.ps(() => PsOnGartic.pen.canUndo()), 'one undo for the line');
+    await g.ps(() => PsOnGartic.controls.setOpacity(10));
+    await g.page.waitForTimeout(300);
+    await stroke(g);
+    t.ok((await g.ps(() => __g.data.length)) >= 2, 'at 100%: Gartic\'s own line, drawn as it goes');
+  },
+
+  'a thin see-through line, its tips down to 1, is still one piece to send': async (t) => {
+    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ ends: 'long' }) } }));
+    await g.ps((s) => new Function('return ' + s)()(), fakeReact.toString());
+    await g.ps(() => { PsOnGartic.controls.setOpacity(3); PsOnGartic.controls.setSize(4); });
+    await g.page.waitForTimeout(300);
+    await stroke(g);
+    const fills = await g.ps(() => __sent.map(([, d]) => d).filter((d) => d.startsWith('42[2,7,')).map((d) => JSON.parse(d.slice(2))[2].v).filter((v) => v[0] === 8));
+    t.eq(fills.length, 1, 'one fill piece');
+    t.ok(fills.every(rooted), 'as the server wants it');
+  },
+
+  'the sketch: Ctrl+Z takes back its last line, and the wipe too': async (t) => {
+    const g = t.page(await open());
+    await g.page.click('aside.side .layer:has-text("Sketch")');
+    await stroke(g);
+    await stroke(g);
+    const n = () => g.ps(() => PsOnGartic.brushes.sketchLines().length);
+    t.eq(await n(), 2, 'two lines');
+    await g.page.keyboard.press('Control+z');
+    await g.page.waitForTimeout(400);
+    t.eq(await n(), 1, 'Ctrl+Z: one');
+    await g.ps(() => PsOnGartic.brushes.clearSketch());
+    t.eq(await n(), 0, 'wiped');
+    await g.page.keyboard.press('Control+z');
+    await g.page.waitForTimeout(400);
+    t.eq(await n(), 1, 'the wipe taken back');
+    await g.page.click('.paperbar button[aria-label="Redo"]');
+    await g.page.waitForTimeout(400);
+    t.eq(await n(), 0, 'and done again');
+    t.eq(await g.ps(() => __g.data.length), 0, 'Gartic\'s paper never touched');
+  },
+
+  'the sketch goes under the drawing and back, from its row': async (t) => {
+    const g = t.page(await open());
+    await g.page.click('aside.side .layer:has-text("Sketch")');
+    await stroke(g);
+    const where = () => g.ps(() => {
+      const c = document.getElementById('ps-pen-sketch'), core = document.querySelector('.draw .core');
+      const kids = [...core.children];
+      return { under: kids.indexOf(c) < kids.indexOf(core.querySelector('.drawing')), z: c.style.zIndex };
+    });
+    t.eq((await where()).under, false, 'over the drawing at first');
+    await g.page.click('aside.side .layer:has-text("Sketch") button[aria-label="Put the sketch under the drawing"]');
+    await g.page.waitForTimeout(300);
+    t.eq(await g.ps(() => PsOnGartic.settings.get('sketchUnder')), true, 'the setting');
+    t.eq((await where()).under, true, 'under Gartic\'s paper');
+    t.ok(await g.page.locator('aside.side .layers > .layer:last-child:has-text("Sketch")').isVisible(), 'its row at the bottom of the list');
+    await stroke(g);
+    t.eq(await g.ps(() => PsOnGartic.brushes.sketchLines().length), 2, 'still drawn on from underneath');
+    await g.page.click('aside.side .layer:has-text("Sketch") button[aria-label="Put the sketch over the drawing"]');
+    await g.page.waitForTimeout(300);
+    t.eq((await where()).under, false, 'over again');
+  },
+
+  'a special brush: Gartic\'s ring follows the pen while it draws': async (t) => {
+    const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ brush: 'soft' }) } }));
+    await g.ps((s) => new Function('return ' + s)()(), fakeReact.toString());
+    const p = await g.ps(() => { const r = document.querySelector('.draw .core').getBoundingClientRect(); return { x: r.left, y: r.top }; });
+    await g.page.mouse.move(p.x + 150, p.y + 150);
+    await g.page.mouse.down();
+    for (let i = 1; i <= 10; i++) await g.page.mouse.move(p.x + 150 + i * 30, p.y + 150 + i * 8);
+    const during = await g.ps(() => __g.hover);
+    await g.page.mouse.up();
+    await g.page.waitForTimeout(800);
+    t.ok(during && Math.abs(during[0] - (p.x + 450)) < 2 && Math.abs(during[1] - (p.y + 230)) < 2, 'the ring is where the brush is: ' + JSON.stringify(during));
+  },
 };

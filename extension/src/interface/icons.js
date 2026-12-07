@@ -316,4 +316,27 @@ window.PsOnGartic.icons = {
 
   more: `
     <path class="s" d="M6.6 9.6h10.8L12 15.4z"/>`,
+
+  // the view mirrored: a shape and its reflection across the middle, the arrow going both ways
+  mirror: `
+    <path class="ls" stroke-width="1.4" stroke-dasharray="2 1.7" d="M12 7v15"/>
+    <path class="s" d="M10 8.6v12.2H3.4z"/>
+    <path class="lt" stroke-width="1.6" stroke-linejoin="round" d="M14 8.6v12.2h6.6z"/>
+    <path class="ls" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M5.6 3.8h12.8M7.4 2.1 5.6 3.8l1.8 1.7M16.6 2.1l1.8 1.7-1.8 1.7"/>`,
+
+  // a horizon with its vanishing point, the ground running to it
+  perspective: `
+    <path class="t" d="M12 9.6 21.5 20.6h-19z"/>
+    <path class="lt" stroke-width="1.3" stroke-linecap="round" d="M12 9.6 2.5 15.4M12 9.6l9.5 5.8"/>
+    <path class="ls" stroke-width="1.5" stroke-linecap="round" d="M12 9.6 2.5 20.6M12 9.6l9.5 11"/>
+    <path class="ls" stroke-width="1.9" stroke-linecap="round" d="M1.8 9.6h20.4"/>
+    <circle class="s" cx="12" cy="9.6" r="2.3"/>`,
+
+  // the Sketch (dashed) over the drawing, or under it
+  sketchOver: `
+    <path class="t" d="M12 11.4 21.4 15.9 12 20.4 2.6 15.9z"/>
+    <path class="ls" stroke-width="1.6" stroke-dasharray="2.2 1.6" stroke-linejoin="round" d="M12 3.6 21.4 8.1 12 12.6 2.6 8.1z"/>`,
+  sketchUnder: `
+    <path class="ls" stroke-width="1.6" stroke-dasharray="2.2 1.6" stroke-linejoin="round" d="M12 11.4 21.4 15.9 12 20.4 2.6 15.9z"/>
+    <path class="t" d="M12 3.6 21.4 8.1 12 12.6 2.6 8.1z"/>`,
 };

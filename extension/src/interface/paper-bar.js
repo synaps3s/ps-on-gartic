@@ -3,10 +3,9 @@
 (() => {
   const ps = window.PsOnGartic;
   const { el, icon } = ps.ui;
-  const GRID_NAMES = ['8 × 4.5', '16 × 9', '32 × 18'];
   const MARKS = 12;
 
-  let bar = null, sending = null, label = null, meter = null, kept = null, zoomOut = null, zoomLevel = null, zoomIn = null, move = null, turnLevel = null;
+  let bar = null, sending = null, label = null, meter = null, kept = null, zoomOut = null, zoomLevel = null, zoomIn = null, move = null, turnLevel = null, mirror = null;
 
   function build() {
     label = el('span');
@@ -26,7 +25,7 @@
       el('button', { class: 'btn square', 'aria-label': ps.t('paper.redo'), title: ps.t('paper.redo'), onclick: () => ps.controls.redo() }, icon('redo')),
       el('div', { class: 'sep' }),
       el('button', { class: 'btn' + (s.get('grid') ? ' on' : ''), 'aria-pressed': String(!!s.get('grid')), title: ps.t('paper.grid'), onclick: () => s.set('grid', !s.get('grid')) }, icon('grid'), el('span', { class: 'lbl' }, ps.t('paper.grid'))),
-      el('button', { class: 'btn small', title: ps.t('paper.gridSize'), onclick: () => { s.set('gridStep', (s.get('gridStep') + 1) % 3); s.set('grid', true); } }, GRID_NAMES[s.get('gridStep')]),
+      el('button', { class: 'btn small', title: ps.t('paper.gridSize'), onclick: () => { s.set('gridStep', (s.get('gridStep') + 1) % ps.grid.NAMES.length); s.set('grid', true); } }, ps.grid.NAMES[s.get('gridStep')] || ps.grid.NAMES[1]),
       el('button', { class: 'btn' + (ref.open ? ' on' : ''), 'aria-pressed': String(!!ref.open), title: ps.t('paper.reference'), onclick: () => s.set('reference', { ...ref, open: !ref.open }) }, icon('picture'), el('span', { class: 'lbl' }, ps.t('paper.reference'))),
       el('div', { class: 'sep' }),
       zoomOut = el('button', { class: 'btn square', title: ps.t('zoom.out'), 'aria-label': ps.t('zoom.out'), onclick: () => ps.zoom.zoomOut() }, icon('zoomOut')),
@@ -38,6 +37,7 @@
       el('button', { class: 'btn square', title: ps.t('turn.left'), 'aria-label': ps.t('turn.left'), onclick: () => ps.rotate.by(-15) }, icon('turnLeft')),
       turnLevel = el('button', { class: 'btn small zoom-level', title: ps.t('turn.straight'), onclick: () => ps.rotate.reset() }),
       el('button', { class: 'btn square', title: ps.t('turn.right'), 'aria-label': ps.t('turn.right'), onclick: () => ps.rotate.by(15) }, icon('turnRight')),
+      mirror = el('button', { class: 'btn square', title: ps.t('turn.mirror'), 'aria-label': ps.t('turn.mirror'), onclick: () => ps.rotate.mirror() }, icon('mirror')),
       el('div', { class: 'sep' }),
       el('button', { class: 'btn', title: ps.t('corner.classic.note'), onclick: () => s.set('mode', 'classic') }, icon('classic'), el('span', { class: 'lbl' }, ps.t('corner.classic'))),
       kept = el('button', { class: 'btn', title: ps.t('keep.note'), onclick: () => ps.gallery.open() }, icon('album'), el('span', { class: 'lbl' }, ps.t('keep.button', { n: ps.keep.all().length }))),
@@ -50,7 +50,9 @@
   function showTurn() {
     if (!turnLevel) return;
     turnLevel.textContent = ps.rotate.angle() + '°';
-    turnLevel.classList.toggle('on', ps.rotate.on());
+    turnLevel.classList.toggle('on', !!ps.rotate.angle());
+    mirror.classList.toggle('on', ps.rotate.mirrored());
+    mirror.setAttribute('aria-pressed', String(ps.rotate.mirrored()));
   }
 
   function showZoom() {

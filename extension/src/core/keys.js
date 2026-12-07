@@ -68,11 +68,12 @@
     if (artistKeys(e)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (ps.classic() || typing(origin(e)) || ps.elsewhere(e) || !ps.gartic || !ps.gartic.book() || ps.gartic.screen() !== 'draw' || !ps.toolsPanel) return;
-    // Shift + [ and ] turn the paper, Shift + 0 puts it straight (gartic/rotate.js)
-    if (e.shiftKey && ['BracketLeft', 'BracketRight', 'Digit0'].includes(e.code) && ps.rotate) {
+    // Shift + [ and ] turn the paper, Shift + 0 puts it straight, Shift + M mirrors the view (gartic/rotate.js)
+    if (e.shiftKey && ['BracketLeft', 'BracketRight', 'Digit0', 'KeyM'].includes(e.code) && ps.rotate) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (e.code === 'Digit0') ps.rotate.reset(); else ps.rotate.by(e.code === 'BracketLeft' ? -15 : 15);
+      if (e.code === 'KeyM') { if (!e.repeat) ps.rotate.mirror(); }
+      else if (e.code === 'Digit0') ps.rotate.reset(); else ps.rotate.by(e.code === 'BracketLeft' ? -15 : 15);
       return;
     }
     if (s.get('colourKeys') && colourKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }

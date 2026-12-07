@@ -117,6 +117,7 @@ module.exports = {
     t.eq(await g.ps(() => PsOnGartic.layers.stack().map((l) => l.name)), ['Layer 1', 'Drawing', 'Layer 2'], 'Drawing between the two');
     t.eq(await sent(g), 0, 'all three waiting');
     await g.page.click('aside.side .layer[data-layer="' + over + '"] button[aria-label^="Send"]');
+    await g.page.click('.window button.main:has-text("Send")');
     await g.page.waitForTimeout(3000);
     t.eq(await order(g), ['under', 'drawing', 'over'], 'the top layer\'s arrow sent the whole stack, bottom first');
     t.ok(await g.ps(() => PsOnGartic.log.entries().some((e) => e.area === 'layers' && e.message.includes('"Layer 1", "Drawing", "Layer 2"'))), 'one send, in that order');
@@ -124,6 +125,8 @@ module.exports = {
 
   'Drawing is live again once nothing under it waits': async (t) => {
     const g = t.page(await open({ storage: settings() }));
+    // Gartic's Done there: no card about it over the panel
+    await doneButton(g);
     const under = await layerUnderDrawing(g);
     t.eq(await g.ps(() => PsOnGartic.settings.get('drawingAt')), 1, 'Alt + up arrow moved Drawing over the layer');
     t.ok(await g.page.locator('aside.side .layer[data-layer="drawing"]').evaluate((r) => r === r.getRootNode().activeElement), 'its row still has the focus');
@@ -131,6 +134,7 @@ module.exports = {
     t.eq(await sent(g), 0, 'held while the layer under it waits');
     // only the layer under it is sent; with nothing left waiting under it, Drawing's part follows
     await g.page.click('aside.side .layer[data-layer="' + under + '"] button[aria-label^="Send"]');
+    await g.page.click('.window button.main:has-text("Send")');
     await g.page.waitForTimeout(2500);
     t.eq(await order(g), ['under', 'drawing'], 'the layer, then what Drawing held');
     t.eq(await pieces(g, 'drawing'), 0, 'Drawing holds nothing');

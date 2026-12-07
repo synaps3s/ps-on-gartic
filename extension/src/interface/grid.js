@@ -3,7 +3,9 @@
 (() => {
   const ps = window.PsOnGartic;
   const { el } = ps.ui;
-  const STEPS = [[8, 4.5], [16, 9], [32, 18]];
+  // columns and rows; the last one is the thirds
+  const STEPS = [[8, 4.5], [16, 9], [32, 18], [3, 3]];
+  const NAMES = ['8 × 4.5', '16 × 9', '32 × 18', '3 × 3'];
 
   let lines = null;
 
@@ -28,5 +30,10 @@
     });
   }
 
-  ps.grid = { build, place };
+  ps.grid = { build, place, NAMES,
+    // Gartic look and Studio: off, or one of the sizes
+    choices: () => [['off', ps.t('paper.grid.off')], ...NAMES.map((n, i) => [String(i), i === 3 ? n + ' · ' + ps.t('paper.grid.thirds') : n])],
+    get: () => (ps.settings.get('grid') ? String(ps.settings.get('gridStep')) : 'off'),
+    set: (v) => { if (v === 'off') ps.settings.set('grid', false); else { ps.settings.set('gridStep', +v); ps.settings.set('grid', true); } },
+  };
 })();

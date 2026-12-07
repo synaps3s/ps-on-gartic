@@ -151,7 +151,8 @@
     }
   }
 
-  // ----- layers: Sketch on top, then the waiting layers with Drawing among them -----
+  // ----- layers: the Sketch on top (or at the bottom, when it's under the drawing), and the waiting
+  // layers with Drawing among them -----
 
   function drawLayers() {
     if (!p.layers || moving || renaming) return;
@@ -159,16 +160,19 @@
     const focused = p.layers.querySelector('.layer[data-layer]:focus');
     const sketchEye = el('button', { class: 'eye', title: ps.t('layer.showHide'), 'aria-label': ps.t('layer.showHide'),
       onclick: (e) => { e.stopPropagation(); ps.settings.set('sketchShown', !ps.settings.get('sketchShown')); } }, icon(ps.settings.get('sketchShown') ? 'eye' : 'eyeOff'));
+    const under = !!ps.settings.get('sketchUnder');
     const sketch = el('div', { class: 'layer' + (at === 'sketch' ? ' on' : ''), role: 'button', tabindex: '0', onclick: () => ps.settings.set('layer', 'sketch') },
       sketchEye,
-      el('div', { class: 'name' }, el('b', null, ps.t('layer.sketch')), el('small', null, ps.t('layer.sketch.note'))),
+      el('div', { class: 'name' }, el('b', null, ps.t('layer.sketch')), el('small', null, ps.t(under ? 'layer.sketch.under' : 'layer.sketch.note'))),
+      el('button', { class: 'btn small', title: ps.t(under ? 'layer.sketch.toOver' : 'layer.sketch.toUnder'), 'aria-label': ps.t(under ? 'layer.sketch.toOver' : 'layer.sketch.toUnder'), 'aria-pressed': String(under),
+        onclick: (e) => { e.stopPropagation(); ps.settings.set('sketchUnder', !under); } }, icon(under ? 'sketchUnder' : 'sketchOver')),
       el('button', { class: 'btn small', title: ps.t('layer.clear'), 'aria-label': ps.t('layer.clear'), onclick: (e) => { e.stopPropagation(); ps.brushes.clearSketch(); } }, icon('trash')));
     const rows = ps.layers.stack().slice().reverse().map((l) => (l.id === 'drawing' ? drawingRow(at === 'drawing') : waitingRow(l, at === l.id)));
     // what's already sent can't go over a waiting layer
     const sent = ps.layers.sentUnder() ? [el('div', { class: 'layer sent-under' }, el('span', { class: 'eye still' }, icon('picture')),
       el('div', { class: 'name' }, el('small', null, ps.t('layer.sentUnder'))))] : [];
     const top = p.layers.scrollTop;
-    p.layers.replaceChildren(sketch, ...rows, ...sent);
+    p.layers.replaceChildren(...(under ? [...rows, ...sent, sketch] : [sketch, ...rows, ...sent]));
     p.layers.scrollTop = top;
     if (focused) { const row = p.layers.querySelector('.layer[data-layer="' + focused.dataset.layer + '"]'); if (row) row.focus(); }
     // the picked layer in view, scrolling the list only (a new one may be out of sight)
@@ -199,7 +203,7 @@
       el('span', { class: 'eye still' }, icon('eye')),
       el('div', { class: 'name' }, el('b', null, ps.t('layer.drawing')), el('small', null, info)),
       el('button', { class: 'btn small', title: ps.t('layer.send'), 'aria-label': ps.t('layer.send'), disabled: !n,
-        onclick: (e) => { e.stopPropagation(); L.send('drawing'); } }, icon('merge')),
+        onclick: (e) => { e.stopPropagation(); L.sendAsked('drawing'); } }, icon('merge')),
       // where the others have Delete: the grips stay in line
       el('span', { class: 'btn small', 'aria-hidden': 'true', style: { visibility: 'hidden' } }, icon('trash')),
       el('span', { class: 'grip', title: ps.t('layer.move'), onpointerdown: (e) => dragStart(e, 'drawing') }, icon('grip')));
@@ -218,7 +222,7 @@
       el('button', { class: 'eye', title: ps.t('layer.showHide'), 'aria-label': ps.t('layer.showHide'), onclick: (e) => { e.stopPropagation(); ps.layers.toggle(l.id); } }, icon(l.shown ? 'eye' : 'eyeOff')),
       el('div', { class: 'name', title: ps.t('layer.rename'), ondblclick: (e) => { e.stopPropagation(); rename(l, name); } }, name, el('small', null, info)),
       el('button', { class: 'btn small', title: ps.t('layer.send'), 'aria-label': ps.t('layer.send'), disabled: !n || !l.shown,
-        onclick: (e) => { e.stopPropagation(); ps.layers.send(l.id); } }, icon('merge')),
+        onclick: (e) => { e.stopPropagation(); ps.layers.sendAsked(l.id); } }, icon('merge')),
       el('button', { class: 'btn small', title: ps.t('layer.delete'), 'aria-label': ps.t('layer.delete'), onclick: (e) => { e.stopPropagation(); ps.layers.remove(l.id); } }, icon('trash')),
       el('span', { class: 'grip', title: ps.t('layer.move'), onpointerdown: (e) => dragStart(e, l.id) }, icon('grip')));
     return row;
@@ -315,7 +319,7 @@
   ps.on('gartic-changed', update);
   ps.on('settings', (k) => {
     if (['recentColours', 'layout', 'compact', 'panelsWidth', 'brush', 'theme', 'size', 'palette', 'customPalettes', '*'].includes(k)) update();
-    if (['layer', 'layers', 'drawingAt', 'sketchShown', '*'].includes(k)) drawLayers();
+    if (['layer', 'layers', 'drawingAt', 'sketchShown', 'sketchUnder', '*'].includes(k)) drawLayers();
   });
   ps.on('layers', drawLayers);
 

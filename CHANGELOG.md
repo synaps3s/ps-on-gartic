@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0 (2026-12-07)
+
+- Waiting layers no longer go out in the middle of a line: near the end of the time they wait for the line you're drawing to end. 15 seconds before they'd have to go, a card asks: Send now, or Not yet, and they go by themselves at the last moment. Their arrow asks before sending too, with Don't ask again; Settings › Gartic › Ask before sending layers turns the questions off
+- Undo on the Sketch: Ctrl+Z takes back its last line, and a wipe too
+- The Sketch can go under the drawing: the button on its row puts it under Gartic's paper, so what you draw goes over it, and back over
+- Mirror the view (Shift + M, or its button by the turn ones): the drawing, the layers and the Sketch flipped on your screen only, to check the shapes; what you draw lands where it shows. Flip in Select and move's options, with nothing picked, flips the whole layer
+- Perspective, a new tool: guides on your screen only, never sent. 1 point, 2 points, 3 from above or from below, isometric. A click on the paper brings the nearest point there, a drag moves it, the two on the horizon stay level; few, some or many lines. While they show, Gartic's Line tool runs along them (Shift: its own line). Gone at the next drawing
+- A see-through line (opacity under 100%) is one colour all over, as Gartic's own: with pressure or tapered ends it was made of pieces whose round ends overlapped, darker where the size changed. It now goes out when you lift the pen, as one even fill with its mirrors, so others see it whole at once, in the replay too. At 100% nothing changes
+- Gartic's ring under the pen follows every stroke of ours while it's drawn, the special brushes too, on a turned or mirrored paper as well: it stayed where the stroke began
+- Gartic look: the buttons in the boxes a little further apart
+- Gartic look: the grid button offers its sizes and Off, as in Studio; the view box has Mirror and Perspective too
+- The grid has a size in thirds (3 × 3) too
+
 ## 1.1.0 (2026-12-05)
 
 - Your settings, themes (their logos and pictures too) and word lists are on the moderator's page as well. To Chrome mod.garticphone.com is another site, with its own data: the extension now keeps a copy in its own storage, on your computer only (its one new permission), and what you change on one page is on the other at once. Pictures and videos from your computer bigger than 2 MB stay on the site where you added them

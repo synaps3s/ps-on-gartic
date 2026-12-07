@@ -4,6 +4,9 @@
 // Drawing can sit among them. While a layer under it waits, what you draw on Drawing waits too
 // (Drawing's part, kept like a layer's), and the stack goes out bottom first. What's already
 // sent stays under everything.
+// Before they go they ask (Settings › Gartic): the arrow asks in a window; when the time runs short
+// a card asks a little before they'd have to go, and they go by themselves only at the last moment
+// they still make it, never in the middle of a stroke.
 
 (() => {
   const ps = window.PsOnGartic;
@@ -373,11 +376,16 @@
     d.n = lines.length;
     changed(SK);
   }
-  // a line drawn on it, or it was wiped: what Select and move did to it can't be undone any more
-  ps.on('sketch', () => {
-    steps = steps.filter((st) => st.id !== SK);
+  // a line drawn on it, or it was wiped (pen/brushes.js gives the lines before): one undo step, as
+  // what Select and move does to it. With no lines before (a new turn) there's nothing to go back to
+  ps.on('sketch', (change) => {
     redo = redo.filter((r) => r.id !== SK);
     if (sel && sel.id === SK) { sel = null; showSelection(); }
+    if (!change || !change.before) { steps = steps.filter((st) => st.id !== SK); return; }
+    syncSketch();
+    ps.pen.newAction();
+    steps.push({ id: SK, kind: 'edit', before: change.before.map((l) => ({ piece: toPiece(l) })), mark: ps.pen.sentSeq() });
+    ps.emit('layers');
   });
 
   function renderSketch() {
@@ -531,10 +539,23 @@
     });
   }
 
+  // nothing picked: the whole layer (or the Sketch), which stays picked
   function flip(across) {
+    if (!sel) {
+      const id = movable();
+      if (id === SK) syncSketch();
+      if (!id || !data(id).pieces.length) return;
+      sel = { id, idx: new Set(data(id).pieces.map((_, i) => i)) };
+    }
     const b = selBox();
     if (b) reshape(about(across === 'x' ? [-1, 0, 0, 1] : [1, 0, 0, -1], [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]));
   }
+  const canFlip = () => {
+    if (sel) return true;
+    const id = movable();
+    if (id === SK) return ps.brushes.sketchLines().length > 0;
+    return !!id && data(id).pieces.length > 0;
+  };
 
   // styles.js shows it
   function cursor(kind) {
@@ -728,14 +749,20 @@
     if (data(DRAWING).pieces.length && !below().some(waits)) send(DRAWING, 'nothing waits under Drawing');
   }
 
-  // shown layers up to upTo (all if none), bottom first, as one action; Drawing's part goes along
-  // when this leaves nothing waiting under it
-  function send(upTo = null, why = 'asked') {
+  // shown layers up to upTo (all if none), bottom first; Drawing's part goes along when this leaves
+  // nothing waiting under it
+  function outgoing(upTo) {
     const all = stack();
     const stop = upTo ? all.findIndex((l) => l.id === upTo) : all.length - 1;
     const go = all.slice(0, stop + 1).filter((l) => count(l));
     const di = all.findIndex((l) => l.id === DRAWING);
     if (go.length && stop < di && count(all[di]) && !all.slice(0, di).some((l) => !go.includes(l) && waits(l))) go.push(all[di]);
+    return go;
+  }
+
+  // as one action
+  function send(upTo = null, why = 'asked') {
+    const go = outgoing(upTo);
     if (!go.length || !ps.gartic.book()) return Promise.resolve(0);
     const left = secondsLeft();
     const takes = seconds(go.map((l) => l.id));
@@ -779,30 +806,111 @@
 
   // Speeds 4, 6 and 7 start the clock only when someone finishes (_app: timeStarted false at the
   // turn's start, event 25 starts it; page.js time() gives a quarter of the time): no countdown
-  // to plan by before that, and little time after
+  // to plan by before that, and little time after: no time to ask either
   function lateClock() {
     const clock = document.querySelector('.draw .time');
     const p = clock && ps.lobby && ps.lobby.propsOf(clock, (x) => 'reduced' in x && 'timeStarted' in x, 6);
     return !!(p && p.reduced);
   }
   const canSend = () => !going.size && ps.gartic.screen() === 'draw' && !!ps.gartic.book() && waitingPieces() > 0;
-  const hurry = (why) => { if (canSend() && lateClock()) send(null, why); };
-  ps.on('clock', () => hurry('the clock started'));
-  ps.on('ready', (n) => { if (n > 0) hurry('someone finished'); });
+  // seconds before the end they have to start, with room for what's already queued
+  const due = () => seconds(stack().filter((l) => count(l)).map((l) => l.id)) * SLACK + MARGIN_S;
+  const asking = () => !!s.get('confirmLayers');
 
-  // before the time runs out, with room for what's already queued
-  setInterval(ps.safe('layers', () => {
-    if (!canSend()) return;
+  // ----- going by themselves -----
+
+  const ASK_S = 15;   // the card comes this long before they'd have to go
+  const SENT_MS = 6000;
+  let told = null;    // the card: { kind: 'ask', in } or { kind: 'sent', why, until }
+  let notYet = false; // answered "not yet" this turn: no more asking, they still go at the last moment
+  let turnNo = 0;
+
+  // not in the middle of a stroke: the next check, a second later
+  function goNow(why) {
+    if (ps.pen.pressed()) return false;
+    send(null, why);
+    if (asking()) tell({ kind: 'sent', why, until: performance.now() + SENT_MS });
+    return true;
+  }
+
+  function check() {
+    if (told && told.kind === 'sent' && performance.now() > told.until) tell(null);
+    if (!canSend()) { if (told && told.kind === 'ask') tell(null); return; }
     const left = secondsLeft();
     if (left === null) return;
-    if (lateClock()) { send(null, 'the clock started'); return; }
-    const shown = stack().filter((l) => count(l)).map((l) => l.id);
-    if (left <= seconds(shown) * SLACK + MARGIN_S) send(null, Math.round(left) + ' s left');
-  }), 1000);
+    if (lateClock()) { goNow('the clock started'); return; }
+    const need = due();
+    if (left <= need) { goNow(Math.round(left) + ' s left'); return; }
+    if (asking() && !notYet && left <= need + ASK_S) tell({ kind: 'ask', in: Math.max(1, Math.ceil(left - need)) });
+    else if (told && told.kind === 'ask') tell(null);
+  }
+
+  const hurry = (why) => { if (canSend() && lateClock()) goNow(why); };
+  ps.on('clock', () => hurry('the clock started'));
+  ps.on('ready', (n) => { if (n > 0) hurry('someone finished'); });
+  setInterval(ps.safe('layers', check), 1000);
+
+  // the card, bottom right: built once, its words changed in place (a button rebuilt under the
+  // pointer would lose the click)
+  const card = {};
+  function tell(what) {
+    told = what;
+    if (!card.box && !what) return;
+    const { el, icon } = ps.ui;
+    if (!card.box) {
+      card.icon = el('span', { class: 'ask-icon' });
+      card.title = el('b');
+      card.text = el('p');
+      card.notYet = el('button', { class: 'btn line small', onclick: () => { notYet = true; ps.log.info('layers', 'Not yet: they go by themselves at the last moment'); tell(null); } }, ps.t('layer.auto.notYet'));
+      card.now = el('button', { class: 'btn main small', onclick: () => { tell(null); send(null, 'asked, the time running short'); } }, icon('merge'), el('span', null, ps.t('layer.auto.now')));
+      card.actions = el('div', { class: 'health-actions' }, card.notYet, card.now);
+      card.box = el('div', { class: 'health layers-ask hidden', role: 'alert' },
+        el('div', { class: 'health-head' }, card.icon, card.title,
+          el('button', { class: 'btn square small', title: ps.t('common.close'), 'aria-label': ps.t('common.close'), onclick: () => { if (told && told.kind === 'ask') notYet = true; tell(null); } }, icon('close'))),
+        card.text, card.actions);
+      ps.ui.frame().append(card.box);
+    }
+    card.box.classList.toggle('hidden', !what);
+    if (!what) return;
+    const sent = what.kind === 'sent';
+    if (card.box.dataset.kind !== what.kind) {
+      card.box.dataset.kind = what.kind;
+      card.icon.replaceChildren(icon(sent ? 'merge' : 'wait'));
+    }
+    const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
+    put(card.title, ps.t(sent ? 'layer.auto.sentTitle' : 'layer.auto.title'));
+    card.actions.classList.toggle('hidden', sent);
+    if (sent) { put(card.text, ps.t(what.why === 'the clock started' || what.why === 'someone finished' ? 'layer.auto.sentLate' : 'layer.auto.sent')); return; }
+    const names = stack().filter((l) => count(l)).map((l) => l.name).join(', ');
+    put(card.text, ps.t('layer.auto.note', { names, s: Math.ceil(seconds(stack().filter((l) => count(l)).map((l) => l.id))), n: what.in }));
+  }
+
+  // ----- by hand -----
+
+  // the arrow on a row, or on Drawing: what goes, asked first
+  function sendAsked(upTo = null) {
+    const go = outgoing(upTo);
+    if (!go.length || !ps.gartic.book()) return;
+    if (!asking()) { send(upTo, 'asked'); return; }
+    const { el, icon } = ps.ui;
+    const n = go.reduce((k, l) => k + count(l), 0);
+    const at = turnNo;
+    const go2 = () => { ps.windows.close(); if (at === turnNo) send(upTo, 'asked'); };
+    ps.windows.show({
+      title: ps.t('layer.ask.title'), iconName: 'merge',
+      body: () => [
+        el('p', { class: 'explain' }, ps.t(n === 1 ? 'layer.ask.one' : 'layer.ask.note', { names: go.map((l) => l.name).join(', '), n, s: Math.ceil(seconds(go.map((l) => l.id))) })),
+        el('div', { class: 'inline done-actions' },
+          el('button', { class: 'btn line', title: ps.t('layer.ask.always.note'), onclick: () => { s.set('confirmLayers', false); go2(); } }, ps.t('layer.ask.always')),
+          el('button', { class: 'btn line', onclick: () => ps.windows.close() }, ps.t('layer.ask.no')),
+          el('button', { class: 'btn main', onclick: go2 }, icon('merge'), ps.t('layer.ask.yes'))),
+      ],
+    });
+  }
 
   const done = ps.controls.done;
   // Gartic's own button too (Classic): features/confirm-done.js
-  ps.controls.done = () => { if (waitingPieces()) send(null, 'Done'); done(); };
+  ps.controls.done = () => { if (waitingPieces()) send(null, 'Done'); tell(null); done(); };
 
   // the eraser works on Drawing, and Gartic's own bucket (ours, features/fill.js, fills waiting layers too)
   function toDrawing() {
@@ -815,6 +923,9 @@
   });
 
   ps.on('turn', () => {
+    turnNo++;
+    notYet = false;
+    tell(null);
     sel = grab = null;
     showSelection();
     content.clear();
@@ -838,7 +949,7 @@
   });
 
   ps.layers = {
-    list, stack, add, remove, move, send, holds, flip,
+    list, stack, add, remove, move, send, sendAsked, holds, flip, canFlip,
     // the picked pieces' box, paper units, or null
     selection: () => (sel ? selBox() : null),
     rename: (id, name) => { const v = String(name || '').trim().slice(0, 40); if (v) setLayer(id, { name: v }); },

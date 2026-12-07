@@ -19,7 +19,7 @@
   // our button -> Gartic's tool (outline, filled)
   const SHAPES = { rect: ['reb', 'rec'], ellipse: ['ellb', 'ell'] };
   // our button -> the pen's mode
-  const MODES = { curve: 'curve', select: 'copy', ghost: 'ghost', shift: 'move', lasso: 'lasso', gradient: 'gradient', shapes: 'shapes' };
+  const MODES = { curve: 'curve', select: 'copy', ghost: 'ghost', shift: 'move', lasso: 'lasso', gradient: 'gradient', shapes: 'shapes', perspective: 'persp' };
 
   let panel = null, chip = null;
   const buttons = {};
@@ -96,13 +96,15 @@
     select: { click: () => pickMode('select') },
     ghost: { click: () => pickMode('ghost') },
     symmetry: { click: symmetryList, key: () => ps.pen.setSymmetry(!ps.pen.settings.sym), mode: true },
+    // its points are placed in its own mode; the guides stay when you go back to drawing
+    perspective: { click: () => pickMode('perspective'), mode: true },
     snap: { click: toggle('perfectShapes'), mode: true },
     filled: { click: toggleFilled, mode: true },
   };
   const label = (id) => ps.t(TOOLS[id].label || 'tool.' + id);
 
   // '|' a divider, '~' the space before the group at the bottom
-  const DEFAULT_ORDER = ['pen', 'ers', '|', 'lin', 'curve', 'rect', 'ellipse', 'shapes', '|', 'fil', 'lasso', 'gradient', 'dropper', '|', 'shift', 'select', 'ghost', '~', 'symmetry', 'snap', 'filled'];
+  const DEFAULT_ORDER = ['pen', 'ers', '|', 'lin', 'curve', 'rect', 'ellipse', 'shapes', '|', 'fil', 'lasso', 'gradient', 'dropper', '|', 'shift', 'select', 'ghost', '~', 'symmetry', 'perspective', 'snap', 'filled'];
 
   // the saved order, cleaned: unknown ids out, one '~', tools added in a later version where they go by default
   function order() {
@@ -214,6 +216,7 @@
       filled: !!ps.settings.get('filledShapes'),
       symmetry: !!ps.pen.settings.sym,
       snap: !!ps.settings.get('perfectShapes'),
+      perspective: ps.pen.mode() === 'persp' || (!!ps.perspective && ps.perspective.shown()),
     };
     const missing = { fil: !has('fil'), filled: !has('rec') };
     // Animation games: out of sight, as Gartic has them, with its notes and eye in their place
@@ -236,6 +239,7 @@
 
   ps.on('gartic-changed', update);
   ps.on('pen', update);
+  ps.on('perspective', update);
   ps.on('settings', (k) => {
     if (['toolsOrder', 'toolsHidden', 'toolsColumns', 'toolKeysShown', 'keys', 'compact', '*'].includes(k)) fill();
     else if (['filledShapes', 'perfectShapes', 'layout'].includes(k)) update();

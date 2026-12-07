@@ -86,6 +86,20 @@
     }));
     p.shapeOpts = el('div', { class: 'opt-group' }, p.shapeKind, opt(ps.t('shapes.fill'), p.filled), p.sides);
 
+    // the perspective guides: their kind, how many lines, the Line tool along them, off
+    p.perspKind = opt(ps.t('persp.kind'), pick({
+      label: ps.t('persp.kind'), choices: ps.perspective.KINDS.map((v) => [v, ps.t('persp.' + v), ps.t('persp.' + v + '.note')]),
+      get: () => s.get('perspKind'), set: (v) => s.set('perspKind', v),
+    }));
+    p.perspLines = opt(ps.t('persp.lines'), pick({
+      label: ps.t('persp.lines'), choices: ['few', 'some', 'many'].map((v) => [v, ps.t('persp.lines.' + v)]),
+      get: () => s.get('perspLines'), set: (v) => s.set('perspLines', v),
+    }));
+    p.perspSnap = el('button', { class: 'btn line small', title: ps.t('persp.snap.note'), onclick: () => s.set('perspSnap', !s.get('perspSnap')) }, ps.t('persp.snap'));
+    p.perspShow = el('button', { class: 'btn line small', onclick: () => ps.perspective.toggle() });
+    p.perspReset = el('button', { class: 'btn line small', title: ps.t('persp.reset.note'), onclick: () => ps.perspective.reset() }, ps.t('persp.reset'));
+    p.persp = el('div', { class: 'opt-group' }, p.perspKind, p.perspLines, opt(ps.t('tool.lin'), p.perspSnap), opt(ps.t('persp.guides'), p.perspShow, p.perspReset));
+
     p.flip = opt(ps.t('move.flip'),
       el('button', { class: 'btn line small', onclick: () => ps.layers.flip('x') }, ps.t('move.flipX')),
       el('button', { class: 'btn line small', onclick: () => ps.layers.flip('y') }, ps.t('move.flipY')));
@@ -94,7 +108,7 @@
       p.cur,
       p.size = opt(ps.t('size.title'), p.sizeRange, p.sizeNumber),
       p.op = opt(ps.t('opacity.title'), p.opRange, p.opValue),
-      p.pressure, p.smooth, p.ends, p.effect, p.shapeOpts, p.gradTo, p.gradSteps, p.gaps, p.flip,
+      p.pressure, p.smooth, p.ends, p.effect, p.shapeOpts, p.gradTo, p.gradSteps, p.gaps, p.flip, p.persp,
       p.hint = el('span', { class: 'opt-hint hidden' }));
     update();
     return bar;
@@ -117,7 +131,7 @@
     const moving = ps.pen.mode() === 'move';
     for (const part of [p.size, p.op, p.pressure, p.smooth, p.ends, p.effect]) part.classList.toggle('hidden', moving);
     p.flip.classList.toggle('hidden', !moving);
-    p.flip.classList.toggle('off', !(ps.layers && ps.layers.selection()));
+    p.flip.classList.toggle('off', !(ps.layers && ps.layers.canFlip()));
     // the bucket, the lasso and the gradient: their own options in place of the pen's
     const filling = ps.pen.mode() === 'lasso' || ps.pen.mode() === 'gradient' || (garticTool === 'fil' && ps.pen.mode() === 'draw');
     const grad = ps.pen.mode() === 'gradient';
@@ -143,7 +157,17 @@
       p.filled.setAttribute('aria-pressed', String(!!s.get('filledShapes')));
       p.sides.classList.toggle('hidden', s.get('shapeKind') !== 'polygon');
     }
-    const hint = moving ? (ps.layers.waitingPicked() || s.get('layer') === 'sketch' ? 'move.hint' : 'move.notHere') : ps.pen.mode() === 'lasso' ? 'lasso.hint' : grad ? 'gradient.hint' : shaping ? 'shapes.hint' : null;
+    // the perspective: only its own options
+    const guiding = ps.pen.mode() === 'persp';
+    p.persp.classList.toggle('hidden', !guiding);
+    if (guiding) {
+      for (const part of [p.size, p.op, p.pressure, p.smooth, p.ends, p.effect, p.gaps]) part.classList.add('hidden');
+      const shown = ps.perspective.shown();
+      p.perspShow.textContent = ps.t(shown ? 'persp.hide' : 'persp.show');
+      p.perspSnap.classList.toggle('on', !!s.get('perspSnap'));
+      p.perspSnap.setAttribute('aria-pressed', String(!!s.get('perspSnap')));
+    }
+    const hint = moving ? (ps.layers.waitingPicked() || s.get('layer') === 'sketch' ? 'move.hint' : 'move.notHere') : ps.pen.mode() === 'lasso' ? 'lasso.hint' : grad ? 'gradient.hint' : shaping ? 'shapes.hint' : guiding ? 'persp.hint' : null;
     p.hint.classList.toggle('hidden', !hint);
     if (hint) p.hint.textContent = ps.t(hint);
     for (const b of pickers) b.refresh();
@@ -162,7 +186,9 @@
   ps.on('gartic-changed', update);
   ps.on('pen', update);
   ps.on('selection', update);
-  ps.on('settings', (k) => { if (['gradientTo', 'gradientFade', 'gradientSteps', 'fillGaps', 'shapeKind', 'shapeSides', 'filledShapes', '*'].includes(k)) update(); });
+  ps.on('perspective', update);
+  ps.on('layers', () => { if (ps.pen.mode() === 'move') update(); });
+  ps.on('settings', (k) => { if (['layer', 'gradientTo', 'gradientFade', 'gradientSteps', 'fillGaps', 'shapeKind', 'shapeSides', 'filledShapes', 'perspKind', 'perspLines', 'perspSnap', '*'].includes(k)) update(); });
 
   ps.optionsBar = { build, update, node: () => bar, height: () => (bar ? bar.offsetHeight : 0) };
 })();

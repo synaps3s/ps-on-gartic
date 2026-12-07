@@ -65,8 +65,22 @@
 
   let stroke = null;
   let sketch = []; // lines of [x, y], paper units
-  let sketchLine = null;
+  let sketchLine = null; // { id, pts, before: the lines till then, for its undo }
   let shownAt = '';
+
+  // over Gartic's drawing, or under it: first in the paper's box, under Gartic's own canvas, whose
+  // white is the box's background (pages/draw: .core is #FFF, the drawing's canvas is clear). A game
+  // with a picture behind the drawing paints it white on a canvas of its own: there it stays over
+  const opaqueUnder = () => !!ps.lobby && [...document.querySelectorAll('.draw .core .drawingContainer canvas')]
+    .some((c) => ps.lobby.propsOf(c, (x) => x.background === true && 'data' in x, 3));
+  function placeSketch(c) {
+    const core = ps.gartic.core();
+    if (!c || !core || c.parentNode !== core) return;
+    const under = !!ps.settings.get('sketchUnder') && !opaqueUnder();
+    c.style.zIndex = under ? '0' : '';
+    if (under && core.firstChild !== c) core.insertBefore(c, core.firstChild);
+    else if (!under && core.firstChild === c) core.appendChild(c);
+  }
 
   // lines: what to show instead, while Select and move drags some (features/layers.js)
   function showSketch(force, lines = sketch) {
@@ -76,6 +90,7 @@
     shownAt = key;
     const ctx = ps.pen.overlay('ps-pen-sketch');
     if (!ctx) return;
+    placeSketch(ctx.canvas);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -680,10 +695,9 @@
       if (!at) return;
       if (ps.settings.get('layer') === 'sketch') {
         if (!ps.settings.get('sketchShown')) ps.settings.set('sketchShown', true);
-        sketchLine = { id: e.pointerId, pts: [at] };
+        sketchLine = { id: e.pointerId, pts: [at], before: sketch.slice() };
         sketch.push(sketchLine.pts);
         showSketch(true);
-        ps.emit('sketch');
         return;
       }
       stroke = newStroke(brush(), at, ps.controls.size(), {
@@ -717,7 +731,12 @@
     },
 
     up(e) {
-      if (sketchLine && e.pointerId === sketchLine.id) { sketchLine = null; return; }
+      if (sketchLine && e.pointerId === sketchLine.id) {
+        const { before } = sketchLine;
+        sketchLine = null;
+        ps.emit('sketch', { before });
+        return;
+      }
       if (!stroke || e.pointerId !== stroke.id) return;
       const s = stroke;
       stroke = null;
@@ -756,9 +775,10 @@
     if ((brush().effect || 'off') !== fx && (brush().kind === 'line' || fx !== 'off')) ps.settings.set('brush', fxBrush(fx));
   });
 
-  const wipe = () => { sketch = []; showSketch(true); ps.emit('sketch'); };
-  ps.on('settings', (k) => { if (['sketchShown', 'sketchOpacity', 'sketchColour', '*'].includes(k)) showSketch(true); });
-  ps.on('turn', wipe);
+  // wiped by hand: one undo brings it back; at a new turn it's gone for good
+  const wipe = () => { const before = sketch; if (!before.length) return; sketch = []; showSketch(true); ps.emit('sketch', { before }); };
+  ps.on('settings', (k) => { if (['sketchShown', 'sketchOpacity', 'sketchColour', 'sketchUnder', '*'].includes(k)) showSketch(true); });
+  ps.on('turn', () => { sketch = []; sketchLine = null; showSketch(true); ps.emit('sketch'); });
 
   ps.brushes = {
     list: Object.keys(BRUSHES),

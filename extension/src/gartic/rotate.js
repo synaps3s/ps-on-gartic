@@ -2,23 +2,27 @@
 // the pen is from the paper's box on screen, which turning changes, so while it's turned every
 // stroke goes through pen/engine.js, which gives Gartic the point as if the paper were straight
 // (tried on the real Gartic: the pieces sent are the same as with a straight paper).
+// Mirroring the view (left and right swapped, to see a drawing with fresh eyes) works the same way:
+// the paper, the waiting layers and the Sketch show mirrored, the pieces sent are as drawn.
 //   client: where things are on the screen; layout: where they'd be with the paper straight.
 
 (() => {
   const ps = window.PsOnGartic;
   let angle = 0; // degrees, clockwise
+  let flipped = false; // mirrored left to right, before the turn
   let fit = 1;   // made smaller so the turned paper still fits the room (layout.js tells the room)
   let room = null;
 
   const core = () => ps.gartic.core();
   const rad = () => (angle * Math.PI) / 180;
+  const on = () => !!angle || flipped;
 
   // boxes as if the paper were straight: the turn taken off for a moment (no repaint happens)
   let cache = new Map(), cacheFrame = 0;
   function layoutRect(el) {
     if (!el) return null;
     const c = core();
-    if (!angle || !c || !c.contains(el)) return el.getBoundingClientRect();
+    if (!on() || !c || !c.contains(el)) return el.getBoundingClientRect();
     if (!cacheFrame) cacheFrame = requestAnimationFrame(() => { cache = new Map(); cacheFrame = 0; });
     if (cache.has(el)) return cache.get(el);
     const was = c.style.transform;
@@ -34,18 +38,26 @@
     const r = layoutRect(core());
     return r ? [r.left + r.width / 2, r.top + r.height / 2] : [0, 0];
   }
-  function turn([x, y], by, k) {
+  // as the CSS does it: mirrored first, then made smaller and turned; back the other way round
+  function toClient(x, y) {
+    if (!on()) return [x, y];
     const [cx, cy] = centre();
-    const c = Math.cos(by), s = Math.sin(by);
-    const dx = (x - cx) * k, dy = (y - cy) * k;
+    const c = Math.cos(rad()), s = Math.sin(rad());
+    const dx = (flipped ? cx - x : x - cx) * fit, dy = (y - cy) * fit;
     return [cx + dx * c - dy * s, cy + dx * s + dy * c];
   }
-  const toLayout = (x, y) => (angle ? turn([x, y], -rad(), 1 / fit) : [x, y]);
-  const toClient = (x, y) => (angle ? turn([x, y], rad(), fit) : [x, y]);
+  function toLayout(x, y) {
+    if (!on()) return [x, y];
+    const [cx, cy] = centre();
+    const c = Math.cos(-rad()), s = Math.sin(-rad());
+    const dx = (x - cx) / fit, dy = (y - cy) / fit;
+    const lx = dx * c - dy * s, ly = dx * s + dy * c;
+    return [flipped ? cx - lx : cx + lx, cy + ly];
+  }
 
   // what Gartic needs for a layout point: it measures from the turned canvas's box
   function forGartic(x, y) {
-    if (!angle) return [x, y];
+    if (!on()) return [x, y];
     const c = ps.gartic.canvas();
     if (!c) return [x, y];
     const box = c.getBoundingClientRect(), straight = layoutRect(c);
@@ -54,7 +66,7 @@
 
   // an event with its pointer where it would be on the straight paper
   function event(e) {
-    if (!angle || !e || typeof e.clientX !== 'number') return e;
+    if (!on() || !e || typeof e.clientX !== 'number') return e;
     const [x, y] = toLayout(e.clientX, e.clientY);
     return new Proxy(e, {
       get(t, k) {
@@ -71,9 +83,10 @@
   // a move as Gartic's pan reads it (its movement, in the paper's own pixels): turned back, so the
   // drawing follows the pointer and not the paper's slant
   function movement(e) {
-    if (!angle || !e || typeof e.movementX !== 'number') return e;
+    if (!on() || !e || typeof e.movementX !== 'number') return e;
     const c = Math.cos(-rad()), sn = Math.sin(-rad());
-    const mx = (e.movementX * c - e.movementY * sn) / fit, my = (e.movementX * sn + e.movementY * c) / fit;
+    const tx = (e.movementX * c - e.movementY * sn) / fit, my = (e.movementX * sn + e.movementY * c) / fit;
+    const mx = flipped ? -tx : tx;
     return new Proxy(e, {
       get(t, k) {
         if (k === 'movementX') return mx;
@@ -104,15 +117,16 @@
     const w = r.width * cos + r.height * sin, h = r.width * sin + r.height * cos;
     return Math.min(1, (room.w * 0.96) / w, (room.h * 0.96) / h);
   }
-  const transform = () => (angle ? 'rotate(' + angle + 'deg)' + (fit < 1 ? ' scale(' + fit.toFixed(4) + ')' : '') : '');
+  const transform = () => [angle ? 'rotate(' + angle + 'deg)' : '', angle && fit < 1 ? 'scale(' + fit.toFixed(4) + ')' : '', flipped ? 'scaleX(-1)' : ''].filter(Boolean).join(' ');
 
   function apply() {
     const c = core();
     if (!c) return;
     fit = fitNow();
     const want = transform();
-    if (c.style.transform !== want) { c.style.transform = want; c.style.transformOrigin = angle ? '50% 50%' : ''; }
+    if (c.style.transform !== want) { c.style.transform = want; c.style.transformOrigin = on() ? '50% 50%' : ''; }
     document.documentElement.classList.toggle('ps-turned', !!angle);
+    document.documentElement.classList.toggle('ps-mirrored', flipped);
     cache = new Map();
   }
 
@@ -127,18 +141,42 @@
     ps.emit('rotate', angle);
   }
 
+  function mirror(yes = !flipped) {
+    if (!!yes === flipped) return;
+    flipped = !!yes;
+    apply();
+    ps.log.info('rotate', flipped ? 'View mirrored' : 'View as drawn');
+    ps.emit('rotate', angle);
+  }
+
+  // a Gartic ring move as it comes: the pointer where it is on the straight paper, in Gartic's measure
+  function hover(e) {
+    if (!on() || !e || typeof e.clientX !== 'number') return e;
+    const [x, y] = forGartic(...toLayout(e.clientX, e.clientY));
+    return new Proxy(e, {
+      get(t, k) {
+        if (k === 'clientX') return x;
+        if (k === 'clientY') return y;
+        const v = t[k];
+        return typeof v === 'function' ? v.bind(t) : v;
+      },
+    });
+  }
+
   // a new turn can bring a new paper: keep it turned; Classic and other screens: straight
   setInterval(ps.safe('rotate', () => {
-    if (angle && (ps.classic() || ps.gartic.screen() !== 'draw')) { set(0); return; }
+    if (on() && (ps.classic() || ps.gartic.screen() !== 'draw')) { mirror(false); set(0); return; }
     const c = core();
-    if (c && angle && c.style.transform !== transform()) apply();
+    if (c && on() && c.style.transform !== transform()) apply();
   }), 300);
 
   ps.rotate = {
-    angle: () => angle, on: () => !!angle, set, by: (d) => set(angle + d), reset: () => set(0),
+    angle: () => angle, on, set, by: (d) => set(angle + d), reset: () => set(0),
+    // the view mirrored left to right (Shift + M); mirror() swaps it
+    mirrored: () => flipped, mirror,
     // the space the paper has (layout.js): a turned paper is made to fit it
     room(r) { const k = r && [r.x, r.y, r.w, r.h].join(); if (k === (room && [room.x, room.y, room.w, room.h].join())) return; room = r; if (angle) apply(); },
-    layoutRect, toLayout, toClient, forGartic, event, movement, corners,
+    layoutRect, toLayout, toClient, forGartic, event, movement, hover, corners,
     // the paper's turn as CSS, for what goes over it the same way (grid, shadow)
     css: () => transform(),
   };

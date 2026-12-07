@@ -81,4 +81,39 @@ module.exports = {
     await g.page.waitForTimeout(700);
     t.eq(await g.ps(() => PsOnGartic.rotate.angle()), 0, 'Classic: straight again');
   },
+
+  'mirrored: the view flips on screen only, a line lands where the pen was on the paper, the ring too': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    await g.page.click('.paperbar button[aria-label^="Mirror the view"]');
+    await g.page.waitForTimeout(400);
+    t.ok((await g.ps(() => PsOnGartic.gartic.core().style.transform)).includes('scaleX(-1)'), 'the paper mirrored');
+    t.ok(await g.page.locator('.paperbar button.on[aria-label^="Mirror the view"]').isVisible(), 'its button lit');
+    const box = await g.ps(() => { const b = PsOnGartic.gartic.canvas().getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, u: b.height / 848 }; });
+    // on screen, paper x seen from the right
+    const at = (x, y) => [box.r - x * box.u, box.t + y * box.u];
+    await g.page.mouse.move(...at(200, 200));
+    await g.page.waitForTimeout(100);
+    const ring = await g.ps(() => __g.hover);
+    t.ok(ring && Math.abs(ring[0] - (box.l + 200 * box.u)) < 2 && Math.abs(ring[1] - (box.t + 200 * box.u)) < 2, 'Gartic\'s ring under the pen: ' + JSON.stringify(ring));
+    await g.page.mouse.move(...at(300, 300));
+    await g.page.mouse.down();
+    for (let i = 1; i <= 6; i++) await g.page.mouse.move(...at(300 + i * 150, 300));
+    await g.page.mouse.up();
+    await g.page.waitForTimeout(1200);
+    const got = await g.ps(() => {
+      const b = PsOnGartic.gartic.canvas().getBoundingClientRect(), u = b.height / 848;
+      const pts = __g.data[0].slice(2).map(([x, y]) => [Math.round((x - b.left) / u), Math.round((y - b.top) / u)]);
+      return { first: pts[0], last: pts[pts.length - 1] };
+    });
+    t.ok(Math.abs(got.first[0] - 300) <= 3 && Math.abs(got.first[1] - 300) <= 3, 'starts where the pen started on the paper: ' + got.first);
+    t.ok(Math.abs(got.last[0] - 1200) <= 3 && Math.abs(got.last[1] - 300) <= 3, 'ends where it stopped: ' + got.last);
+    await g.page.keyboard.press('Shift+M');
+    await g.page.waitForTimeout(300);
+    t.ok(!(await g.ps(() => PsOnGartic.rotate.mirrored())), 'Shift + M: back');
+    t.ok(!(await g.ps(() => PsOnGartic.gartic.core().style.transform)).includes('scaleX'), 'nothing left on the paper');
+    await g.page.keyboard.press('Shift+M');
+    await g.ps(() => PsOnGartic.settings.set('mode', 'classic'));
+    await g.page.waitForTimeout(700);
+    t.ok(!(await g.ps(() => PsOnGartic.rotate.mirrored())), 'Classic: as it is');
+  },
 };

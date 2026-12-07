@@ -123,6 +123,7 @@
   const origAdd = EventTarget.prototype.addEventListener;
   const origRemove = EventTarget.prototype.removeEventListener;
   const pans = new WeakMap(); // Gartic's pan -> what it's given instead, turned back on a turned paper
+  const hovers = new WeakMap(); // Gartic's ring on the paper -> the same, with the point on the straight paper
   EventTarget.prototype.addEventListener = function (type, fn, opts) {
     try {
       if (type === 'mousedown' && this instanceof Element && G.isHookTarget(this)) {
@@ -134,6 +135,12 @@
         hooks.move = fn;
       } else if (type === 'mousemove' && this instanceof Element && G.isHookTarget(this)) {
         hooks.hover = fn;
+        // its ring under the pointer: on a turned or mirrored paper it's given the straight paper's point
+        if (typeof fn === 'function') {
+          const own = fn;
+          if (!hovers.has(own)) hovers.set(own, function (e) { return own.call(this, ps.rotate.hover(e)); });
+          fn = hovers.get(own);
+        }
       } else if (type === 'mousemove' && this === document && typeof fn === 'function' && panMode()) {
         const own = fn;
         if (!pans.has(own)) pans.set(own, function (e) { return own.call(this, ps.rotate.movement(e)); });
@@ -147,6 +154,8 @@
     if (type === 'mousemove' && fn === hooks.hover) hooks.hover = null;
     const pan = type === 'mousemove' && fn && pans.get(fn);
     if (pan) origRemove.call(this, type, pan, opts);
+    const ring = type === 'mousemove' && fn && hovers.get(fn);
+    if (ring) origRemove.call(this, type, ring, opts);
     return origRemove.call(this, type, fn, opts);
   };
 
@@ -1016,6 +1025,7 @@
 
   // also redraws the symmetry guides
   function clearPreview() {
+    clearSolid();
     const ctx = overlay();
     if (!ctx) return;
     ctx.save();
@@ -1179,6 +1189,9 @@
     const full = usePressure ? top : lineSize;
     const [share, widths] = TAPER_LEN[S.taper];
     const D = tool === 'pen' && !even && !rush && info && share ? Math.max(share * info.rect.width, widths * full * info.unit) : 0;
+    const op = ps.controls.opacity();
+    const solid = !fx && tool === 'pen' && op < 10 && !!ps.brushes && (D > 0 || usePressure || (S.pressure && type === 'mouse'))
+      ? { op, colour: ps.controls.colour().toLowerCase() } : null;
     stroke = {
       ref,
       mark: sentMark(),     // pieces sent after this are this line's
@@ -1197,6 +1210,7 @@
       opened: false,
       dead: false,
       plain: null,
+      solid,                // see-through, its size changing: sent at pen up as one fill (solidPieces)
       tool,
       trail: [[x, y]],      // raw path, for shape snapping
       snap: null,           // snapped shape, if any
@@ -1209,6 +1223,7 @@
     };
     if (stroke.pixel) drawPixelPreview(stroke);
     else if (!stroke.taper) await send(x, y, p, Infinity);
+    if (solid && stroke) drawSolid(stroke);
   }
 
   // cap: max size at this point (taper)
@@ -1219,6 +1234,14 @@
     const want = Math.min(s.psize, cap);
     if (!s.opened) {
       s.opened = true;
+      if (s.solid) {
+        s.size = want;
+        s.lastCap = cap;
+        s.x = x;
+        s.y = y;
+        s.pieces.push({ size: want, pts: [[x, y]] });
+        return;
+      }
       if (!(await openPiece(want, x, y, s.plain, s.ref))) {
         // no-drag tools (bucket) act on mousedown
         if (s.plain && downCalled && selectedTool() === 'other') s.pieces.push({ size: want, pts: [[x, y]] });
@@ -1241,16 +1264,20 @@
     }
     // pressure changes wait for 2 points (avoids piles of tiny pieces); taper steps don't
     if (recolor || (want !== s.size && (s.points >= 2 || cap !== s.lastCap))) {
-      closePiece();
-      if (recolor) setInput(colorInput(), recolor);
-      if (!(await openPiece(want, s.x, s.y, null, s.ref))) { s.dead = true; return; }
+      if (!s.solid) {
+        closePiece();
+        if (recolor) setInput(colorInput(), recolor);
+        if (!(await openPiece(want, s.x, s.y, null, s.ref))) { s.dead = true; return; }
+      }
       s.size = want;
       s.points = 0;
       s.pieces.push({ size: want, pts: [[s.x, s.y]], color: rb ? colorInput().value : null });
     }
     s.lastCap = cap;
-    movePiece(x, y);
-    if (S.sym && !s.plain) for (const f of mirrorFns(s.ref)) previewLine([f([s.x, s.y]), f([x, y])], s.size, 0.5, null, s.ref);
+    if (!s.solid) {
+      movePiece(x, y);
+      if (S.sym && !s.plain) for (const f of mirrorFns(s.ref)) previewLine([f([s.x, s.y]), f([x, y])], s.size, 0.5, null, s.ref);
+    }
     s.x = x;
     s.y = y;
     s.points++;
@@ -1287,7 +1314,7 @@
   function drawPending() {
     const s = stroke;
     clearPending();
-    if (!s || !s.taper || !s.taper.buf.length) return;
+    if (!s || s.solid || !s.taper || !s.taper.buf.length) return;
     const ctx = overlay('ps-pen-pending', s.ref);
     if (!ctx) return;
     const t = s.taper;
@@ -1314,6 +1341,7 @@
       await strokeStep(rx, ry, p, pull);
       if (stroke !== s) return;
     }
+    if (s.solid && !s.snap) drawSolid(s);
   }
 
   async function strokeStep(rx, ry, p, pull) {
@@ -1323,7 +1351,7 @@
     s.p = p;
     s.pMin = Math.min(s.pMin, p);
     s.pMax = Math.max(s.pMax, p);
-    if (s.plain) { await send(rx, ry, p, Infinity); return; }
+    if (s.plain) { const [gx, gy] = guided(s, rx, ry); await send(gx, gy, p, Infinity); return; }
     if (s.snap) { snapFollow(s, rx, ry); return; }
     s.trail.push([rx, ry]);
     // real pressure appeared mid-line (pen reported as mouse)
@@ -1332,6 +1360,14 @@
     s.sy += (ry - s.sy) * pull;
     if (s.pixel) { s.pixel.push([s.sx, s.sy]); drawPixelPreview(s); return; }
     await feed(s.sx, s.sy, p);
+  }
+
+  // the Line tool along the perspective guides (features/perspective.js); with Shift, Gartic's own steps
+  const guiding = () => !!ps.perspective && ps.perspective.snaps() && (usingTool || G.toolClass(G.selectedTool())) === 'lin';
+  function guided(s, x, y) {
+    if (!guiding() || !s.pieces.length || (s.plain && s.plain.shiftKey)) return [x, y];
+    const a = toPaper(s.ref, s.pieces[0].pts[0]);
+    return toScreen(s.ref, ps.perspective.guide(a, toPaper(s.ref, [x, y])));
   }
 
   async function strokeEnd() {
@@ -1362,6 +1398,7 @@
         clearPending();
         if (!live()) return 0;
       }
+      if (s.solid) return sendSolid(s);
       let k = s.pieces.length;
       k += await drawMirrors(s.pieces, s.ref);
       if (s.fx && live()) k += await drawEffect(s);
@@ -1378,8 +1415,135 @@
     // (every size change means waiting for Gartic)
     const back = s.usePressure ? s.top : s.psize;
     lineSize = back;
-    if (s.size !== null && s.size !== back && linesWaiting <= 1 && takeover === null) setSize(back);
+    if (!s.solidSent && s.size !== null && s.size !== back && linesWaiting <= 1 && takeover === null) setSize(back);
     clearPreview();
+  }
+
+  // ----- see-through lines, even all over -----
+  // Under 100% opacity each of Gartic's pieces is see-through on its own: where pressure or a
+  // tapered end starts a new piece their round ends overlap, darker. Such a line goes out at pen up
+  // as fill pieces (Gartic's bucket) cut from its whole shape, mirrors included: one colour all
+  // over, as Gartic's own line. On screen till then, drawn whole and made see-through as a whole
+
+  const same = (pt) => pt;
+
+  function clearSolid() {
+    const ctx = layers['ps-pen-solid'] && overlay('ps-pen-solid');
+    if (!ctx) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+  }
+
+  // [size, points] of the line so far, the held-back tail as if the pen lifted now
+  function solidLines(s) {
+    const lines = s.pieces.map((pc) => [pc.size, pc.pts]);
+    const t = s.taper;
+    if (t && t.buf.length) {
+      let prev = s.opened ? [s.x, s.y] : null;
+      for (const [x, y, p, d] of t.buf) {
+        const size = Math.min(s.usePressure ? sizeFor(p, s.psize, s.top) : s.psize, endCap(t, d, t.dist));
+        lines.push([size, prev ? [prev, [x, y]] : [[x, y]]]);
+        prev = [x, y];
+      }
+    }
+    return lines;
+  }
+
+  function strokeLines(ctx, lines, fns, width) {
+    for (const f of fns) for (const [size, pts] of lines) {
+      ctx.lineWidth = width(size);
+      ctx.beginPath();
+      const at = pts.map(f);
+      ctx.moveTo(at[0][0], at[0][1]);
+      for (let i = 1; i < at.length; i++) ctx.lineTo(at[i][0], at[i][1]);
+      if (at.length === 1) ctx.lineTo(at[0][0] + 0.1, at[0][1]);
+      ctx.stroke();
+    }
+  }
+
+  function drawSolid(s) {
+    const info = s.ref || canvasInfo();
+    const ctx = info && overlay('ps-pen-solid', s.ref);
+    if (!ctx) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+    ctx.canvas.style.opacity = String(s.solid.op / 10);
+    ctx.save();
+    ctx.strokeStyle = s.solid.colour;
+    ctx.lineCap = ctx.lineJoin = 'round';
+    strokeLines(ctx, solidLines(s), [same, ...(S.sym ? mirrorFns(info) : [])], (size) => Math.max(1, size * info.unit));
+    ctx.restore();
+  }
+
+  // Gartic fill pieces for the line's shape, in paper units
+  function solidPieces(s) {
+    const info = s.ref || canvasInfo();
+    if (!info || !s.pieces.length) return [];
+    const pw = Math.round(info.rect.width / info.unit), ph = G.PAPER_H;
+    const fns = [same, ...(S.sym ? mirrorFns(info) : [])];
+    const lines = [];
+    for (const f of fns) for (const pc of s.pieces) lines.push([pc.size, pc.pts.map((pt) => toPaper(info, f(pt)))]);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [size, pts] of lines) for (const [x, y] of pts) {
+      const r = size / 2 + 2;
+      x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r);
+    }
+    x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0));
+    x1 = Math.min(pw, Math.ceil(x1)); y1 = Math.min(ph, Math.ceil(y1));
+    const bw = x1 - x0, bh = y1 - y0;
+    if (bw < 1 || bh < 1) return [];
+    const c = document.createElement('canvas');
+    c.width = bw;
+    c.height = bh;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.translate(-x0, -y0);
+    ctx.strokeStyle = '#000000';
+    ctx.lineCap = ctx.lineJoin = 'round';
+    // a hair thicker than 1 and a low cut: the thinnest tapered tips stay one piece
+    strokeLines(ctx, lines, [same], (size) => Math.max(1.5, size));
+    const data = ctx.getImageData(0, 0, bw, bh).data;
+    const m = new Uint8Array(bw * bh);
+    for (let i = 0; i < m.length; i++) m[i] = data[i * 4 + 3] >= 90 ? 1 : 0;
+    // corners that only touch, joined: Gartic's fill grows through sides only
+    for (let y = 0; y < bh - 1; y++) for (let x = 0; x < bw - 1; x++) {
+      const i = y * bw + x;
+      if (m[i] && m[i + bw + 1] && !m[i + 1] && !m[i + bw]) m[i + 1] = 1;
+      else if (m[i + 1] && m[i + bw] && !m[i] && !m[i + bw + 1]) m[i] = 1;
+    }
+    const look = [s.solid.colour, s.solid.op];
+    const out = [];
+    for (const g of ps.brushes.patches(m, bw, bh, x0, y0, 1, (a) => a > 0)) {
+      for (const rects of ps.brushes.patchRects(g.runs)) out.push([G.TOOLS.fil.id, 0, look, ...rects]);
+    }
+    return out;
+  }
+
+  // the preview stays till Gartic has the pieces (or the waiting layer keeps them). Broken into
+  // more pieces than that (bits of it off the paper, say): Gartic's own pieces, as before
+  const SOLID_MOST = 24;
+  async function sendSolid(s) {
+    const list = live() ? solidPieces(s) : [];
+    if (list.length > SOLID_MOST) {
+      ps.log.warn('pen', 'See-through line in ' + list.length + ' bits: sent as Gartic\'s own pieces');
+      s.solid = null;
+      clearSolid();
+      let k = 0;
+      for (const pc of s.pieces) k += await drawPath(pc.size, pc.pts, s.ref);
+      return k + (await drawMirrors(s.pieces, s.ref));
+    }
+    let n = 0;
+    if (into) {
+      for (const pc of list) capture.piece(into, pc, ++heldSeq);
+      n = list.length;
+    } else for (const pc of list) if (injectPiece(pc) !== null) n++;
+    s.solidSent = true;
+    clearSolid();
+    ps.log.info('pen', 'See-through line: ' + n + ' fill piece' + (n === 1 ? '' : 's'));
+    return n;
   }
 
   // ----- modes -----
@@ -1749,7 +1913,7 @@
     s.snap = sh;
     s.snapAt = [...s.raw];
     s.snapScale = 1;
-    clearPreview(); // drops the hand-drawn line's mirror preview
+    clearPreview(); // drops the hand-drawn line's mirror preview, and its see-through one
     drawSnapPreview(s);
   }
 
@@ -1794,7 +1958,9 @@
     const pts = shapePoints(s.snap, s.snapScale);
     if (s.pixel) { s.pixel = pts; return; } // 8-bit: nothing was drawn yet
     const size = snapSize(s);
-    const hand = s.pieces.length;
+    // a see-through hand-drawn line was never sent; the shape is one line, even all over
+    const hand = s.solid ? 0 : s.pieces.length;
+    s.solid = null;
     s.pieces = [];
     if (into) { if (hand) capture.drop(into, hand); } else if (hand && (await ready())) for (let i = 0; i < hand && live(); i++) if (!(await clickOnce('undo'))) break;
     if (!live()) return;
@@ -2237,7 +2403,8 @@
 
     // plain lines (other tool, Alt, right button) queue behind ours while busy, and go to a waiting layer
     const plainLine = () => {
-      if (!busy() && !keeping && !ps.rotate.on()) return; // idle: Gartic handles it (not when turned: it would miss)
+      // idle: Gartic handles it (not when turned: it would miss; nor a line along the perspective guides)
+      if (!busy() && !keeping && !ps.rotate.on() && !(real === 'lin' && guiding())) return;
       e.preventDefault();
       takeover = e.pointerId;
       takeRef = ref;
@@ -2289,9 +2456,6 @@
     // missed pointerup
     if (e.buttons === 0) { pointerEnd(e); return; }
     const { clientX: x, clientY: y, pressure: p } = e;
-    // Gartic gets no mouse moves while we draw: its ring would stay where the pen went down, as
-    // big as before; moved here, it follows the pen at the size being drawn
-    if (hooks.hover) try { hooks.hover.call(hooks.downTarget, fakeEvent(x, y)); } catch (_) {}
     if (mode === 'curve' && curve.phase !== 'idle') {
       if (curve.phase === 'line') curve.p1 = [x, y];
       else if (curve.phase === 'bend') bendTo(x, y);
@@ -2415,9 +2579,21 @@
     deliver('pointerup', e);
   }
 
+  // Gartic gets no mouse moves while a drag of ours goes on (its down was taken): its ring would
+  // stay where the pen went down. Moved here, it follows the pen, whatever tool or brush drags
+  // pointer -> its last move: one that went quiet for long (its up lost) no longer counts as pressed
+  const ringFor = new Map();
+  const PRESSED_MS = 4000;
+  function ring(e) {
+    if (!hooks.hover || !hooks.downTarget) return;
+    try { hooks.hover.call(hooks.downTarget, fakeEvent(e.clientX, e.clientY)); } catch (_) {}
+  }
+
   function route(type, e0) {
     const pen = e0.pointerType === 'pen' && S.gaps;
     let e = ps.rotate.event(e0);
+    if (type === 'pointermove' && ringFor.has(e0.pointerId)) { ringFor.set(e0.pointerId, performance.now()); ring(e); }
+    else if (type !== 'pointerdown' && type !== 'pointermove') ringFor.delete(e0.pointerId);
     if (pen && alias && e0.pointerId === alias[0]) e = withId(e, alias[1]);
     const back = parked && pen && type === 'pointerdown' && e0.button === 0 ? backOnTheWay(e0) : null;
     if (parked) {
@@ -2434,6 +2610,7 @@
         input.joined++;
         input.gaps = [...input.gaps.slice(-4), back];
         deliver('pointermove', withId(e, id));
+        ringFor.set(e0.pointerId, performance.now());
         return;
       }
       // hovering, or the capture let go, while it waits
@@ -2477,6 +2654,7 @@
     if (type === 'pointerdown' && takeover === null && ps.gartic.handedIn() && G.isPaper(e0.target)) return;
     if (type === 'pointerdown' && G.isPaper(e0.target)) input.kinds[e0.pointerType] = (input.kinds[e0.pointerType] || 0) + 1;
     deliver(type, e);
+    if (type === 'pointerdown' && e0.defaultPrevented && G.isPaper(e0.target)) ringFor.set(e0.pointerId, performance.now());
     if (pen && type === 'pointerdown' && e0.defaultPrevented) { ownPens.set(e.pointerId, 0); heading.delete(e.pointerId); follow(e.pointerId, e0); }
   }
   for (const type of Object.keys(ROUTES.draw)) window.addEventListener(type, (e0) => route(type, e0), true);
@@ -2827,6 +3005,8 @@
     // a mode from elsewhere (layers.js): spec as in MODES, routes as in ROUTES
     addMode(name, spec, routes) { MODES[name] = spec; ROUTES[name] = routes; },
     newAction,
+    // a drag of ours on the paper going on now (a line, a brush stroke, a shape...)
+    pressed: () => [...ringFor.values()].some((t) => performance.now() - t < PRESSED_MS),
     // the waiting layer the running task draws on, and pieces made elsewhere (brushes) kept there
     into: () => into,
     queued: (layer) => queuedFor.get(layer) || 0,

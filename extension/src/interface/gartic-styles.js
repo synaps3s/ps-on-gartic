@@ -194,8 +194,8 @@
 
   /* left, under it: the paper's view; right: Gartic's tools, then ours */
   .gk-view, .gk-tools {
-    display: grid; grid-template-columns: repeat(2, auto); justify-content: space-between; gap: calc(var(--k) * 9px) 0;
-    padding: calc(var(--k) * 9px) calc(var(--k) * 8px);
+    display: grid; grid-template-columns: repeat(2, auto); justify-content: space-between; gap: calc(var(--k) * 16px) 0;
+    padding: calc(var(--k) * 13px) calc(var(--k) * 13px);
   }
   .gk-tool.small { height: calc(var(--k) * 40px); }
   .gk-levels {
@@ -204,7 +204,7 @@
   }
   .gk-levels.on { color: #ffffff; }
   .gk-levels:hover { background: rgba(216, 216, 216, .1); color: #ffffff; }
-  .gk-extras { display: flex; flex-direction: column; gap: calc(var(--k) * 7px); padding: calc(var(--k) * 8px); }
+  .gk-extras { display: flex; flex-direction: column; gap: calc(var(--k) * 11px); padding: calc(var(--k) * 11px); }
   .gk-wide {
     display: flex; align-items: center; gap: calc(var(--k) * 6px); height: calc(var(--k) * 38px); padding: 0 calc(var(--k) * 7px);
     border: calc(var(--k) * 2px) solid var(--gk-tool-edge); box-shadow: 0 0 0 calc(var(--k) * 2px) var(--gk-tool-ring); border-radius: calc(var(--k) * 7px);
@@ -295,7 +295,7 @@
   .gk-pop .opts .opt-hint { white-space: normal; color: var(--muted); }
   .gk-pop .opts .off { opacity: .45; }
   .gk-pop .opts.hidden { display: flex !important; }
-  .gk-more { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: calc(var(--k) * 10px) 0; padding: calc(var(--k) * 3px); }
+  .gk-more { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: calc(var(--k) * 15px) calc(var(--k) * 12px); padding: calc(var(--k) * 4px); }
 
   /* Settings › Gartic: the look's switch, Gartic Phone's logo on Gartic's colours */
   .gk-card {
