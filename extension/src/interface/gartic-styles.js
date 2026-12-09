@@ -265,10 +265,12 @@
   .gk-done .btn.main.sending, .gk-done .btn.main.handed-in { background: linear-gradient(180deg, #c1a6db 0%, #b499d1 94.29%); }
 
   /* the window next to a button: Gartic's box, our sections inside it in Gartic's colours, or the
-     theme's or the skin's (--gkp-*, from interface/gartic-look.js colours()) */
+     theme's or the skin's (--gkp-*, from interface/gartic-look.js colours()). Those sections keep the
+     interface's size (--s) on a short screen too: the window never gets narrower than they are */
   .gk-pop {
-    pointer-events: auto; z-index: 5; width: calc(var(--k) * 300px); max-height: calc(100vh - 20px); overflow-y: auto; overflow-x: hidden;
-    padding: calc(var(--k) * 12px); border-radius: calc(var(--k) * 10px); background: ${texture} center / cover no-repeat fixed, var(--panel);
+    --pk: max(var(--k), var(--s, 1));
+    pointer-events: auto; z-index: 5; width: calc(var(--pk) * 300px); max-height: calc(100vh - 20px); overflow-y: auto; overflow-x: hidden;
+    padding: calc(var(--pk) * 12px); border-radius: calc(var(--pk) * 10px); background: ${texture} center / cover no-repeat fixed, var(--panel);
     border: calc(var(--k) * 2px) solid var(--gkp-edge, rgba(255, 110, 153, .55)); box-shadow: 0 0 0 calc(var(--k) * 3px) var(--gkp-ring, rgba(94, 24, 51, .8)), 0 calc(var(--k) * 10px) calc(var(--k) * 24px) rgba(0, 0, 0, .35);
     --panel: var(--gkp-panel, #5e1833); --bar: var(--gkp-bar, #4d1229); --field: var(--gkp-field, #42101f); --line: var(--gkp-line, #3a0c1d);
     --soft: var(--gkp-soft, rgba(255, 142, 175, .3)); --hover: var(--gkp-hover, rgba(255, 142, 175, .16)); --on: var(--gkp-on, rgba(216, 216, 216, .31));
@@ -276,21 +278,21 @@
     --on-strong: var(--gkp-on-strong, #5e1833); --track: var(--gkp-track, rgba(255, 142, 175, .35)); --fill: var(--gkp-fill, #ff8eaf); font-family: var(--gk-font);
     scrollbar-width: thin; scrollbar-color: var(--gk-accent-soft) transparent;
   }
-  .gk-pop > h2 { margin: 0 0 calc(var(--k) * 10px); font-family: var(--gk-black); font-size: calc(var(--k) * 15px); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
-  .gk-pop-body { display: flex; flex-direction: column; gap: calc(var(--k) * 12px); }
+  .gk-pop > h2 { margin: 0 0 calc(var(--pk) * 10px); font-family: var(--gk-black); font-size: calc(var(--pk) * 15px); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+  .gk-pop-body { display: flex; flex-direction: column; gap: calc(var(--pk) * 12px); }
   .gk-pop section { padding: 0; border: 0; background: transparent; }
-  .gk-pop section > h2 { padding: 0; margin: 0 0 calc(var(--k) * 8px); font-size: calc(var(--k) * 13px); }
+  .gk-pop section > h2 { padding: 0; margin: 0 0 calc(var(--pk) * 8px); font-size: calc(var(--pk) * 13px); }
   .gk-pop [data-gk="colour"] > h2 > .btn:last-child { display: none; }
   .gk-pop .brush-list { max-height: calc(var(--k) * 260px); }
   .gk-pop .layers { max-height: calc(var(--k) * 360px); overflow-y: auto; }
   .gk-pop .opts {
-    position: static; height: auto; display: flex; flex-direction: column; align-items: stretch; gap: calc(var(--k) * 8px); padding: 0;
+    position: static; height: auto; display: flex; flex-direction: column; align-items: stretch; gap: calc(var(--pk) * 8px); padding: 0;
     background: transparent; border: 0; box-shadow: none; overflow: visible;
   }
   .gk-pop .opts > .cur { display: none; }
-  .gk-pop .opts .opt, .gk-pop .opts .opt-group { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--k) * 8px); padding: 0; border: 0; margin: 0; }
+  .gk-pop .opts .opt, .gk-pop .opts .opt-group { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--pk) * 8px); padding: 0; border: 0; margin: 0; }
   .gk-pop .opts .opt-group { flex-direction: column; align-items: stretch; }
-  .gk-pop .opts .opt-label { min-width: calc(var(--k) * 84px); color: var(--muted); }
+  .gk-pop .opts .opt-label { min-width: calc(var(--pk) * 84px); color: var(--muted); }
   .gk-pop .opts .opt input[type=range] { flex: 1; min-width: 0; width: auto !important; }
   .gk-pop .opts .opt-hint { white-space: normal; color: var(--muted); }
   .gk-pop .opts .off { opacity: .45; }

@@ -779,7 +779,7 @@ window.PsOnGartic.i18n.add('en', 'English', {
   'settings.tools.note': 'The tools panel the way your hand likes it: the order, the tools you see, one or two columns, and a key for each tool.',
   'settings.tools.panel': 'Tools panel',
   'settings.toolsColumns': 'Columns',
-  'settings.toolsColumns.note': 'With two, the panel is shorter and every tool is closer to the others',
+  'settings.toolsColumns.note': 'With two, the panel is shorter and every tool is closer to the others. When one doesn\'t fit the window, two',
   'settings.toolsColumns.one': 'One',
   'settings.toolsColumns.two': 'Two',
   'settings.toolKeysShown': 'Show the keys on the tools',

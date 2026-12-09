@@ -2,6 +2,17 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.3.2',
+    date: '2026-12-09',
+    changes: [
+      'Short screens, laptops above all: the windows next to Gartic\'s boxes in the Gartic look keep the room their options need. Your animation\'s speeds and the frame before\'s switch came out cut or squeezed',
+      'Every tool in sight: when the tools column would run past the bottom of the window, its buttons get a little tighter, then go in two columns. On a 1080p screen the last tools needed scrolling, on a laptop eight of them',
+      'The options bar and the paper\'s bar fit narrow windows: in the longer languages the last option (Effect) and the sending meter went out of sight. Now they draw closer together when they need to',
+      'Brush names too long for their place go on two lines instead of being cut short',
+      'Your animation: the label of the frame you\'re drawing is readable whatever your colour (with black it was black on black)',
+    ],
+  },
+  {
     version: '1.3.1',
     date: '2026-12-09',
     changes: [

@@ -4,7 +4,9 @@
 // panning while Space is held, Animation without filled shapes, React not re-rendering for a
 // size it already has, a size prop on two fiber copies.
 
-const { open } = require('../lib');
+const lib = require('../lib');
+// the paper as wide as these lines' sizes were measured on: one column of tools
+const open = (o = {}) => lib.open({ height: 1000, ...o });
 
 // React renders a couple of frames after a change, not in the same task
 const slowRender = () => { window.queueMicrotask = (fn) => setTimeout(fn, 30); };

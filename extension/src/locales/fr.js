@@ -779,7 +779,7 @@ window.PsOnGartic.i18n.add('fr', 'Français', {
   'settings.tools.note': 'Le panneau des outils comme ta main l’aime: l’ordre, les outils que tu vois, une ou deux colonnes, et une touche pour chaque outil.',
   'settings.tools.panel': 'Panneau des outils',
   'settings.toolsColumns': 'Colonnes',
-  'settings.toolsColumns.note': 'Avec deux, le panneau est plus court et chaque outil est plus près des autres',
+  'settings.toolsColumns.note': 'Avec deux, le panneau est plus court et chaque outil est plus près des autres. Quand une ne tient pas dans la fenêtre, deux',
   'settings.toolsColumns.one': 'Une',
   'settings.toolsColumns.two': 'Deux',
   'settings.toolKeysShown': 'Afficher les touches sur les outils',

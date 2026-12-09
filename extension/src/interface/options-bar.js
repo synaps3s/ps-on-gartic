@@ -181,6 +181,8 @@
     const op = ps.controls.opacity();
     if (focused !== p.opRange) { p.opRange.value = String(op); paint(p.opRange); }
     p.opValue.textContent = op * 10 + '%';
+    if (bar.parentNode === ps.ui.frame()) ps.ui.fitBar(bar);
+    else bar.classList.remove('narrow');
   }
 
   ps.on('gartic-changed', update);

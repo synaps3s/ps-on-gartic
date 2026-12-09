@@ -44,6 +44,14 @@ module.exports = {
     await g.page.click('.anim-strip button.frame >> nth=0');
     await g.page.waitForTimeout(400);
     t.eq(await g.page.locator('.anim-badge').innerText(), 'Frame 1', 'a tile stops it on that frame');
+    // the one being drawn: in the pen's colour, its words readable on it, black and white too
+    await g.page.click('.anim-strip button.frame.now');
+    await g.page.waitForTimeout(300);
+    for (const c of ['#000000', '#FFFFFF', '#FFD400']) {
+      await g.ps((x) => PsOnGartic.ui.ink(x), c);
+      const [bg, fg] = await g.page.locator('.anim-badge.now').evaluate((b) => [getComputedStyle(b).backgroundColor, getComputedStyle(b).color]);
+      t.ok(bg !== fg && !(bg === 'rgb(0, 0, 0)' && fg === 'rgb(22, 22, 22)'), c + ': ' + fg + ' on ' + bg);
+    }
   },
 
   'the frame before on the paper: off, as Gartic shows it, or stronger; Classic puts it back': async (t) => {

@@ -67,7 +67,7 @@
     ink(ps.controls.colour());
   }
 
-  // --ink-edge: darker or lighter, so white or yellow still shows
+  // --ink-edge: darker or lighter, so white or yellow still shows; --ink-text: readable on it
   let lastInk = '';
   function ink(hex) {
     if (!frame || !/^#[0-9a-f]{6}$/i.test(hex) || hex === lastInk) return;
@@ -79,6 +79,7 @@
     const edge = lum > 0.55 ? mix(0, 0.5) : mix(255, 0.45);
     frame.style.setProperty('--ink', hex);
     frame.style.setProperty('--ink-edge', 'rgb(' + edge.join(',') + ')');
+    frame.style.setProperty('--ink-text', lum > 0.55 ? '#161616' : '#ffffff');
   }
   ps.on('gartic-changed', () => ink(ps.controls.colour()));
 
@@ -162,5 +163,12 @@
   const opened = () => !!openList || document.documentElement.classList.contains('ps-window')
     || !!(ps.garticScreen && ps.garticScreen.popOpen()) || !!(ps.popups && ps.popups.open());
 
-  ps.ui = { el, icon, mount, soundButton, hideButton, ink, picker, showList, closeList, opened, timeTint, frame: () => frame, host: () => host };
+  // a bar wider than the window: its tighter look (.narrow), so nothing goes out of sight
+  function fitBar(node) {
+    if (!node || !node.clientWidth) return;
+    node.classList.remove('narrow');
+    if (node.scrollWidth > node.clientWidth + 1) node.classList.add('narrow');
+  }
+
+  ps.ui = { el, icon, mount, soundButton, hideButton, ink, picker, showList, closeList, opened, timeTint, fitBar, frame: () => frame, host: () => host };
 })();

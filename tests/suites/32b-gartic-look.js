@@ -122,6 +122,23 @@ module.exports = {
     t.ok(await inPs(g, () => !!document.querySelector('ps-on-gartic').shadowRoot.querySelector('aside.side .sv')), 'the section back in the side panel');
   },
 
+  'a short window: the window by a button stays as wide as the options in it, nothing cut': async (t) => {
+    const g = t.page(await open({ width: 1366, height: 650, storage: { 'ps-on-gartic:settings': JSON.stringify({ look: 'gartic', language: 'it' }) } }));
+    await g.page.click('.gk-tool[data-tool="pen"]');
+    await g.page.waitForTimeout(300);
+    const r = await inPs(g, () => {
+      const pop = document.querySelector('ps-on-gartic').shadowRoot.querySelector('.gk-pop');
+      const box = pop.getBoundingClientRect(), right = box.right - parseFloat(getComputedStyle(pop).paddingRight);
+      const past = [...pop.querySelectorAll('.opts .opt > *, .opts .opt')].filter((e) => e.getBoundingClientRect().right > right + 1).map((e) => e.textContent.trim().slice(0, 20));
+      const k = +getComputedStyle(pop).getPropertyValue('--k');
+      return { width: box.width, k, past, title: parseFloat(getComputedStyle(pop.querySelector('h2')).fontSize) };
+    });
+    t.ok(r.k < 0.8, 'a short window shrinks Gartic\'s boxes (k ' + r.k.toFixed(2) + ')');
+    t.ok(r.width >= 299, 'the window as wide as its options need: ' + Math.round(r.width) + 'px');
+    t.eq(r.past, [], 'no option past its edge');
+    t.ok(r.title >= 14.5, 'its title as big as on a big screen: ' + r.title + 'px');
+  },
+
   'back to Studio: every part where it was': async (t) => {
     const g = t.page(await open(GARTIC));
     await g.page.click('.gk-wide:has-text("' + (await inPs(g, () => PsOnGartic.t('layer.title'))) + '")');

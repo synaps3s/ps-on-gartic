@@ -50,7 +50,8 @@ module.exports = {
   },
 
   'panel: order, hidden tools and two columns from the settings': async (t) => {
-    const g = t.page(await open());
+    // tall enough for one column: a shorter window gets two by itself (next test)
+    const g = t.page(await open({ height: 1200 }));
     const narrow = await g.ps(() => PsOnGartic.toolsPanel.width());
     await g.ps(() => {
       const o = PsOnGartic.toolsPanel.order();
@@ -71,6 +72,42 @@ module.exports = {
     const first = await g.page.locator('nav.tools .tgroup').first().locator('button').evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
     t.eq(first[0], first[1], 'side by side');
     t.ok(await g.ps(() => { const p = PsOnGartic.fit.paperRect(); const n = document.querySelector('ps-on-gartic').shadowRoot.querySelector('nav.tools').getBoundingClientRect(); return p.left >= n.right - 1; }), 'the paper starts after the wider panel');
+  },
+
+  'panel: a short window gets tighter buttons, then two columns, every tool in sight': async (t) => {
+    const inSight = (g) => g.ps(() => {
+      const nav = document.querySelector('ps-on-gartic').shadowRoot.querySelector('nav.tools');
+      const r = nav.getBoundingClientRect();
+      const out = [...nav.querySelectorAll('button.tool')].filter((b) => !b.closest('.hidden') && b.getBoundingClientRect().bottom > r.bottom + 1).length;
+      return { cls: nav.className, scrolls: nav.scrollHeight > nav.clientHeight + 1, out };
+    });
+    const tall = t.page(await open({ height: 1200 }));
+    const one = await inSight(tall);
+    t.ok(!/\b(two|tight)\b/.test(one.cls) && !one.scrolls, 'a tall window: one column as it comes (' + one.cls + ')');
+    const mid = t.page(await open({ width: 1920, height: 955 }));
+    const tight = await inSight(mid);
+    t.ok(/\btight\b/.test(tight.cls) && !/\btwo\b/.test(tight.cls) && !tight.scrolls, '1920x955: one column of tighter buttons (' + tight.cls + ')');
+    const short = t.page(await open({ width: 1366, height: 650 }));
+    const two = await inSight(short);
+    t.ok(/\btwo\b/.test(two.cls) && !two.scrolls && two.out === 0, '1366x650: two columns, none out of sight (' + two.cls + ')');
+    await short.page.setViewportSize({ width: 1600, height: 1200 });
+    await short.page.waitForTimeout(700);
+    const back = await inSight(short);
+    t.ok(!/\b(two|tight)\b/.test(back.cls), 'the window made taller: one column again (' + back.cls + ')');
+  },
+
+  'bars: in a narrow window the options and the paper\'s bar keep everything in sight': async (t) => {
+    for (const lang of ['it', 'pt']) {
+      const g = t.page(await open({ width: 1280, height: 600, storage: { 'ps-on-gartic:settings': JSON.stringify({ language: lang }) } }));
+      await g.page.waitForTimeout(500);
+      const r = await g.ps(() => {
+        const sr = document.querySelector('ps-on-gartic').shadowRoot;
+        return ['.opts', '.paperbar'].map((sel) => { const b = sr.querySelector(sel); return sel + (b.scrollWidth > b.clientWidth + 1 ? ' cut by ' + (b.scrollWidth - b.clientWidth) + 'px' : ' fits') + (b.classList.contains('narrow') ? ' (narrow)' : ''); });
+      });
+      t.ok(r.every((x) => / fits/.test(x)), lang + ': ' + r.join(', '));
+    }
+    const wide = t.page(await open({ width: 1920, height: 955 }));
+    t.ok(await wide.ps(() => !document.querySelector('ps-on-gartic').shadowRoot.querySelector('.opts').classList.contains('narrow')), 'a wide window: the options bar as it comes');
   },
 
   'settings: a new key from the keyboard, order with Alt + arrows, back to how it came': async (t) => {

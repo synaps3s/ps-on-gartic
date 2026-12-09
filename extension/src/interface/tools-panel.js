@@ -199,10 +199,22 @@
     parts.splice(grow < 0 ? parts.length : grow, 0, ...animTools());
     buttons.fold = el('button', { class: 'fold', 'aria-label': ps.t('tools.hide'), title: ps.t('tools.hide'), onclick: () => ps.settings.set('toolsOpen', false) });
     panel.replaceChildren(...parts, chip, buttons.fold);
-    const compact = !!ps.settings.get('compact');
-    panel.classList.toggle('two', compact || ps.settings.get('toolsColumns') === 2);
-    panel.classList.toggle('compact', compact);
+    panel.classList.toggle('compact', !!ps.settings.get('compact'));
+    fit();
     update();
+  }
+
+  // every tool in sight: when the column is taller than the window, tighter buttons, then two columns
+  function fit() {
+    if (!panel) return;
+    const compact = !!ps.settings.get('compact');
+    const two = compact || ps.settings.get('toolsColumns') === 2;
+    const tries = two ? [[true, compact], [true, true]] : [[false, false], [false, true], [true, false], [true, true]];
+    for (const [cols, tight] of tries) {
+      panel.classList.toggle('two', cols);
+      panel.classList.toggle('tight', tight && !compact);
+      if (!panel.clientHeight || panel.scrollHeight <= panel.clientHeight + 1) return;
+    }
   }
 
   function update() {
@@ -246,7 +258,7 @@
   });
 
   ps.toolsPanel = {
-    build, update, current, order, label, DEFAULT_ORDER,
+    build, update, fit, current, order, label, DEFAULT_ORDER,
     ids: () => Object.keys(TOOLS),
     run: (id) => { const t = TOOLS[id]; if (t) (t.key || t.click)(); },
     // as a click on a button of ours: Symmetry's kinds open next to it

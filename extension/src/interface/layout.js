@@ -118,12 +118,15 @@
     show(parts.colours, compact && !s.get('panelsOpen'));
     show(parts.sideTab, !compact && !s.get('panelsOpen'));
 
+    if (s.get('toolsOpen')) ps.toolsPanel.fit();
     const toolsW = s.get('toolsOpen') ? parts.tools.offsetWidth : TAB;
     const sideW = s.get('panelsOpen') ? parts.side.offsetWidth : compact ? parts.colours.offsetWidth : TAB;
     const left = (toolsSide === 'left' ? toolsW : sideW) + roomL;
     const right = (toolsSide === 'left' ? sideW : toolsW) + roomR;
     parts.handle.style.left = sideSide === 'right' ? (W - roomR - sideW - 4) + 'px' : (roomL + sideW - 4) + 'px';
     Object.assign(parts.paperBar.style, { left: left + 'px', right: right + 'px' });
+    ps.ui.fitBar(parts.paperBar);
+    ps.ui.fitBar(parts.opts);
 
     const top = parts.bar.offsetHeight + parts.opts.offsetHeight;
     const bottom = parts.paperBar.offsetHeight;
