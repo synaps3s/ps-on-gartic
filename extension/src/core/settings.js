@@ -91,6 +91,7 @@
     studioMod: true,            // interface/mod-screen.js: the moderator's page
     palette: 'gartic',          // features/palettes.js: 'gartic', a ready-made id or one of yours
     customPalettes: [],
+    customBrushes: [],          // pen/my-brushes.js, up to 5
     customThemes: [],           // interface/themes.js; theme can also be one of their ids
     streamer: false,            // interface/album-screen.js: album pages wait until you put them on stream
     streamCover: false,         // what you get in a turn (the sentence to draw, the drawing to describe) comes covered
@@ -136,6 +137,7 @@
   const ITEMS = {
     customThemes: (t) => isObj(t) && str(t.id) && !!t.id && (t.c == null || isObj(t.c)) && (t.bg == null || isObj(t.bg)),
     customPalettes: (p) => isObj(p) && str(p.id) && !!p.id && Array.isArray(p.c),
+    customBrushes: (b) => isObj(b) && str(b.id) && b.id.startsWith('my:'),
     layers: (l) => isObj(l) && str(l.id) && !!l.id && str(l.name),
     signature: (st) => Array.isArray(st) && st.every(point),
     toolsOrder: str, toolsHidden: str, recentColours: str, wordsAllowed: str, wordsMine: str,

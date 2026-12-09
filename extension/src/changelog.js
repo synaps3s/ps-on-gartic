@@ -2,6 +2,17 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.3.0',
+    date: '2026-12-09',
+    changes: [
+      'Brushes of your own, up to five: at the bottom of the brush list under Custom, or from Settings › Pen. Start from one of ours or from nothing, and pick the tip (round, flat, bristles, rake), the width, the edge, the strength, the grain and a texture: a ready-made one, or yours, drawn square by square on a 16 × 16 tile that repeats inside the stroke, with an outline to hold it together if you like. A pad in the same window to try it on, on your screen only. Under it, how many pieces a stroke costs and how long it takes to reach the others, with a warning when it\'s heavy; on the tile, shapes standing apart show in red, since each one is a piece of its own. Changes wait for Save. Share them as a code; with five already, it asks which one the new one replaces',
+      'Perspective: a fish-eye. Level and upright lines bend round the middle, the ones through it stay straight; the middle moves the whole view, the point on its edge makes it bigger or smaller. Gartic\'s Line tool bends along the nearest curve and goes out as a pen line, in your colour and size, with its mirrors and one undo (Shift: Gartic\'s straight line)',
+      'Perspective: a tiled floor, squares going back to the horizon with every other one lightly shaded, for people and things the right size far away. Its second point on the horizon sets how deep the tiles look. The Line tool runs to the vanishing point, level or upright',
+      'Gartic\'s ring under the pen follows the pen with every brush: with some it vanished under our layers or stayed stuck where the stroke began. On a turned paper it sits right under the pen too',
+      'At each new drawing Gartic gets the size you picked: it went back to its own 12, so its ring, the eraser and its other tools came out a different size from yours until you touched the size',
+    ],
+  },
+  {
     version: '1.2.0',
     date: '2026-12-07',
     changes: [

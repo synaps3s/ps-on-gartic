@@ -92,8 +92,11 @@
 
     previewKey = '';
     p.brushName = el('span', { class: 'aside' });
+    p.mine = el('div', { class: 'brush-group mine' });
     p.brushes = el('div', { class: 'brush-list' }, ps.brushes.groups.map((g) => el('div', { class: 'brush-group' },
-      el('h3', null, ps.t('brush.group.' + g.id)), ...g.brushes.map(brushRow))));
+      el('h3', null, ps.t('brush.group.' + g.id)), ...g.brushes.map(brushRow))), p.mine);
+    mineKey = null;
+    drawMine();
     p.replay = el('div', { class: 'replay' });
 
     p.addLayer = el('button', { class: 'btn small', title: ps.t('layer.add'), 'aria-label': ps.t('layer.add'), onclick: () => ps.layers.add() }, icon('plus'));
@@ -131,8 +134,23 @@
   // ----- brushes -----
 
   function brushRow(id) {
-    return el('button', { class: 'brush', 'data-brush': id, title: ps.t('brush.' + id + '.note'), onclick: () => pickBrush(id) },
-      el('span', { class: 'name' }, ps.t('brush.' + id)), el('canvas', { class: 'stroke', 'aria-hidden': 'true' }));
+    const mine = id.startsWith('my:');
+    return el('button', { class: 'brush', 'data-brush': id, title: mine ? ps.t('mine.note') : ps.t('brush.' + id + '.note'), onclick: () => pickBrush(id) },
+      el('span', { class: 'name' }, ps.brushes.nameOf(id)), el('canvas', { class: 'stroke', 'aria-hidden': 'true' }));
+  }
+
+  // yours, last: each with its button to change it, and a new one while there's room
+  let mineKey = null;
+  function drawMine() {
+    const M = ps.myBrushes, list = M.own();
+    const key = JSON.stringify(list);
+    if (key === mineKey) return;
+    mineKey = key;
+    p.mine.replaceChildren(el('h3', null, ps.t('brush.group.mine')),
+      ...list.map((b) => el('div', { class: 'brush-mine' }, brushRow(b.id),
+        el('button', { class: 'btn small brush-edit', title: ps.t('mine.edit'), 'aria-label': ps.t('mine.edit') + ': ' + b.name, onclick: () => ps.brushWindow.open(b.id) }, icon('settings')))),
+      list.length < M.MAX ? el('button', { class: 'brush-new', onclick: () => ps.brushWindow.open(null) }, icon('plus'), el('span', null, ps.t('mine.new'))) : null);
+    previewKey = '';
   }
 
   // as they come out in Gartic, in the text colour; again when the width or the theme changes
@@ -309,8 +327,9 @@
     for (const b of panel.querySelectorAll('.swatch')) b.classList.toggle('on', b.dataset.colour === colour);
 
     const brush = ps.settings.get('brush');
+    drawMine();
     for (const b of p.brushes.querySelectorAll('.brush')) { const on = b.dataset.brush === brush; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
-    p.brushName.textContent = ps.t('brush.' + brush);
+    p.brushName.textContent = ps.brushes.nameOf(brush);
     p.brushes.classList.toggle('idle', ps.gartic.selectedTool() !== 'pen');
     p.replay.textContent = ps.brushes.isLine(brush) && ps.brushes.effectOf(brush) !== 'pixel' ? ps.t('brush.replay.line') : ps.t('brush.replay.fill');
     drawPreviews();
@@ -318,7 +337,7 @@
 
   ps.on('gartic-changed', update);
   ps.on('settings', (k) => {
-    if (['recentColours', 'layout', 'compact', 'panelsWidth', 'brush', 'theme', 'size', 'palette', 'customPalettes', '*'].includes(k)) update();
+    if (['recentColours', 'layout', 'compact', 'panelsWidth', 'brush', 'theme', 'size', 'palette', 'customPalettes', 'customBrushes', '*'].includes(k)) update();
     if (['layer', 'layers', 'drawingAt', 'sketchShown', 'sketchUnder', '*'].includes(k)) drawLayers();
   });
   ps.on('layers', drawLayers);

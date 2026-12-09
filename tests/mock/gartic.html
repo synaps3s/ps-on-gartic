@@ -39,6 +39,7 @@ h3{font-size:24px;color:#fff;line-height:27px;text-align:center}
 .drawing{display:flex;flex:1;position:relative}
 .drawingContainer{position:relative}
 .drawingContainer canvas{position:absolute;width:758px;height:424px;background:transparent}
+.core>canvas.jsx-ring{position:absolute;top:0;left:0;width:758px;height:424px;cursor:none;pointer-events:none}
 .bottom{display:flex;height:60px;flex-direction:row;align-items:center;justify-content:space-between}
 .options{width:550px;height:50px;padding:5px;border-radius:10px;background:rgba(94,24,51,.6)}
 .donebtn{width:190px;height:45px;background:#e7d0ff;border-radius:8px}
@@ -50,7 +51,7 @@ h3{font-size:24px;color:#fff;line-height:27px;text-align:center}
 <div class="step"><p>1/4</p><div class="check"><i></i><p>0/4</p></div></div><div class="time"></div>
 <div class="colors"><div class="content"><div class="color" data-c="#000000" style="background:#000000"></div><div class="color" data-c="#666666" style="background:#666666"></div><div class="color" data-c="#0050cd" style="background:#0050cd"></div><div class="color" data-c="#ffffff" style="background:#ffffff"></div><div class="color" data-c="#aaaaaa" style="background:#aaaaaa"></div><div class="color" data-c="#26c9ff" style="background:#26c9ff"></div><div class="color" data-c="#017420" style="background:#017420"></div><div class="color" data-c="#990000" style="background:#990000"></div><div class="color" data-c="#964112" style="background:#964112"></div><div class="color" data-c="#11b03c" style="background:#11b03c"></div><div class="color" data-c="#ff0013" style="background:#ff0013"></div><div class="color" data-c="#ff7829" style="background:#ff7829"></div><div class="color" data-c="#b0701c" style="background:#b0701c"></div><div class="color" data-c="#99004e" style="background:#99004e"></div><div class="color" data-c="#cb5a57" style="background:#cb5a57"></div><div class="color" data-c="#ffc126" style="background:#ffc126"></div><div class="color" data-c="#ff008f" style="background:#ff008f"></div><div class="color" data-c="#feafa8" style="background:#feafa8"></div><input type="color" value="#cc0044"></div></div>
 <div class="center"><div class="book"><div class="header"><button class="download"></button><button class="sound"></button><div class="logo"></div><h4>HEY, IT'S TIME TO DRAW!</h4><h3>UN GATTO CHE GUIDA UNA MOTO</h3></div>
-<div class="core"><div class="drawing"><div class="drawingContainer"><canvas></canvas></div></div></div></div>
+<div class="core"><div class="drawing"><div class="drawingContainer"><canvas></canvas></div></div><canvas class="jsx-ring" width="1516" height="848"></canvas></div></div>
 <div class="bottom"><div class="options"><div><button class="thickness"></button><button class="thickness sel"></button><button class="thickness"></button><button class="thickness"></button><button class="thickness"></button><span class="bxopacity"><input type="range" min="1" max="10" step="1" value="10"></span></div></div><div class="donebtn"></div></div></div>
 <div class="tools"><div class="jsx-t1">
 <button class="jsx-t1 tool pen pick sel" data-t="pen"></button><button class="jsx-t1 tool ers pick" data-t="ers"></button>

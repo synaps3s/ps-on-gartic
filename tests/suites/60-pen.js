@@ -141,6 +141,29 @@ module.exports['Gartic\'s ring follows the pen during our strokes, at the size b
   t.eq(during && during[2], await g.ps(() => PsOnGartic.controls.size()), 'as big as the size being drawn');
 };
 
+// each turn Gartic's drawing screen starts again at its own size (12): the size picked goes on in it
+module.exports['a new turn: Gartic is given the size picked, for its ring and its own tools'] = async (t) => {
+  const { open } = require('../lib');
+  const g = t.page(await open());
+  await g.ps(() => PsOnGartic.controls.setSize(36));
+  await g.page.waitForTimeout(400);
+  t.eq(await g.ps(() => __g.size), 36, 'Gartic on 36');
+  await g.ps(() => __newTurn(true));
+  await g.page.waitForTimeout(600);
+  t.eq(await g.ps(() => PsOnGartic.controls.size()), 36, 'ours still says 36');
+  t.eq(await g.ps(() => __g.size), 36, 'and so does Gartic, without a line drawn first');
+  // a rectangle is Gartic's own line
+  await g.page.keyboard.press('u');
+  await g.page.waitForTimeout(300);
+  const p = await g.ps(() => { const r = document.querySelector('.draw .core').getBoundingClientRect(); return { x: r.left, y: r.top }; });
+  await g.page.mouse.move(p.x + 100, p.y + 100);
+  await g.page.mouse.down();
+  await g.page.mouse.move(p.x + 200, p.y + 180);
+  await g.page.mouse.up();
+  await g.page.waitForTimeout(500);
+  t.eq(await g.ps(() => { const d = __g.data[__g.data.length - 1]; return d && [d[0], d[1]]; }), ['rec', 36], 'its rectangle in 36');
+};
+
 // a tablet pen through Chrome's own input: pressure from light to hard and back
 async function penStroke(g, from, to, forces) {
   const cdp = await g.page.context().newCDPSession(g.page);

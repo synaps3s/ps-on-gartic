@@ -19,7 +19,7 @@
     const content = el('div', { class: 'window-body' + (wide ? ' flush' : '') });
     // keeps scroll positions
     const refresh = () => {
-      const scrolled = [content, ...content.querySelectorAll('.settings-body, .settings-nav, .log')]
+      const scrolled = [content, ...content.querySelectorAll('.settings-body, .settings-nav, .log, .pal-list, .bw-scroll')]
         .map((e) => [e === content ? null : '.' + e.classList[0], e.scrollTop]);
       const root = content.getRootNode();
       const had = !!(root.activeElement && content.contains(root.activeElement));

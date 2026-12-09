@@ -55,10 +55,10 @@
     return [flipped ? cx - lx : cx + lx, cy + ly];
   }
 
-  // what Gartic needs for a layout point: it measures from the turned canvas's box
-  function forGartic(x, y) {
+  // what Gartic needs for a layout point: it measures from the turned box of its canvas (the
+  // paper's, or its ring's)
+  function forGartic(x, y, c = ps.gartic.canvas()) {
     if (!on()) return [x, y];
-    const c = ps.gartic.canvas();
     if (!c) return [x, y];
     const box = c.getBoundingClientRect(), straight = layoutRect(c);
     return [box.left + (x - straight.left), box.top + (y - straight.top)];
@@ -149,10 +149,11 @@
     ps.emit('rotate', angle);
   }
 
-  // a Gartic ring move as it comes: the pointer where it is on the straight paper, in Gartic's measure
-  function hover(e) {
+  // a move as Gartic's ring or zoom reads it: the pointer where it is on the straight paper, measured
+  // from el's box
+  function hover(e, el) {
     if (!on() || !e || typeof e.clientX !== 'number') return e;
-    const [x, y] = forGartic(...toLayout(e.clientX, e.clientY));
+    const [x, y] = forGartic(...toLayout(e.clientX, e.clientY), el || undefined);
     return new Proxy(e, {
       get(t, k) {
         if (k === 'clientX') return x;

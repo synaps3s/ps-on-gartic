@@ -30,12 +30,19 @@
     function C(){ if(!d.length)return; document.removeEventListener('mousemove',F,false); document.removeEventListener('touchmove',F,{passive:false}); document.removeEventListener('mouseup',C,false);
       document.removeEventListener('touchend',C,false); document.removeEventListener('touchcancel',C,false);
       const t=d; d=[]; st.cur=null; t.id=++idc; emit(3,enc(t)); setState(()=>{st.data.push(t); st.redo=[];}); }
-    // its ring under the pen: where the mouse is, as big as the size in use
-    function H(e){ st.hover=[e.clientX,e.clientY,size]; }
+    // its ring under the pen, as Gartic's: a canvas over the paper, moved by every pointer move on the
+    // page and wiped when the pointer goes out of something; as big as the size in use
+    function I(e){ st.hover=[e.clientX,e.clientY,size]; }
+    function O(){ st.hover=null; }
+    // where the mouse is on the paper: its zoom goes round that point
+    function Z(e){ st.anchor=[e.clientX,e.clientY]; }
     b.addEventListener('mousedown',E,false);
     b.addEventListener('touchstart',E,{passive:false});
-    b.addEventListener('mousemove',H,true);
-    cleanup=()=>{ b.removeEventListener('mousedown',E,false); b.removeEventListener('touchstart',E,{passive:false}); b.removeEventListener('mousemove',H,true); };
+    b.addEventListener('mousemove',Z,true);
+    document.addEventListener('pointermove',I,false);
+    document.addEventListener('pointerout',O,false);
+    cleanup=()=>{ b.removeEventListener('mousedown',E,false); b.removeEventListener('touchstart',E,{passive:false}); b.removeEventListener('mousemove',Z,true);
+      document.removeEventListener('pointermove',I,false); document.removeEventListener('pointerout',O,false); };
   }
   function setState(fn){ fn(); if (window.__sync) { render(); effect(); } else queueMicrotask(()=>{ render(); effect(); }); }
   function render(){
@@ -55,7 +62,8 @@
     // a finished piece in paper units, for demos
     window.__addPiece=(tool,size,color,op,pts)=>{ const c=document.querySelector('.drawingContainer canvas').getBoundingClientRect(), u=c.height/848;
       const t=[tool,size,...pts.map(([x,y])=>[c.left+x*u,c.top+y*u])]; t.color=color; t.op=op; t.id=++idc; emit(3,enc(t)); setState(()=>{st.data.push(t); st.redo=[];}); };
-    window.__newTurn=()=>{ st.data=[]; st.redo=[]; document.querySelector('.step p').textContent='2/4'; render(); effect(); };
+    // fresh: Gartic's drawing screen mounted again, so its size, tool and opacity back to its own
+    window.__newTurn=(fresh)=>{ st.data=[]; st.redo=[]; if(fresh){ st.size=12; st.tool='pen'; st.op=10; } document.querySelector('.step p').textContent='2/4'; render(); effect(); };
     document.addEventListener('keydown',e=>{ if(!e||!e.keyCode)return; if(e.keyCode>=49&&e.keyCode<=57) setState(()=>{st.size=SIZES[e.keyCode-49];}); if(e.keyCode===90) document.querySelector('.tool.undo').click(); if(e.keyCode===88) document.querySelector('.tool.redo').click(); });
     document.querySelectorAll('.colors .color').forEach(el=>el.addEventListener('click',()=>setState(()=>{st.color=el.dataset.c;})));
     document.querySelector('.colors input[type=color]').addEventListener('input',e=>setState(()=>{st.color=e.target.value;}));

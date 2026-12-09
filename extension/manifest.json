@@ -3,7 +3,7 @@
   "minimum_chrome_version": "111",
   "name": "__MSG_name__",
   "description": "__MSG_description__",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "default_locale": "en",
   "permissions": ["storage"],
   "icons": {
@@ -58,6 +58,7 @@
         "src/features/fill.js",
         "src/pen/engine.js",
         "src/pen/brushes.js",
+        "src/pen/my-brushes.js",
 
         "src/features/translate.js",
         "src/features/word-lists.js",
@@ -93,6 +94,7 @@
         "src/interface/options-bar.js",
         "src/interface/animation-panel.js",
         "src/interface/palette-window.js",
+        "src/interface/brush-window.js",
         "src/interface/side-panel.js",
         "src/interface/colour-column.js",
         "src/interface/paper-bar.js",

@@ -49,6 +49,8 @@
     core: () => document.querySelector('.draw .core'),      // the white paper area
     drawing: () => document.querySelector('.draw .core .drawing'),
     canvas: () => document.querySelector('.draw .core .drawingContainer canvas') || document.querySelector('.draw .core canvas'),
+    // its ring under the pen: a canvas of its own over the paper
+    ring: () => [...(document.querySelector('.draw .core') || { children: [] }).children].find((c) => c.tagName === 'CANVAS' && !c.classList.contains('ps-pen-layer')) || null,
     toolPanel: () => document.querySelector('.draw .tools > div'),
     tool: (cls) => document.querySelector('.draw .tools .tool.' + cls), // also 'undo', 'redo'
     selectedTool: () => document.querySelector('.draw .tools .tool.sel:not(.ps-pen-tool)'),
@@ -104,8 +106,9 @@
   // ----- Gartic's mouse handlers -----
   // Gartic ignores untrusted mouse events, so its own handlers are captured and called directly
 
-  // hover: Gartic's mousemove on the paper, which places its ring under the pen
-  const hooks = { down: null, downTarget: null, move: null, hover: null };
+  // hover: Gartic's mousemove on the paper, the point its zoom goes round
+  // rings: the pointermoves on the page, Gartic's drawing its ring under the pen
+  const hooks = { down: null, downTarget: null, move: null, hover: null, rings: new Set() };
   // waitFor checks, woken when Gartic re-registers its handlers
   const waiters = new Set();
   let wakeQueued = false;
@@ -123,7 +126,8 @@
   const origAdd = EventTarget.prototype.addEventListener;
   const origRemove = EventTarget.prototype.removeEventListener;
   const pans = new WeakMap(); // Gartic's pan -> what it's given instead, turned back on a turned paper
-  const hovers = new WeakMap(); // Gartic's ring on the paper -> the same, with the point on the straight paper
+  const hovers = new WeakMap(); // Gartic's zoom point -> the same, with the point on the straight paper
+  const rings = new WeakMap();  // Gartic's ring -> the same, with the point on its straight canvas
   EventTarget.prototype.addEventListener = function (type, fn, opts) {
     try {
       if (type === 'mousedown' && this instanceof Element && G.isHookTarget(this)) {
@@ -135,12 +139,17 @@
         hooks.move = fn;
       } else if (type === 'mousemove' && this instanceof Element && G.isHookTarget(this)) {
         hooks.hover = fn;
-        // its ring under the pointer: on a turned or mirrored paper it's given the straight paper's point
+        // on a turned or mirrored paper it's given the straight paper's point
         if (typeof fn === 'function') {
           const own = fn;
           if (!hovers.has(own)) hovers.set(own, function (e) { return own.call(this, ps.rotate.hover(e)); });
           fn = hovers.get(own);
         }
+      } else if (type === 'pointermove' && this === document && typeof fn === 'function') {
+        const own = fn;
+        if (!rings.has(own)) rings.set(own, function (e) { return own.call(this, ps.rotate.hover(e, G.ring())); });
+        fn = rings.get(own);
+        hooks.rings.add(fn);
       } else if (type === 'mousemove' && this === document && typeof fn === 'function' && panMode()) {
         const own = fn;
         if (!pans.has(own)) pans.set(own, function (e) { return own.call(this, ps.rotate.movement(e)); });
@@ -154,8 +163,13 @@
     if (type === 'mousemove' && fn === hooks.hover) hooks.hover = null;
     const pan = type === 'mousemove' && fn && pans.get(fn);
     if (pan) origRemove.call(this, type, pan, opts);
-    const ring = type === 'mousemove' && fn && hovers.get(fn);
-    if (ring) origRemove.call(this, type, ring, opts);
+    const hover = type === 'mousemove' && fn && hovers.get(fn);
+    if (hover) origRemove.call(this, type, hover, opts);
+    const ring = type === 'pointermove' && fn && rings.get(fn);
+    if (ring) {
+      origRemove.call(this, type, ring, opts);
+      hooks.rings.delete(ring);
+    }
     return origRemove.call(this, type, fn, opts);
   };
 
@@ -1620,6 +1634,46 @@
     clearPreview();
   }
 
+  // ----- the Line tool on bent guides (fish-eye) -----
+  // Gartic's Line is only straight: along a bent guide the line goes out as a pen line instead
+
+  let bent = null; // { a, b, ref, into }: where the drag began and is now, on screen in ref's frame
+  const bending = () => guiding() && ps.perspective.curved();
+
+  function bentPoints(b) {
+    const way = ps.perspective.path(toPaper(b.ref, b.a), toPaper(b.ref, b.b));
+    return way ? way.map((p) => toScreen(b.ref, p)) : null;
+  }
+
+  function drawBentPreview() {
+    clearPreview();
+    const pts = bent && bentPoints(bent);
+    if (!pts) return;
+    if (curSize === null) curSize = sizeFromButtons() || 12;
+    const size = lineSize || curSize;
+    previewLine(pts, size, 0.7, null, bent.ref);
+    if (S.sym) for (const f of mirrorFns(bent.ref)) previewLine(pts.map(f), size, 0.4, null, bent.ref);
+  }
+
+  function bentCommit(b) {
+    const pts = bentPoints(b);
+    if (!pts) { clearPreview(); return; }
+    queueLine(async () => {
+      if (curSize === null) curSize = sizeFromButtons() || 12;
+      const size = lineSize || curSize;
+      newAction();
+      const mark = sentMark();
+      let n = 0;
+      await borrowing(async (use) => {
+        if (!use('pen')) return;
+        n += await drawPath(size, pts, b.ref);
+        n += await drawMirrors([{ size, pts }], b.ref);
+      });
+      await recordGroup(mark, n);
+      clearPreview();
+    }, b.into);
+  }
+
   MODES.curve = {
     cls: 'ps-pen-curve-on',
     enter() {
@@ -2416,6 +2470,14 @@
     // Classic: Gartic's own line, only kept in order behind what's still being sent
     if (ps.classic() || e.button !== 0 || e.altKey) { plainLine(); return; }
 
+    if (real === 'lin' && !e.shiftKey && bending()) {
+      e.preventDefault();
+      takeover = e.pointerId;
+      grab(e);
+      bent = { a: [x, y], b: [x, y], ref, into: to };
+      return;
+    }
+
     if (mode === 'curve') {
       if (tool !== 'pen') { setMode('draw'); plainLine(); return; } // tool changed in Gartic
       e.preventDefault();
@@ -2456,6 +2518,11 @@
     // missed pointerup
     if (e.buttons === 0) { pointerEnd(e); return; }
     const { clientX: x, clientY: y, pressure: p } = e;
+    if (bent) {
+      bent.b = toRef(bent.ref, [x, y]);
+      drawBentPreview();
+      return;
+    }
     if (mode === 'curve' && curve.phase !== 'idle') {
       if (curve.phase === 'line') curve.p1 = [x, y];
       else if (curve.phase === 'bend') bendTo(x, y);
@@ -2493,7 +2560,12 @@
     if (e.pointerId !== takeover) return;
     takeover = null;
     holdStop();
-    if (mode === 'curve' && curve.phase !== 'idle') {
+    if (bent) {
+      const b = bent;
+      bent = null;
+      if (Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]) < 4) clearPreview();
+      else bentCommit(b);
+    } else if (mode === 'curve' && curve.phase !== 'idle') {
       if (curve.phase === 'line') {
         const [a, b] = [curve.p0, curve.p1];
         if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 4) curveCancel();
@@ -2579,21 +2651,16 @@
     deliver('pointerup', e);
   }
 
-  // Gartic gets no mouse moves while a drag of ours goes on (its down was taken): its ring would
-  // stay where the pen went down. Moved here, it follows the pen, whatever tool or brush drags
-  // pointer -> its last move: one that went quiet for long (its up lost) no longer counts as pressed
-  const ringFor = new Map();
+  // pointer -> its last move, while a drag of ours goes on: one that went quiet for long (its up
+  // lost) no longer counts as pressed
+  const dragging = new Map();
   const PRESSED_MS = 4000;
-  function ring(e) {
-    if (!hooks.hover || !hooks.downTarget) return;
-    try { hooks.hover.call(hooks.downTarget, fakeEvent(e.clientX, e.clientY)); } catch (_) {}
-  }
 
   function route(type, e0) {
     const pen = e0.pointerType === 'pen' && S.gaps;
     let e = ps.rotate.event(e0);
-    if (type === 'pointermove' && ringFor.has(e0.pointerId)) { ringFor.set(e0.pointerId, performance.now()); ring(e); }
-    else if (type !== 'pointerdown' && type !== 'pointermove') ringFor.delete(e0.pointerId);
+    if (type === 'pointermove' && dragging.has(e0.pointerId)) dragging.set(e0.pointerId, performance.now());
+    else if (type !== 'pointerdown' && type !== 'pointermove') dragging.delete(e0.pointerId);
     if (pen && alias && e0.pointerId === alias[0]) e = withId(e, alias[1]);
     const back = parked && pen && type === 'pointerdown' && e0.button === 0 ? backOnTheWay(e0) : null;
     if (parked) {
@@ -2610,7 +2677,7 @@
         input.joined++;
         input.gaps = [...input.gaps.slice(-4), back];
         deliver('pointermove', withId(e, id));
-        ringFor.set(e0.pointerId, performance.now());
+        dragging.set(e0.pointerId, performance.now());
         return;
       }
       // hovering, or the capture let go, while it waits
@@ -2654,7 +2721,9 @@
     if (type === 'pointerdown' && takeover === null && ps.gartic.handedIn() && G.isPaper(e0.target)) return;
     if (type === 'pointerdown' && G.isPaper(e0.target)) input.kinds[e0.pointerType] = (input.kinds[e0.pointerType] || 0) + 1;
     deliver(type, e);
-    if (type === 'pointerdown' && e0.defaultPrevented && G.isPaper(e0.target)) ringFor.set(e0.pointerId, performance.now());
+    if (type === 'pointerdown' && e0.defaultPrevented && G.isPaper(e0.target)) dragging.set(e0.pointerId, performance.now());
+    // a move a drag of ours kept for itself never reaches Gartic's ring: it would stay where the pen went down
+    if (type === 'pointermove' && e0.cancelBubble) for (const ring of hooks.rings) try { ring.call(document, e0); } catch (_) {}
     if (pen && type === 'pointerdown' && e0.defaultPrevented) { ownPens.set(e.pointerId, 0); heading.delete(e.pointerId); follow(e.pointerId, e0); }
   }
   for (const type of Object.keys(ROUTES.draw)) window.addEventListener(type, (e0) => route(type, e0), true);
@@ -2878,6 +2947,7 @@
 
   const css = `
   .ps-pen-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+  .draw .core > canvas:not(.ps-pen-layer) { z-index: 4; }
   html.ps-pen-copy-on .draw .core, html.ps-pen-copy-on .draw .core :not(#drawingCensorOverlay),
   html.ps-pen-ghost-on .draw .core, html.ps-pen-ghost-on .draw .core :not(#drawingCensorOverlay) { cursor: crosshair !important; }
   `;
@@ -2894,6 +2964,7 @@
   // ----- main loop -----
 
   let lastBook = null, lastTurn = null;
+  let sizeDue = false; // a new turn: Gartic starts again at its own size, the one picked goes on
 
   // "2/6" counter + prompt: Gartic may keep the same screen across turns. The players-done
   // badge must stay out of it, or queued lines get dropped on every Done.
@@ -2915,6 +2986,7 @@
         epoch++;
         linesWaiting = tasksWaiting = heldWaiting[18] = heldWaiting[32] = 0;
         afterStroke = [];
+        sizeDue = true;
       }
       lastBook = book;
       lastTurn = turn;
@@ -2929,12 +3001,20 @@
       curSize = null;
       setMode('draw');
       curve.phase = 'idle';
+      bent = null;
       if (turn !== lastTurn) forgetDrawn();
     }
     applyFine();
+    if (sizeDue && book && hooks.down && !busy() && !ps.classic()) {
+      sizeDue = false;
+      if (userSize) {
+        curSize = garticSize();
+        setSize(userSize);
+      }
+    }
 
     updateUI();
-    if (book && !stroke && curve.phase === 'idle') clearPreview();
+    if (book && !stroke && !bent && curve.phase === 'idle') clearPreview();
   }
 
   let pending = false;
@@ -3006,7 +3086,7 @@
     addMode(name, spec, routes) { MODES[name] = spec; ROUTES[name] = routes; },
     newAction,
     // a drag of ours on the paper going on now (a line, a brush stroke, a shape...)
-    pressed: () => [...ringFor.values()].some((t) => performance.now() - t < PRESSED_MS),
+    pressed: () => [...dragging.values()].some((t) => performance.now() - t < PRESSED_MS),
     // the waiting layer the running task draws on, and pieces made elsewhere (brushes) kept there
     into: () => into,
     queued: (layer) => queuedFor.get(layer) || 0,

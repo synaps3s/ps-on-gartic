@@ -60,7 +60,9 @@
   };
   const GROUPS = ['general', 'dry', 'wet', 'texture', 'manga', 'special'];
 
-  const brush = () => BRUSHES[ps.settings.get('brush')] || BRUSHES.pen;
+  // yours are made in pen/my-brushes.js
+  const find = (id) => BRUSHES[id] || (ps.myBrushes ? ps.myBrushes.brush(id) : null);
+  const brush = () => find(ps.settings.get('brush')) || BRUSHES.pen;
   const painting = () => brush().kind !== 'line';
 
   let stroke = null;
@@ -380,10 +382,13 @@
 
   // a pattern cut out of the coat, made so the coat stays one patch: diagonal lines with the
   // stroke's edge to hold them, a lattice, or a screen of round holes. The manga ones: lines alone
-  // (each its own patch), a tight lattice of thin lines, a light screen of big holes
+  // (each its own patch), a tight lattice of thin lines, a light screen of big holes. 'own': a
+  // 16 x 16 tile of yours (c.tile, 1 = colour), c.cell px a square; c.edge keeps the edge as hatch does
   // scale: the pattern grows with the brush, so a big stroke isn't thousands of tiny rects
-  function texture(alpha, bw, bh, ox, oy, kind, scale = 1) {
+  function texture(alpha, bw, bh, ox, oy, c, scale = 1) {
+    const kind = c.pattern;
     let P = Math.round(7 * scale), L = Math.max(2, Math.round(2 * scale)), C = Math.round(8 * scale), R = 2 * scale;
+    const cs = Math.max(1, Math.round((c.cell || 2) * scale));
     // 2 px is the thinnest a diagonal line can be and still hold together
     if (kind === 'lines') { P = Math.max(6, Math.round(10 * scale)); L = Math.max(2, Math.round(1.6 * scale)); }
     if (kind === 'mesh') { C = Math.max(5, Math.round(5 * scale)); L = 2; }
@@ -392,7 +397,7 @@
     // hatch: within 2 px of the outside, any way, is edge, thick enough to stay joined round tight
     // bends. The 5 x 5 look-around in two passes (a row, then a column), outside the box counts as out
     let edge = null;
-    if (kind === 'hatch') {
+    if (kind === 'hatch' || c.edge) {
       const row = new Uint8Array(n);
       for (let y = 0; y < bh; y++) {
         const base = y * bw;
@@ -416,8 +421,9 @@
         if (!(alpha[i] >= 0.5)) continue;
         const X = x + ox;
         let keep;
-        if (kind === 'hatch') keep = ((X - Y) % P + P) % P < L || edge[i] === 1;
-        else if (kind === 'lines') keep = ((X - Y) % P + P) % P < L;
+        if (edge && edge[i] === 1) keep = true;
+        else if (kind === 'own') keep = c.tile[(Math.floor(Y / cs) & 15) * 16 + (Math.floor(X / cs) & 15)] === 1;
+        else if (kind === 'hatch' || kind === 'lines') keep = ((X - Y) % P + P) % P < L;
         else if (kind === 'cross' || kind === 'mesh') keep = ((X - Y) % C + C) % C < L || (X + Y) % C < L;
         else { const u = (X % P) - (P - 1) / 2, v = (Y % P) - (P - 1) / 2; keep = u * u + v * v > R * R; }
         if (!keep) alpha[i] = 0;
@@ -470,7 +476,7 @@
         if (a > 0 && c.grain && grainAt(Math.floor((x0 + (i % bw)) / gx), Math.floor((y0 + ((i / bw) | 0)) / gy)) < c.grain) a = 0;
         alpha[i] = a;
       }
-      if (c.pattern) texture(alpha, bw, bh, x0, y0, c.pattern, Math.max(1, k.radius / 14));
+      if (c.pattern) texture(alpha, bw, bh, x0, y0, c, Math.max(1, k.radius / 14));
       const most = c.most ? c.most * s.maps.length : Infinity;
       const add = (list, op, exact = false) => {
         list.sort((a, b) => b.size - a.size);
@@ -589,7 +595,7 @@
 
   // the brush as it ends up in Gartic, on a small canvas; colour: CSS colour
   function preview(id, canvas, colour) {
-    const b = BRUSHES[id];
+    const b = typeof id === 'string' ? find(id) : id;
     const w = canvas.width, h = canvas.height;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, w, h);
@@ -780,10 +786,30 @@
   ps.on('settings', (k) => { if (['sketchShown', 'sketchOpacity', 'sketchColour', 'sketchUnder', '*'].includes(k)) showSketch(true); });
   ps.on('turn', () => { sketch = []; sketchLine = null; showSketch(true); ps.emit('sketch'); });
 
+  // a stroke of any brush on a canvas of its own (the brush window's pad), w x h paper units
+  const trial = {
+    start(b, at, size, opts) {
+      const s = newStroke(b, at, size, opts);
+      for (const k of s.coats) dab(s, k, at, 0.5);
+      return s;
+    },
+    to: (s, x, y) => paintTo(s, x, y, 0.5),
+    pieces,
+    // as it looks while painting
+    show(s, ctx) {
+      ctx.save();
+      ctx.globalAlpha = s.op / 10;
+      for (const k of s.coats) ctx.drawImage(tinted(s, k), 0, 0);
+      ctx.restore();
+    },
+  };
+
   ps.brushes = {
     list: Object.keys(BRUSHES),
-    isLine: (id) => (BRUSHES[id] || BRUSHES.pen).kind === 'line',
-    effectOf: (id) => (BRUSHES[id] || BRUSHES.pen).effect || null,
+    isLine: (id) => (find(id) || BRUSHES.pen).kind === 'line',
+    effectOf: (id) => (find(id) || BRUSHES.pen).effect || null,
+    nameOf: (id) => (BRUSHES[id] ? ps.t('brush.' + id) : find(id) ? find(id).name : ps.t('brush.pen')),
+    trial,
     groups: GROUPS.map((g) => ({ id: g, brushes: Object.keys(BRUSHES).filter((id) => BRUSHES[id].group === g) })),
     painting,
     preview,

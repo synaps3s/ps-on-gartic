@@ -300,5 +300,23 @@ module.exports = {
     await g.page.mouse.up();
     await g.page.waitForTimeout(800);
     t.ok(during && Math.abs(during[0] - (p.x + 450)) < 2 && Math.abs(during[1] - (p.y + 230)) < 2, 'the ring is where the brush is: ' + JSON.stringify(during));
+    const over = await g.ps(() => {
+      const ring = document.querySelector('.draw .core > canvas.jsx-ring'), ours = document.querySelector('.draw .core > .ps-pen-layer');
+      return [+getComputedStyle(ring).zIndex || 0, +getComputedStyle(ours).zIndex || 0];
+    });
+    t.ok(over[0] > over[1], 'and shows over the stroke being painted: ' + JSON.stringify(over));
+  },
+
+  'drawing on the Sketch: Gartic\'s ring follows the pen': async (t) => {
+    const g = t.page(await open());
+    await g.page.click('aside.side .layer:has-text("Sketch")');
+    const p = await g.ps(() => { const r = document.querySelector('.draw .core').getBoundingClientRect(); return { x: r.left, y: r.top }; });
+    await g.page.mouse.move(p.x + 150, p.y + 150);
+    await g.page.mouse.down();
+    for (let i = 1; i <= 10; i++) await g.page.mouse.move(p.x + 150 + i * 30, p.y + 150 + i * 8);
+    const during = await g.ps(() => __g.hover);
+    await g.page.mouse.up();
+    t.eq(await g.ps(() => PsOnGartic.brushes.sketchLines().length), 1, 'a Sketch line');
+    t.ok(during && Math.abs(during[0] - (p.x + 450)) < 2 && Math.abs(during[1] - (p.y + 230)) < 2, 'the ring is where the pen is: ' + JSON.stringify(during));
   },
 };
