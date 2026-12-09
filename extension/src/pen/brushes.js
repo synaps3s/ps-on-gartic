@@ -699,9 +699,11 @@
       try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
       const at = toPaper(e);
       if (!at) return;
+      // along the perspective guides, Shift for a free line
+      const rule = ps.perspective && ps.perspective.snaps() && !e.shiftKey ? ps.perspective.ruler(at) : null;
       if (ps.settings.get('layer') === 'sketch') {
         if (!ps.settings.get('sketchShown')) ps.settings.set('sketchShown', true);
-        sketchLine = { id: e.pointerId, pts: [at], before: sketch.slice() };
+        sketchLine = { id: e.pointerId, pts: [at], before: sketch.slice(), rule };
         sketch.push(sketchLine.pts);
         showSketch(true);
         return;
@@ -712,6 +714,7 @@
         colour: ps.controls.colour().toLowerCase(), op: ps.controls.opacity(),
       });
       stroke.id = e.pointerId;
+      stroke.rule = rule;
       for (const k of stroke.coats) dab(stroke, k, at, e.pressure || 0.5);
       showStroke(stroke);
     },
@@ -722,7 +725,7 @@
         e.stopImmediatePropagation();
         for (const c of list.length ? list : [e]) {
           const at = toPaper(c);
-          if (at) sketchLine.pts.push(at);
+          if (at) sketchLine.pts.push(sketchLine.rule ? sketchLine.rule(at) : at);
         }
         showSketch(true);
         return;
@@ -731,7 +734,9 @@
       e.stopImmediatePropagation();
       for (const c of list.length ? list : [e]) {
         const at = toPaper(c);
-        if (at) paintTo(stroke, at[0], at[1], c.pressure || 0.5);
+        if (!at) continue;
+        const [x, y] = stroke.rule ? stroke.rule(at) : at;
+        paintTo(stroke, x, y, c.pressure || 0.5);
       }
       showStroke(stroke);
     },

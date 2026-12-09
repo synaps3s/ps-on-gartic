@@ -39,6 +39,20 @@ const lastPiece = (g) => g.ps(() => {
   return { tool: d[0], pts: d.slice(2).map(([x, y]) => [(x - c.left) / u, (y - c.top) / u]) };
 });
 
+// Gartic's React props on the paper, as pen/inject.js finds them: what fill pieces need
+const fakeReact = () => {
+  const ws = new EventTarget();
+  Object.setPrototypeOf(ws, WebSocket.prototype);
+  Object.defineProperty(ws, 'readyState', { value: 1 });
+  const props = {
+    data: [],
+    setData(fn) { props.data = fn(props.data); },
+    emit(d, v) { ws.send('42[2,7,' + JSON.stringify({ t: 0, d, v }) + ']'); },
+  };
+  document.querySelector('.drawingContainer canvas').__reactFiber$test = { memoizedProps: props, return: null };
+  window.__props = props;
+};
+
 module.exports = {
   'the Perspective tool: guides on your screen only; a click brings the nearest point there, a drag moves it': async (t) => {
     const g = t.page(await open({ storage: settings() }));
@@ -195,6 +209,72 @@ module.exports = {
     t.ok(off < 2, 'towards the point: ' + z.map(Math.round));
     await dragOn(g, b, [200, 780], [700, 790]);
     t.ok(Math.abs((await lastPiece(g)).pts.slice(-1)[0][1] - 780) < 2, 'level');
+  },
+
+  'with the guides on, the pen runs along them too, straight or round the fish-eye, a textured brush as well; Shift draws free': async (t) => {
+    // a wobbly drag on the paper, in paper units: along from-to, off it by up to w
+    const wobble = async (g, b, from, to, w, shift = false) => {
+      const l = Math.hypot(to[0] - from[0], to[1] - from[1]), n = [-(to[1] - from[1]) / l, (to[0] - from[0]) / l];
+      if (shift) await g.page.keyboard.down('Shift');
+      await g.page.mouse.move(b.l + from[0] * b.u, b.t + from[1] * b.u);
+      await g.page.mouse.down();
+      for (let i = 1; i <= 16; i++) {
+        const k = i / 16, o = w * Math.sin(i * 0.5);
+        await g.page.mouse.move(b.l + (from[0] + (to[0] - from[0]) * k + n[0] * o) * b.u, b.t + (from[1] + (to[1] - from[1]) * k + n[1] * o) * b.u);
+      }
+      await g.page.mouse.up();
+      if (shift) await g.page.keyboard.up('Shift');
+      await g.page.waitForTimeout(1200);
+    };
+    const offLine = (pts, a, z) => Math.max(...pts.map((v) => Math.abs((v[0] - a[0]) * (z[1] - a[1]) - (v[1] - a[1]) * (z[0] - a[0])) / Math.hypot(z[0] - a[0], z[1] - a[1])));
+
+    const g = t.page(await open({ storage: settings() }));
+    await g.ps(() => { PsOnGartic.perspective.show(true); PsOnGartic.controls.tool('pen'); });
+    await g.page.waitForTimeout(400);
+    const b = await box(g);
+    // towards the point at 758, 360
+    await wobble(g, b, [200, 100], [500, 240], 15);
+    const ray = await lastPiece(g);
+    t.eq(ray.tool, 'pen', 'a pen line');
+    t.ok(near(ray.pts[0], [200, 100]) && offLine(ray.pts, [200, 100], [758, 360]) < 2, 'on the guide to the point, all the way: off by ' + offLine(ray.pts, [200, 100], [758, 360]).toFixed(2));
+    t.ok(Math.hypot(ray.pts.slice(-1)[0][0] - 200, ray.pts.slice(-1)[0][1] - 100) > 250, 'as far as the pen went');
+    await wobble(g, b, [200, 700], [700, 700], 15, true);
+    const free = await lastPiece(g);
+    t.ok(offLine(free.pts, [200, 700], [700, 700]) > 8, 'Shift: where the pen went');
+
+    // a textured brush: its fill pieces along the level guide
+    await g.ps((s) => new Function('return ' + s)()(), fakeReact.toString());
+    await g.ps(() => { PsOnGartic.controls.setSize(12); PsOnGartic.settings.set('brush', 'cross'); });
+    await wobble(g, b, [200, 600], [800, 600], 20);
+    const fill = await g.ps(() => {
+      const d = __props.data.filter((p) => p[0] === 8).pop(), r = d.slice(3);
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < r.length; i += 5) { lo = Math.min(lo, r[i + 1]); hi = Math.max(hi, r[i + 1] + r[i + 3]); }
+      return [lo, hi];
+    });
+    t.ok(fill[1] - fill[0] < 45 && fill[0] > 570 && fill[1] < 630, 'cross-hatching kept level: ' + fill.map(Math.round));
+
+    // the fish-eye: round the two points on the horizon
+    const f = t.page(await open({ storage: settings({ perspKind: 'fish' }) }));
+    await f.ps(() => { PsOnGartic.perspective.show(true); PsOnGartic.controls.tool('pen'); });
+    await f.page.waitForTimeout(400);
+    const fb = await box(f);
+    // the circle through 300, 200 and the two points on the horizon, 58, 424 and 1458, 424: a hand
+    // going round it, off by up to 10
+    const o = [758, 424 + (458 * 458 + 224 * 224 - 700 * 700) / -448], r = Math.hypot(300 - o[0], 200 - o[1]);
+    const from = Math.atan2(200 - o[1], 300 - o[0]), turn = 2 * (-Math.PI / 2 - from);
+    await f.page.mouse.move(fb.l + 300 * fb.u, fb.t + 200 * fb.u);
+    await f.page.mouse.down();
+    for (let i = 1; i <= 20; i++) {
+      const ang = from + (turn * i) / 20, rr = r + 10 * Math.sin(i * 0.7);
+      await f.page.mouse.move(fb.l + (o[0] + rr * Math.cos(ang)) * fb.u, fb.t + (o[1] + rr * Math.sin(ang)) * fb.u);
+    }
+    await f.page.mouse.up();
+    await f.page.waitForTimeout(1200);
+    const arc = await lastPiece(f);
+    const worst = Math.max(...arc.pts.map((v) => Math.abs(Math.hypot(v[0] - o[0], v[1] - o[1]) - r)));
+    t.ok(arc.pts.length > 8 && near(arc.pts[0], [300, 200]) && worst < 2.5, 'round the level guide: off by ' + worst.toFixed(2));
+    t.ok(arc.pts.slice(-1)[0][0] > 1100, 'as far as the pen went: ' + arc.pts.slice(-1)[0].map(Math.round));
   },
 
   'with the guides on, Gartic\'s Line tool runs along them; Shift draws it free': async (t) => {

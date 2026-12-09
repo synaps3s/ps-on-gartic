@@ -98,7 +98,7 @@
     p.perspSnap = el('button', { class: 'btn line small', title: ps.t('persp.snap.note'), onclick: () => s.set('perspSnap', !s.get('perspSnap')) }, ps.t('persp.snap'));
     p.perspShow = el('button', { class: 'btn line small', onclick: () => ps.perspective.toggle() });
     p.perspReset = el('button', { class: 'btn line small', title: ps.t('persp.reset.note'), onclick: () => ps.perspective.reset() }, ps.t('persp.reset'));
-    p.persp = el('div', { class: 'opt-group' }, p.perspKind, p.perspLines, opt(ps.t('tool.lin'), p.perspSnap), opt(ps.t('persp.guides'), p.perspShow, p.perspReset));
+    p.persp = el('div', { class: 'opt-group' }, p.perspKind, p.perspLines, opt(ps.t('persp.snap.what'), p.perspSnap), opt(ps.t('persp.guides'), p.perspShow, p.perspReset));
 
     p.flip = opt(ps.t('move.flip'),
       el('button', { class: 'btn line small', onclick: () => ps.layers.flip('x') }, ps.t('move.flipX')),

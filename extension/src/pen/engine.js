@@ -1181,7 +1181,7 @@
   }
 
   // ref: canvasInfo() when the pen went down; the stroke's points are in its frame
-  async function strokeStart(x, y, p, type, tool, rush, plain = null, ref = null) {
+  async function strokeStart(x, y, p, type, tool, rush, plain = null, ref = null, rule = null) {
     if (curSize === null) curSize = sizeFromButtons() || 12;
     if (!ref) ref = canvasInfo();
     newAction();
@@ -1228,6 +1228,7 @@
       tool,
       trail: [[x, y]],      // raw path, for shape snapping
       snap: null,           // snapped shape, if any
+      rule,                 // along a perspective guide: paper point -> the point on it
       type, pMin: p, pMax: p,
       taper: D > 0 ? {
         D, levels: taperLevels(full),
@@ -1361,6 +1362,8 @@
   async function strokeStep(rx, ry, p, pull) {
     const s = stroke;
     if (!s) return;
+    // on the guide, nothing to steady
+    if (s.rule) { [rx, ry] = toScreen(s.ref, s.rule(toPaper(s.ref, [rx, ry]))); pull = 1; }
     s.raw = [rx, ry];
     s.p = p;
     s.pMin = Math.min(s.pMin, p);
@@ -1378,6 +1381,7 @@
 
   // the Line tool along the perspective guides (features/perspective.js); with Shift, Gartic's own steps
   const guiding = () => !!ps.perspective && ps.perspective.snaps() && (usingTool || G.toolClass(G.selectedTool())) === 'lin';
+  const ruling = () => !!ps.perspective && ps.perspective.snaps();
   function guided(s, x, y) {
     if (!guiding() || !s.pieces.length || (s.plain && s.plain.shiftKey)) return [x, y];
     const a = toPaper(s.ref, s.pieces[0].pts[0]);
@@ -1961,7 +1965,7 @@
 
   function snapNow() {
     const s = stroke;
-    if (!s || s.plain || s.snap || s.dead || s.tool !== 'pen' || !S.snap) return;
+    if (!s || s.plain || s.snap || s.rule || s.dead || s.tool !== 'pen' || !S.snap) return;
     const sh = recognize(s.trail);
     if (!sh) return;
     s.snap = sh;
@@ -2494,8 +2498,9 @@
     // take over only when a feature needs it
     const taper = S.taper !== 'off' && tool === 'pen';
     const fxOn = S.effect !== 'off' && tool === 'pen';
-    const snapOn = S.snap && tool === 'pen';
-    if (!((S.pressure && realPressure(type, p)) || S.stab !== 'off' || S.sym || taper || fxOn || snapOn)) { plainLine(); return; }
+    const ruled = tool === 'pen' && !e.shiftKey && ruling();
+    const snapOn = S.snap && tool === 'pen' && !ruled;
+    if (!((S.pressure && realPressure(type, p)) || S.stab !== 'off' || S.sym || taper || fxOn || snapOn || ruled)) { plainLine(); return; }
 
     // preventDefault on pointerdown suppresses the compat mouse events
     e.preventDefault();
@@ -2506,7 +2511,8 @@
     if (snapOn) holdFrom(e);
     // 2+ lines queued: skip the taper (the costliest part) to catch up
     const rush = linesWaiting >= 2;
-    enqueue(() => strokeStart(x, y, p, type, tool, rush, null, ref), to);
+    const rule = ruled && ref ? ps.perspective.ruler(toPaper(ref, [x, y])) : null;
+    enqueue(() => strokeStart(x, y, p, type, tool, rush, null, ref, rule), to);
   }
 
   function grab(e) {

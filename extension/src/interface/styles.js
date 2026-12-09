@@ -399,13 +399,13 @@ window.PsOnGartic.styles = {
     .note.warn { color: var(--text); box-shadow: inset 3px 0 0 #e0b341; }
     .note.warn div { color: var(--muted); margin-top: 4px; }
     .bw-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-    .bw-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px 22px 20px; display: flex; flex-direction: column; gap: 14px; }
+    .bw-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 22px 14px; display: flex; flex-direction: column; gap: 14px; }
     .bw-head { display: flex; align-items: center; gap: 10px; }
     .bw-name { flex: 1; min-width: 0; font-size: calc(var(--s) * 17px); font-weight: 700; height: calc(var(--s) * 36px); }
     .bw-aside { font-weight: 400; margin-left: 8px; font-size: calc(var(--s) * 13px); }
     .bw-cols { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-    .bw-side { display: flex; flex-direction: column; gap: 16px; }
-    .bw-side .row { padding: 8px 0; gap: 10px; }
+    .bw-side { display: flex; flex-direction: column; gap: 12px; }
+    .bw-side .row { padding: 6px 0; gap: 10px; }
     .bw-side .row > div:first-child { min-width: 0; }
     .bw-side .choice { min-height: calc(var(--s) * 30px); padding: 0 10px; font-size: calc(var(--s) * 13px); }
     .bw-side .seg button { padding: 0 6px; font-size: calc(var(--s) * 12.5px); }
@@ -414,10 +414,10 @@ window.PsOnGartic.styles = {
     .bw-outline small { display: block; color: var(--muted); font-size: calc(var(--s) * 13px); }
     .bw-tile-title { margin-top: 4px; font-size: calc(var(--s) * 14px); }
     .bw-tile-title .bw-aside { display: block; margin: 2px 0 0; }
-    .bw-range input[type=range] { width: calc(var(--s) * 110px); }
+    .bw-side .row .bw-range input[type=range] { width: calc(var(--s) * 120px); }
     .bw-value { min-width: calc(var(--s) * 38px); text-align: right; font-variant-numeric: tabular-nums; }
     .bw-small { margin: 0; font-size: calc(var(--s) * 13px); }
-    .bw-pad { display: block; width: 100%; aspect-ratio: 3 / 1; height: auto; background: #fff; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line); touch-action: none; cursor: crosshair; }
+    .bw-pad { display: block; width: 100%; aspect-ratio: 4 / 1; height: auto; background: #fff; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line); touch-action: none; cursor: crosshair; }
     .bw-pad-bar { display: flex; align-items: center; gap: 10px; }
     .bw-pad-bar .bw-range { flex: 1; }
     .bw-pad-bar .bw-range input[type=range] { flex: 1; width: auto; }
@@ -429,6 +429,10 @@ window.PsOnGartic.styles = {
     .bw-tile-tools .seg button { padding: 0 4px; font-size: calc(var(--s) * 12.5px); }
     .bw-foot { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 22px; border-top: 1px solid var(--line); background: var(--bar); }
     .bw-said { flex: 1; text-align: right; font-size: calc(var(--s) * 13.5px); }
+    .bw-side .choice, .bw-side .seg button { font-weight: 600; }
+    .bw-steady { display: grid; }
+    .bw-steady > * { grid-area: 1 / 1; }
+    .bw-steady > .note:empty, .bw-ghost { visibility: hidden; }
     .brush-mine { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px; }
     .brush-edit { color: var(--muted); }
     .brush-new { width: 100%; height: calc(var(--s) * 36px); border: 0; border-radius: var(--r-btn, 5px); background: transparent; padding: 0 6px; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: calc(var(--s) * 13.5px); }

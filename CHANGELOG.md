@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1 (2026-12-09)
+
+- The pen follows the perspective guides too, with Along the guides on: a line takes the guide its first stretch goes nearest to and keeps to it, towards the vanishing point, level, upright or round the fish-eye's curves. Brushes with a texture and the Sketch as well. Shift: a free line. The option now reads Pen and line
+- Your brushes' window stands still: a change updates only what it touches, so nothing moves or grows under the pointer, and it all fits without scrolling. Notes and warnings keep their room whatever they say
+- Your brushes' window: the first click after typing a name counts (Save or a texture did nothing), and a brush already saved keeps the changes you save on it (a slider went back, a square painted was lost). The cost of a stroke follows the brush you pick; the tile reads as on paper, dark squares on white; a brush that leaves nothing on the paper, its shapes too small for Gartic, says so
+
 ## 1.3.0 (2026-12-09)
 
 - Brushes of your own, up to five: at the bottom of the brush list under Custom, or from Settings › Pen. Start from one of ours or from nothing, and pick the tip (round, flat, bristles, rake), the width, the edge, the strength, the grain and a texture: a ready-made one, or yours, drawn square by square on a 16 × 16 tile that repeats inside the stroke, with an outline to hold it together if you like. A pad in the same window to try it on, on your screen only. Under it, how many pieces a stroke costs and how long it takes to reach the others, with a warning when it's heavy; on the tile, shapes standing apart show in red, since each one is a piece of its own. Changes wait for Save. Share them as a code; with five already, it asks which one the new one replaces

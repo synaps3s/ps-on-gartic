@@ -380,15 +380,21 @@
     return [a[0] + best[0] * t, a[1] + best[1] * t];
   }
 
-  // the fish-eye's Line tool: from a along the guide through it that b is nearest to, to b moved onto
-  // it; paper units
-  function path(a, b) {
-    if (!pts || kind() !== 'fish' || Math.hypot(b[0] - a[0], b[1] - a[1]) < 3) return null;
+  // the fish-eye guide through a that b is nearest to
+  function fishNearest(a, b) {
     let best = null, off = Infinity;
     for (const g of fishGuides(a)) {
       const o = g.d ? Math.abs((b[0] - a[0]) * g.d[1] - (b[1] - a[1]) * g.d[0]) : Math.abs(Math.hypot(b[0] - g.o[0], b[1] - g.o[1]) - g.r);
       if (o < off) { off = o; best = g; }
     }
+    return best;
+  }
+
+  // the fish-eye's Line tool: from a along the guide through it that b is nearest to, to b moved onto
+  // it; paper units
+  function path(a, b) {
+    if (!pts || kind() !== 'fish' || Math.hypot(b[0] - a[0], b[1] - a[1]) < 3) return null;
+    const best = fishNearest(a, b);
     if (best.d) {
       const t = (b[0] - a[0]) * best.d[0] + (b[1] - a[1]) * best.d[1];
       return [a.slice(), [a[0] + best.d[0] * t, a[1] + best.d[1] * t]];
@@ -401,6 +407,25 @@
     const out = [a.slice()];
     for (let i = 1; i <= n; i++) out.push([o[0] + r * Math.cos(from + (turn * i) / n), o[1] + r * Math.sin(from + (turn * i) / n)]);
     return out;
+  }
+
+  const along = (a, d) => (p) => { const t = (p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]; return [a[0] + d[0] * t, a[1] + d[1] * t]; };
+  // the pen: the guide its first stretch goes nearest to, kept to the end; it waits at its start till
+  // that stretch is long enough to tell. Paper units
+  function ruler(a) {
+    let put = null;
+    return (b) => {
+      if (put) return put(b);
+      if (!pts || Math.hypot(b[0] - a[0], b[1] - a[1]) < 20) return a.slice();
+      if (kind() === 'fish') {
+        const g = fishNearest(a, b);
+        put = g.d ? along(a, g.d) : (p) => { const t = Math.atan2(p[1] - g.o[1], p[0] - g.o[0]); return [g.o[0] + g.r * Math.cos(t), g.o[1] + g.r * Math.sin(t)]; };
+      } else {
+        const g = guide(a, b), l = Math.hypot(g[0] - a[0], g[1] - a[1]);
+        put = l > 0.5 ? along(a, [(g[0] - a[0]) / l, (g[1] - a[1]) / l]) : (q) => q;
+      }
+      return put(b);
+    };
   }
 
   ps.on('settings', (k) => {
@@ -418,9 +443,10 @@
     // the kind's own points again
     reset() { pts = fresh(); if (!shown) show(true); else { render(true); ps.emit('perspective'); } },
     points: () => (pts ? pts.map((v) => v.slice()) : null),
-    // the Line tool follows the guides
+    // the Line tool and the pen follow the guides
     snaps: () => shown && !!pts && !!s.get('perspSnap') && !ps.classic(),
     guide,
+    ruler,
     // the guides bend: the Line tool goes along path() instead
     curved: () => kind() === 'fish',
     path,

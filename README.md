@@ -40,7 +40,7 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 - **Translated prompts.** If someone writes in a language you don't know, you get it in yours, with the original just above. More on this below.
 - **A reference window.** A picture to look at while you draw, in a small window you can move, resize and close. Only you see it.
 - **A grid** over the paper, in three sizes or in thirds. Only you see it.
-- **Perspective guides:** 1, 2 or 3 vanishing points, isometric, a tiled floor or a fish-eye, moved with a click on the paper. Gartic's Line tool runs along them, and bends along the fish-eye's curves. Only you see them.
+- **Perspective guides:** 1, 2 or 3 vanishing points, isometric, a tiled floor or a fish-eye, moved with a click on the paper. The pen and Gartic's Line tool run along them, bending along the fish-eye's curves; Shift for a free line. Only you see them.
 - **Time and sending at a glance.** The time left is a ring that empties. Under the paper, twelve marks show how much Gartic's server will take right now (more on this below).
 - **Classic button.** Under the paper, a button takes you back to Gartic exactly as it is, for quick rounds. A small button on the paper brings Ps On Gartic back.
 - **Dark or light,** and four sizes for buttons and text (I made the biggest one for people who see badly, like me). The font is Atkinson Hyperlegible, made to be easy to read.

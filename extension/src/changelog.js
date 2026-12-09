@@ -2,6 +2,15 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.3.1',
+    date: '2026-12-09',
+    changes: [
+      'The pen follows the perspective guides too, with Along the guides on: a line takes the guide its first stretch goes nearest to and keeps to it, towards the vanishing point, level, upright or round the fish-eye\'s curves. Brushes with a texture and the Sketch as well. Shift: a free line. The option now reads Pen and line',
+      'Your brushes\' window stands still: a change updates only what it touches, so nothing moves or grows under the pointer, and it all fits without scrolling. Notes and warnings keep their room whatever they say',
+      'Your brushes\' window: the first click after typing a name counts (Save or a texture did nothing), and a brush already saved keeps the changes you save on it (a slider went back, a square painted was lost). The cost of a stroke follows the brush you pick; the tile reads as on paper, dark squares on white; a brush that leaves nothing on the paper, its shapes too small for Gartic, says so',
+    ],
+  },
+  {
     version: '1.3.0',
     date: '2026-12-09',
     changes: [

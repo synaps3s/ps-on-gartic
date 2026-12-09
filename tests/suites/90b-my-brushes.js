@@ -99,14 +99,14 @@ module.exports = {
     await g.ps(() => PsOnGartic.brushWindow.open(null));
     await g.page.waitForTimeout(400);
     t.ok((await g.page.locator('.bw-item').first().innerText()).includes('new, not saved'), 'a new one, not saved yet');
-    t.ok((await g.page.locator('.bw-side .note').first().innerText()).includes('A typical stroke: 1 piece'), 'what a stroke costs');
+    t.ok((await g.page.locator('.bw-side .note:not(.bw-ghost)').first().innerText()).includes('A typical stroke: 1 piece'), 'what a stroke costs');
     const pad = await g.page.locator('.bw-pad').boundingBox();
     await g.page.mouse.move(pad.x + 30, pad.y + pad.height / 2);
     await g.page.mouse.down();
     for (let i = 1; i <= 10; i++) await g.page.mouse.move(pad.x + 30 + i * 25, pad.y + pad.height / 2 + (i % 2 ? 10 : -10));
     await g.page.mouse.up();
     await g.page.waitForTimeout(300);
-    t.ok((await g.page.locator('.bw-side .note').first().innerText()).includes('Your try: 1 piece'), 'the try, counted');
+    t.ok((await g.page.locator('.bw-side .note:not(.bw-ghost)').first().innerText()).includes('Your try: 1 piece'), 'the try, counted');
     const inked = await g.page.locator('.bw-pad').evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 1] < 200) n++; return n; });
     t.ok(inked > 500, 'painted on the pad: ' + inked + ' px');
     t.eq(await g.ps(() => __sent.filter(([, d]) => d.startsWith('42[2,7,')).length), 0, 'nothing sent');
@@ -116,12 +116,12 @@ module.exports = {
     const cell = tile.width / 16;
     for (const [x, y] of [[2, 2], [3, 2], [2, 3], [3, 3], [10, 10], [11, 10], [10, 11], [11, 11]]) await g.page.mouse.click(tile.x + (x + 0.5) * cell, tile.y + (y + 0.5) * cell);
     await g.page.waitForTimeout(400);
-    const notes = await g.page.locator('.bw-side .note.warn').allInnerTexts();
+    const notes = await g.page.locator('.bw-side .note.warn:not(.bw-ghost)').allInnerTexts();
     t.ok(notes.some((n) => n.includes('Shapes apart')), 'the shapes apart, told');
     t.ok(notes.some((n) => n.includes('Heavy')), 'and what they cost: ' + notes.join(' / '));
     await g.page.click('.bw-tools button:has-text("Invert")');
     await g.page.waitForTimeout(400);
-    t.ok((await g.page.locator('.bw-side .note').last().innerText()).includes('All joined up'), 'inverted: holes in one piece');
+    t.ok((await g.page.locator('.bw-side .note:not(.bw-ghost)').last().innerText()).includes('All joined up'), 'inverted: holes in one piece');
     await g.page.locator('.bw-name').fill('Swiss');
     await g.page.locator('.bw-name').press('Tab');
     await g.page.click('.bw-foot button:has-text("Save")');
@@ -153,6 +153,64 @@ module.exports = {
     await g.ps((i) => PsOnGartic.brushWindow.open(i), id);
     await g.page.waitForTimeout(300);
     t.ok(await g.page.locator('.choices button.on:has-text("None")').count() === 1, 'dropped by Cancel');
+  },
+
+  'every change counts: the click after typing a name, a slider or a square after saving, the cost of the brush picked': async (t) => {
+    const g = t.page(await open());
+    await g.ps(() => PsOnGartic.brushWindow.open(null));
+    await g.page.waitForTimeout(300);
+    const click = async (sel) => { const b = await g.page.locator(sel).first().boundingBox(); await g.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await g.page.waitForTimeout(250); };
+    const own = () => g.ps(() => PsOnGartic.myBrushes.own()[0]);
+    await g.page.click('.bw-name');
+    await g.page.keyboard.press('ControlOrMeta+A');
+    await g.page.keyboard.type('Quick');
+    await click('.bw-foot .btn.main');
+    t.eq((await own() || {}).name, 'Quick', 'saved by the first click, straight after typing');
+    const s = await g.page.locator('.bw-range input[aria-label="Strength"]').boundingBox();
+    await g.page.mouse.click(s.x + s.width * 0.2, s.y + s.height / 2);
+    await click('.bw-foot .btn.main');
+    const strength = (await own()).strength;
+    t.ok(strength <= 4, 'a slider moved after saving, saved too: ' + strength);
+    t.eq(+(await g.page.locator('.bw-range input[aria-label="Strength"]').inputValue()), strength, 'and shown as saved');
+    await click('.choices button:has-text("Yours")');
+    await click('.bw-foot .btn.main');
+    const tile = (await own()).tile;
+    const box = await g.page.locator('.bw-tile').boundingBox();
+    await g.page.mouse.click(box.x + box.width * 0.47, box.y + box.height * 0.47);
+    await g.page.waitForTimeout(200);
+    t.ok((await g.page.locator('.bw-item.on').innerText()).includes('not saved'), 'a square painted: marked in the list');
+    await click('.bw-foot .btn.main');
+    t.ok((await own()).tile !== tile, 'and saved');
+    const cost = () => g.page.locator('.bw-side .note:not(.bw-ghost)').first().innerText();
+    const before = await cost();
+    await g.ps(() => { const M = PsOnGartic.myBrushes; M.save({ ...M.fresh(), size: 2.6, texture: 'lines', name: 'Lines' }); });
+    await g.page.waitForTimeout(200);
+    await g.page.click('.bw-item:has-text("Lines")');
+    await g.page.waitForTimeout(400);
+    const after = await cost();
+    t.ok(after !== before && after.includes('Heavy'), 'the cost of the one picked: ' + after);
+  },
+
+  'the window stands still: a change moves nothing and makes no control again, and it all fits': async (t) => {
+    const g = t.page(await open());
+    await g.ps(() => PsOnGartic.brushWindow.open(null));
+    await g.page.waitForTimeout(400);
+    const where = () => g.ps(() => {
+      const r = document.querySelector('ps-on-gartic').shadowRoot;
+      return ['.bw-pad', '.bw-tile', '.bw-foot', '.choices', '.bw-pad-bar', '.bw-tools'].map((s) => { const b = r.querySelector(s).getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round).join(','); });
+    });
+    const before = await where();
+    await g.ps(() => { document.querySelector('ps-on-gartic').shadowRoot.querySelector('.choices').__kept = true; });
+    for (const sel of ['.seg button:has-text("Rake")', '.choices button:has-text("Lines")', '.choices button:has-text("Yours")', '.bw-tools button:has-text("Clear")']) {
+      await g.page.click(sel);
+      await g.page.waitForTimeout(300);
+    }
+    const tile = await g.page.locator('.bw-tile').boundingBox();
+    for (const [x, y] of [[2, 2], [9, 9]]) await g.page.mouse.click(tile.x + (x + 0.5) * tile.width / 16, tile.y + (y + 0.5) * tile.width / 16);
+    await g.page.waitForTimeout(400);
+    t.eq(await where(), before, 'nothing moved');
+    const r = await g.ps(() => { const root = document.querySelector('ps-on-gartic').shadowRoot, sc = root.querySelector('.bw-scroll'); return { kept: !!root.querySelector('.choices').__kept, fits: sc.scrollHeight <= sc.clientHeight + 1 }; });
+    t.eq(r, { kept: true, fits: true }, 'the same controls, all in view');
   },
 
   'a code pasted when you have 5: you pick the one it replaces': async (t) => {
