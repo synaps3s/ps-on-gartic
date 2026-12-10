@@ -107,7 +107,11 @@ module.exports['only the pieces are kept: no picture is made until one is looked
   t.eq(r.canvases, 0, 'and not one canvas made for them');
   t.ok(r.pieces && r.noCanvas, 'each holds its pieces, no picture');
   await g.ps(() => PsOnGartic.gallery.open());
-  await g.page.waitForTimeout(800);
+  // the pictures are made a few at a time: wait for the last one, not a fixed time
+  await g.page.waitForFunction(() => {
+    const imgs = [...document.querySelector('ps-on-gartic').shadowRoot.querySelectorAll('.window .kept img')];
+    return imgs.length === 40 && imgs.every((i) => i.complete && i.naturalWidth > 0);
+  }, null, { timeout: 5000 }).catch(() => {});
   const thumbs = await g.page.locator('.window .kept img').evaluateAll((all) => all.map((i) => [i.naturalWidth, i.src.slice(0, 5)]));
   t.eq(thumbs.length, 40, 'every one in the window');
   t.ok(thumbs.every(([w, src]) => w > 0 && w <= 500 && src === 'blob:'), 'as small pictures in blobs: ' + JSON.stringify(thumbs[0]));

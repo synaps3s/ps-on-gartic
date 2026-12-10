@@ -332,6 +332,21 @@ window.PsOnGartic.icons = {
     <path class="ls" stroke-width="1.9" stroke-linecap="round" d="M1.8 9.6h20.4"/>
     <circle class="s" cx="12" cy="9.6" r="2.3"/>`,
 
+  // the sun, half of it in shade
+  light: `
+    <g class="s">
+      <rect x="11" y="1.4" width="2" height="4.2" rx="1"/>
+      <rect x="11" y="1.4" width="2" height="4.2" rx="1" transform="rotate(45 12 12)"/>
+      <rect x="11" y="1.4" width="2" height="4.2" rx="1" transform="rotate(90 12 12)"/>
+      <rect x="11" y="1.4" width="2" height="4.2" rx="1" transform="rotate(135 12 12)"/>
+      <rect x="11" y="1.4" width="2" height="4.2" rx="1" transform="rotate(180 12 12)"/>
+      <rect x="11" y="1.4" width="2" height="4.2" rx="1" transform="rotate(225 12 12)"/>
+      <rect x="11" y="1.4" width="2" height="4.2" rx="1" transform="rotate(270 12 12)"/>
+      <rect x="11" y="1.4" width="2" height="4.2" rx="1" transform="rotate(315 12 12)"/>
+    </g>
+    <circle class="k" cx="12" cy="12" r="5.2"/>
+    <path class="s" d="M12 6.8a5.2 5.2 0 0 1 0 10.4z"/>`,
+
   // the Sketch (dashed) over the drawing, or under it
   sketchOver: `
     <path class="t" d="M12 11.4 21.4 15.9 12 20.4 2.6 15.9z"/>

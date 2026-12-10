@@ -2,6 +2,15 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.4.0',
+    date: '2026-12-10',
+    changes: [
+      'Light, a new tool (G), next to Perspective: a sun you click or drag on the paper, and the time of day: day, sunset, night or fog. From what you\'ve drawn it works out the shade on the side away from the sun, a highlight on the side facing it and a shadow on the ground, sharp or soft. At night the yellow windows and lamps glow; at sunset and in the fog a veil goes over everything. All of it plain bucket pieces, no images',
+      'The light goes on a Light layer at the top of the list that follows your drawing as you go and goes last, at Done, worked out again at that moment and after the lines still on their way, so nothing you drew is missed. Its cost in pieces and seconds is in the options, Remove takes it away. At each new drawing it starts again, with your time, shadows and sun kept. Not in Classic, nor in Animation games, which have no bucket',
+      'In the Gartic look the Light has its button with the paper\'s view and its own window with the same options',
+    ],
+  },
+  {
     version: '1.3.2',
     date: '2026-12-09',
     changes: [

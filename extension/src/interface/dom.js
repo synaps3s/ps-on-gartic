@@ -113,13 +113,16 @@
     openList = { list, button };
   }
 
-  function picker({ label, choices, get, set, title }) {
-    const name = el('span', { class: 'pick-name' });
+  // steady: as wide as its longest choice, so picking another moves nothing
+  function picker({ label, choices, get, set, title, steady = false }) {
+    const shown = el('span');
+    const name = steady ? el('span', { class: 'pick-name steady' }, shown, ...choices.map(([, text]) => el('span', { class: 'pick-ghost', 'aria-hidden': 'true' }, text)))
+      : el('span', { class: 'pick-name' });
     const button = el('button', { class: 'pick', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': label, title: title || label,
       onclick: (e) => { e.stopPropagation(); showList(button, { label, choices, get, set }); } }, name, icon('more'));
     button.refresh = () => {
       const now = choices.find(([value]) => value === get());
-      name.textContent = now ? now[1] : '';
+      (steady ? shown : name).textContent = now ? now[1] : '';
     };
     button.refresh();
     return button;

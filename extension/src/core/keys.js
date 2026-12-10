@@ -6,7 +6,7 @@
   const ps = window.PsOnGartic;
   const s = ps.settings;
 
-  const DEFAULTS = { pen: 'B', ers: 'E', lin: 'L', curve: 'P', rect: 'R', ellipse: 'O', fil: 'F', lasso: 'A', gradient: 'D', shapes: 'T', dropper: 'I', shift: 'V', select: 'M', symmetry: 'S' };
+  const DEFAULTS = { pen: 'B', ers: 'E', lin: 'L', curve: 'P', rect: 'R', ellipse: 'O', fil: 'F', lasso: 'A', gradient: 'D', shapes: 'T', dropper: 'I', shift: 'V', select: 'M', symmetry: 'S', light: 'G' };
   // undo and redo, for Gartic and for the pen; Q swaps colours
   const RESERVED = ['Z', 'X', 'Q'];
 

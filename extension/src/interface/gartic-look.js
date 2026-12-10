@@ -130,6 +130,7 @@
       viewButton('turnLeft', 'turnLeft', ps.t('turn.left'), () => ps.rotate.by(-15)), viewButton('turnRight', 'turnRight', ps.t('turn.right'), () => ps.rotate.by(15)),
       viewButton('mirror', 'mirror', ps.t('turn.mirror'), () => ps.rotate.mirror()),
       viewButton('persp', 'perspective', ps.t('tool.perspective'), () => pickPersp()),
+      viewButton('light', 'light', ps.t('tool.light'), () => pickLight()),
       viewButton('grid', 'grid', ps.t('paper.grid'), () => gridList()),
       viewButton('reference', 'picture', ps.t('paper.reference'), () => { const ref = s.get('reference'); s.set('reference', { ...ref, open: !ref.open }); }),
       p.levels);
@@ -240,6 +241,13 @@
     setTimeout(() => { if (ps.pen.mode() === 'persp') showPop('persp', p.persp); update(); }, 80);
   }
 
+  // the sun moves while its window is open; closing it keeps the light
+  function pickLight() {
+    if (pop && pop.kind === 'light') { closePop(); return; }
+    if (ps.pen.mode() !== 'light') ps.toolsPanel.run('light');
+    setTimeout(() => { if (ps.pen.mode() === 'light') showPop('light', p.light); update(); }, 80);
+  }
+
   // ours the pen is in: the + button shows it
   function ourTool() {
     const mode = ps.pen.mode();
@@ -304,6 +312,9 @@
       if (ourTool()) borrow(opts, p.popBody);
     } else if (pop.kind === 'persp') {
       p.popTitle.textContent = ps.t('tool.perspective');
+      borrow(opts, p.popBody);
+    } else if (pop.kind === 'light') {
+      p.popTitle.textContent = ps.t('tool.light');
       borrow(opts, p.popBody);
     } else if (pop.kind === 'colour') {
       p.popTitle.textContent = ps.t('colour.title');
@@ -576,6 +587,12 @@
     p.mirror.setAttribute('aria-pressed', String(mirrored));
     p.persp.classList.toggle('on', guiding || ps.perspective.shown());
     if (!guiding && pop && pop.kind === 'persp') closePop();
+    // the Light is made of buckets: not in Animation games
+    const lighting = ps.pen.mode() === 'light';
+    const noBucket = !!ps.gartic.book() && !!ps.gartic.toolButton('note') && !ps.gartic.toolButton('fil');
+    if (p.light.disabled !== noBucket) p.light.disabled = noBucket;
+    p.light.classList.toggle('on', !noBucket && (lighting || !!ps.layers.light()));
+    if (!lighting && pop && pop.kind === 'light') closePop();
     p.reference.classList.toggle('on', !!s.get('reference').open);
     // lit on the side the paper leans to
     p.turnLeft.classList.toggle('on', angle < 0);
@@ -727,6 +744,7 @@
   ps.on('rotate', update);
   ps.on('layers', update);
   ps.on('perspective', update);
+  ps.on('light', update);
   ps.on('kept', update);
   ps.on('ready', update);
   // a key's letter in the corner of each tool, as in Settings › Tools and keys

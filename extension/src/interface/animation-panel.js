@@ -28,7 +28,7 @@
   function piecesOf(turn, now) {
     const sent = ps.socket.mine(turn);
     if (turn !== now) return sent;
-    return sent.concat(ps.layers.held());
+    return sent.concat(ps.layers.held(true));
   }
 
   function frame(turn, now, width) {

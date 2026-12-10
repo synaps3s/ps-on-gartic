@@ -296,6 +296,10 @@
   .gk-pop .opts .opt input[type=range] { flex: 1; min-width: 0; width: auto !important; }
   .gk-pop .opts .opt-hint { white-space: normal; color: var(--muted); }
   .gk-pop .opts .off { opacity: .45; }
+  /* the window is already called Light: the cost takes the label's room, Remove at the end */
+  .gk-pop .opts .light-row { flex-wrap: nowrap; }
+  .gk-pop .opts .light-row > .opt-label { display: none; }
+  .gk-pop .opts .light-cost { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .gk-pop .opts.hidden { display: flex !important; }
   .gk-more { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: calc(var(--k) * 15px) calc(var(--k) * 12px); padding: calc(var(--k) * 4px); }
 

@@ -100,6 +100,22 @@
     p.perspReset = el('button', { class: 'btn line small', title: ps.t('persp.reset.note'), onclick: () => ps.perspective.reset() }, ps.t('persp.reset'));
     p.persp = el('div', { class: 'opt-group' }, p.perspKind, p.perspLines, opt(ps.t('persp.snap.what'), p.perspSnap), opt(ps.t('persp.guides'), p.perspShow, p.perspReset));
 
+    // the Light: the hour, how soft the shade, the shadow on the ground; what it costs, and out
+    p.lightHour = opt(ps.t('light.hour'), pick({
+      label: ps.t('light.hour'), steady: true, choices: ['day', 'sunset', 'night', 'fog'].map((v) => [v, ps.t('light.' + v)]),
+      get: () => s.get('lightHour'), set: (v) => s.set('lightHour', v),
+    }));
+    p.lightSoft = opt(ps.t('light.shadows'), pick({
+      label: ps.t('light.shadows'), steady: true, choices: [['sharp', ps.t('light.sharp'), ps.t('light.sharp.note')], ['soft', ps.t('light.soft'), ps.t('light.soft.note')]],
+      get: () => (s.get('lightSoft') ? 'soft' : 'sharp'), set: (v) => s.set('lightSoft', v === 'soft'),
+    }));
+    p.lightCast = el('button', { class: 'btn line small', title: ps.t('light.cast.note'), onclick: () => s.set('lightCast', !s.get('lightCast')) }, ps.t('light.castShadow'));
+    p.lightCost = el('span', { class: 'value light-cost' });
+    p.lightRemove = el('button', { class: 'btn line small', title: ps.t('light.remove.note'), onclick: () => ps.light.remove() }, ps.t('light.remove'));
+    const costRow = opt(ps.t('light.layer'), p.lightCost, p.lightRemove);
+    costRow.classList.add('light-row');
+    p.light = el('div', { class: 'opt-group' }, p.lightHour, p.lightSoft, opt(ps.t('light.cast'), p.lightCast), costRow);
+
     p.flip = opt(ps.t('move.flip'),
       el('button', { class: 'btn line small', onclick: () => ps.layers.flip('x') }, ps.t('move.flipX')),
       el('button', { class: 'btn line small', onclick: () => ps.layers.flip('y') }, ps.t('move.flipY')));
@@ -108,7 +124,7 @@
       p.cur,
       p.size = opt(ps.t('size.title'), p.sizeRange, p.sizeNumber),
       p.op = opt(ps.t('opacity.title'), p.opRange, p.opValue),
-      p.pressure, p.smooth, p.ends, p.effect, p.shapeOpts, p.gradTo, p.gradSteps, p.gaps, p.flip, p.persp,
+      p.pressure, p.smooth, p.ends, p.effect, p.shapeOpts, p.gradTo, p.gradSteps, p.gaps, p.flip, p.persp, p.light,
       p.hint = el('span', { class: 'opt-hint hidden' }));
     update();
     return bar;
@@ -167,7 +183,21 @@
       p.perspSnap.classList.toggle('on', !!s.get('perspSnap'));
       p.perspSnap.setAttribute('aria-pressed', String(!!s.get('perspSnap')));
     }
-    const hint = moving ? (ps.layers.waitingPicked() || s.get('layer') === 'sketch' ? 'move.hint' : 'move.notHere') : ps.pen.mode() === 'lasso' ? 'lasso.hint' : grad ? 'gradient.hint' : shaping ? 'shapes.hint' : guiding ? 'persp.hint' : null;
+    // the Light: only its own options, there only while it can be
+    const lighting = ps.pen.mode() === 'light';
+    p.light.classList.toggle('hidden', !lighting);
+    const lightState = lighting ? ps.light.state() : 'off';
+    if (lighting) {
+      for (const part of [p.size, p.op, p.pressure, p.smooth, p.ends, p.effect, p.gaps]) part.classList.add('hidden');
+      p.light.classList.toggle('off', lightState !== 'on');
+      p.lightCast.classList.toggle('on', !!s.get('lightCast'));
+      p.lightCast.setAttribute('aria-pressed', String(!!s.get('lightCast')));
+      const cost = ps.light.cost(), left = ps.layers.left();
+      const text = ps.t('light.cost', { n: cost.n, s: cost.s });
+      if (p.lightCost.textContent !== text) p.lightCost.textContent = text;
+      p.lightCost.classList.toggle('warn', left !== null && cost.s > left);
+    }
+    const hint = lighting ? (lightState === 'gone' ? 'light.gone' : lightState === 'classic' ? 'light.classic' : 'light.hint') : moving ? (ps.layers.waitingPicked() || s.get('layer') === 'sketch' ? 'move.hint' : 'move.notHere') : ps.pen.mode() === 'lasso' ? 'lasso.hint' : grad ? 'gradient.hint' : shaping ? 'shapes.hint' : guiding ? 'persp.hint' : null;
     p.hint.classList.toggle('hidden', !hint);
     if (hint) p.hint.textContent = ps.t(hint);
     for (const b of pickers) b.refresh();
@@ -189,8 +219,9 @@
   ps.on('pen', update);
   ps.on('selection', update);
   ps.on('perspective', update);
+  ps.on('light', () => { if (ps.pen.mode() === 'light') update(); });
   ps.on('layers', () => { if (ps.pen.mode() === 'move') update(); });
-  ps.on('settings', (k) => { if (['layer', 'gradientTo', 'gradientFade', 'gradientSteps', 'fillGaps', 'shapeKind', 'shapeSides', 'filledShapes', 'perspKind', 'perspLines', 'perspSnap', '*'].includes(k)) update(); });
+  ps.on('settings', (k) => { if (['layer', 'gradientTo', 'gradientFade', 'gradientSteps', 'fillGaps', 'shapeKind', 'shapeSides', 'filledShapes', 'perspKind', 'perspLines', 'perspSnap', 'lightHour', 'lightSoft', 'lightCast', '*'].includes(k)) update(); });
 
   ps.optionsBar = { build, update, node: () => bar, height: () => (bar ? bar.offsetHeight : 0) };
 })();

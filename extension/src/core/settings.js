@@ -60,6 +60,11 @@
     perspKind: 'one',           // 'one', 'two', 'threeUp', 'threeDown', 'iso'
     perspLines: 'some',         // 'few', 'some', 'many'
     perspSnap: true,            // the Line tool runs along the guides while they show
+    // features/light.js
+    lightHour: 'day',           // 'day', 'sunset', 'night', 'fog'
+    lightSoft: false,           // three light coats of shade instead of one
+    lightCast: true,            // a shadow on the ground
+    lightSun: [380, 170],       // paper units
     // interface/animation-panel.js (Solo games)
     animFps: 8,                 // drawings a second, Gartic's album choices: 12, 8, 6, 2.4, 0.5
     onion: 0.25,                // the frame before, on the paper: 0, 0.25 (Gartic's) or 0.5
@@ -154,6 +159,7 @@
   // the saved value as this version can use it, or undefined
   function clean(k, v) {
     if (!usable(k, v)) return undefined;
+    if (k === 'lightSun') return point(v) ? [v[0], v[1]] : undefined;
     if (Array.isArray(v) && ITEMS[k]) return v.filter(ITEMS[k]);
     if (k === 'reference') {
       const out = { ...defaults.reference };

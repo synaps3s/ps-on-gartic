@@ -54,6 +54,9 @@ window.PsOnGartic.styles = {
     html.ps-persp-on .draw .core, html.ps-persp-on .draw .core :not(#drawingCensorOverlay) { cursor: crosshair !important; }
     html.ps-persp-on[data-ps-persp=grab] .draw .core, html.ps-persp-on[data-ps-persp=grab] .draw .core :not(#drawingCensorOverlay) { cursor: grab !important; }
     html.ps-persp-on[data-ps-persp=grabbing] .draw .core, html.ps-persp-on[data-ps-persp=grabbing] .draw .core :not(#drawingCensorOverlay) { cursor: grabbing !important; }
+    html.ps-light-on .draw .core, html.ps-light-on .draw .core :not(#drawingCensorOverlay) { cursor: crosshair !important; }
+    html.ps-light-on[data-ps-light=grab] .draw .core, html.ps-light-on[data-ps-light=grab] .draw .core :not(#drawingCensorOverlay) { cursor: grab !important; }
+    html.ps-light-on[data-ps-light=grabbing] .draw .core, html.ps-light-on[data-ps-light=grabbing] .draw .core :not(#drawingCensorOverlay) { cursor: grabbing !important; }
 
     /* screen changes (countdown, lobby, next screen) stay out of our frame; the draw screen doesn't animate */
     html.ps-on .fade-enter:has(.draw), html.ps-on .fade-enter-active:has(.draw), html.ps-on .fade-exit:has(.draw) { opacity: 1 !important; transition: none !important; }
@@ -328,6 +331,8 @@ window.PsOnGartic.styles = {
     .number { -moz-appearance: textfield; }
     .number::-webkit-inner-spin-button, .number::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
     .opts .value { min-width: calc(var(--s) * 44px); text-align: right; font-size: calc(var(--s) * 14px); }
+    .opts .light-cost { min-width: 26ch; text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .opts .light-cost.warn { color: #e0b341; }
     .opts.narrow .opt { gap: 6px; padding: 0 8px; }
     .opts.narrow input[type=range] { width: calc(var(--s) * 80px); }
     .opt-hint { padding: 0 14px; border-left: 1px solid var(--soft); font-size: calc(var(--s) * 14px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -337,6 +342,9 @@ window.PsOnGartic.styles = {
       display: inline-flex; align-items: center; gap: 6px; font-size: calc(var(--s) * 14px); color: var(--text); flex: none;
     }
     .pick:hover { border-color: var(--faint); }
+    .pick-name.steady { display: inline-grid; }
+    .pick-name.steady > * { grid-area: 1 / 1; }
+    .pick-ghost { visibility: hidden; }
     .pick svg.icon { width: calc(var(--s) * 16px); height: calc(var(--s) * 16px); color: var(--faint); }
     .pick:disabled, .opt.off .pick { opacity: .4; pointer-events: none; }
     .pick-list {
@@ -469,7 +477,7 @@ window.PsOnGartic.styles = {
     .tools.two:is(.compact, .tight) { width: calc(var(--s) * 90px); }
     .tools:is(.compact, .tight) .tgroup { gap: 1px; }
     .tools:is(.compact, .tight) .tool { width: calc(var(--s) * 40px); height: calc(var(--s) * 38px); }
-    .tools:is(.compact, .tight) hr { margin: 3px 0; }
+    .tools:is(.compact, .tight) hr { margin: 2px 0; }
     .tools.two:is(.compact, .tight) hr { width: calc(var(--s) * 66px); }
     .tools.compact .colour-now { display: none; }
     .colours { position: absolute; top: calc(var(--s) * 108px); bottom: 0; width: calc(var(--s) * 86px); display: flex; flex-direction: column; align-items: center; gap: 6px;
@@ -574,6 +582,8 @@ window.PsOnGartic.styles = {
     .layer.sent-under { cursor: default; }
     .layer .grip { width: 20px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--muted); cursor: grab; touch-action: none; flex: none; }
     .layer .grip svg.icon { width: 18px; height: 18px; }
+    .layer .grip-gap { width: 20px; flex: none; }
+    .layer .name b svg.icon { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
     .layer.dragging { z-index: 2; box-shadow: 0 8px 20px -6px rgba(0,0,0,.6); cursor: grabbing; }
     .layer.drop-above { box-shadow: inset 0 2px 0 var(--text); }
     .layer.drop-below { box-shadow: inset 0 -2px 0 var(--text); }

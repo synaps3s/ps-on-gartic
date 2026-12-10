@@ -54,5 +54,8 @@
   // pieces in Gartic's drawing now (null if it can't be read)
   const count = () => { const p = props(); return p ? p.data.length : null; };
 
-  ps.inject = { add, piece, count, ready: () => !!props() };
+  // the drawing's count and newest piece: changes when Gartic's drawing does
+  const stamp = () => { const p = props(); if (!p) return ''; const last = p.data[p.data.length - 1]; return p.data.length + ':' + (last ? last[1] : ''); };
+
+  ps.inject = { add, piece, count, stamp, ready: () => !!props() };
 })();

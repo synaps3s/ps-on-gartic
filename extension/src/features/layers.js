@@ -18,6 +18,8 @@
   const UPLOAD = 128 * 1024; // bytes a second: big fills wait for a slow upload (gartic/socket.js)
   const KEPT = ['pen', 'lin', 'reb', 'ellb', 'rec', 'ell'];
   const DRAWING = 'drawing';
+  // the Light (features/light.js): worked out from what's under it, always on top, gone next turn
+  const LIGHT = 'light';
   const NOTICE_MS = 5000;
 
   // this turn's pieces by layer id, Drawing's part too; outgoing: sent but not yet drawn by Gartic
@@ -28,17 +30,22 @@
   let stroke = null; // { id, piece } being drawn
   const going = new Set(); // sends on their way
   let noticeUntil = 0;
+  let lightGone = false; // this turn's Light has been sent
 
   const list = () => s.get('layers');
-  // Drawing among the waiting layers, bottom to top
+  // Drawing among the waiting layers, bottom to top, the Light over all of them
   function stack() {
-    const all = list().slice();
+    const all = list().filter((l) => l.id !== LIGHT);
     all.splice(Math.max(0, Math.min(all.length, Math.floor(s.get('drawingAt')))), 0, { id: DRAWING, name: ps.t('layer.drawing'), shown: true });
+    const light = list().find((l) => l.id === LIGHT);
+    if (light) all.push(light);
     return all;
   }
   function setStack(all) {
-    s.set('drawingAt', Math.max(0, all.findIndex((l) => l.id === DRAWING)));
-    s.set('layers', all.filter((l) => l.id !== DRAWING));
+    const light = all.find((l) => l.id === LIGHT);
+    const rest = all.filter((l) => l.id !== LIGHT);
+    s.set('drawingAt', Math.max(0, rest.findIndex((l) => l.id === DRAWING)));
+    s.set('layers', [...rest.filter((l) => l.id !== DRAWING), ...(light ? [light] : [])]);
   }
   const byId = (id) => stack().find((l) => l.id === id) || null;
   const below = () => { const all = stack(); return all.slice(0, all.findIndex((l) => l.id === DRAWING)); };
@@ -48,8 +55,8 @@
     return content.get(id);
   };
   const changed = (id) => { data(id).version++; };
-  // the waiting layer picked
-  const active = () => list().find((l) => l.id === s.get('layer')) || null;
+  // the waiting layer picked; never the Light, nobody draws on it
+  const active = () => list().find((l) => l.id === s.get('layer') && l.id !== LIGHT) || null;
   const count = (l) => (l.shown ? data(l.id).pieces.length : 0);
   const waitingPieces = () => stack().reduce((n, l) => n + count(l), 0);
   // pieces kept, or on their way to it in the pen's queue
@@ -707,7 +714,7 @@
 
   function add() {
     const used = new Set(list().map((l) => l.name));
-    let n = list().length + 1;
+    let n = list().filter((l) => l.id !== LIGHT).length + 1;
     while (used.has(ps.t('layer.name', { n }))) n++;
     const l = { id: 'w' + Date.now().toString(36), name: ps.t('layer.name', { n }), shown: true };
     // above the waiting layer picked, or on top
@@ -732,8 +739,9 @@
     settle();
   }
 
-  // index: bottom to top, Drawing included
+  // index: bottom to top, Drawing included; nothing goes over the Light
   function move(id, index) {
+    if (id === LIGHT) return;
     const all = stack();
     const from = all.findIndex((l) => l.id === id);
     if (from < 0) return;
@@ -760,8 +768,16 @@
     return go;
   }
 
+  // what's pending worked out before it goes
+  const lightNow = () => { if (byId(LIGHT) && !lightGone && ps.light) ps.light.flush(); };
+  // the pen's lines still on their way to Gartic's paper: the Light waits for them, or it misses them
+  const lightWaits = () => !!byId(LIGHT) && !lightGone && ps.pen.busy();
+
   // as one action
-  function send(upTo = null, why = 'asked') {
+  // now: already behind the pen's lines
+  function send(upTo = null, why = 'asked', now = false) {
+    if (!now && (!upTo || upTo === LIGHT) && lightWaits()) return new Promise((res) => ps.pen.run(() => res(send(upTo, why, true))));
+    if (!upTo || upTo === LIGHT) lightNow();
     const go = outgoing(upTo);
     if (!go.length || !ps.gartic.book()) return Promise.resolve(0);
     const left = secondsLeft();
@@ -779,6 +795,7 @@
       owner.push(...mine.map(() => l.id));
     }
     const ids = new Set(go.map((l) => l.id));
+    if (ids.has(LIGHT)) lightGone = true;
     if (sel && ids.has(sel.id)) deselect();
     steps = steps.filter((st) => !ids.has(st.id));
     redo = redo.filter((r) => !ids.has(r.id));
@@ -793,6 +810,7 @@
       render(id);
     }).then((n) => {
       for (const id of ids) { data(id).outgoing = []; render(id); }
+      if (ids.has(LIGHT) && byId(LIGHT)) remove(LIGHT);
       going.delete(me);
       ps.emit('layers');
       return n;
@@ -910,7 +928,10 @@
 
   const done = ps.controls.done;
   // Gartic's own button too (Classic): features/confirm-done.js
-  ps.controls.done = () => { if (waitingPieces()) send(null, 'Done'); tell(null); done(); };
+  ps.controls.done = () => {
+    const go = (now) => { lightNow(); if (waitingPieces()) send(null, 'Done', now); tell(null); done(); };
+    if (lightWaits()) ps.pen.run(() => go(true)); else go(false);
+  };
 
   // the eraser works on Drawing, and Gartic's own bucket (ours, features/fill.js, fills waiting layers too)
   function toDrawing() {
@@ -922,9 +943,17 @@
     if (active() && (tool === 'ers' || (tool === 'fil' && s.get('fillGaps') === 'off'))) toDrawing();
   });
 
+  const dropLight = () => {
+    if (list().some((l) => l.id === LIGHT)) s.set('layers', list().filter((l) => l.id !== LIGHT));
+    if (s.get('layer') === LIGHT) s.set('layer', DRAWING);
+  };
+  dropLight();
+
   ps.on('turn', () => {
     turnNo++;
     notYet = false;
+    lightGone = false;
+    dropLight();
     tell(null);
     sel = grab = null;
     showSelection();
@@ -943,21 +972,45 @@
       if (waitingPieces() && ps.gartic.screen() === 'draw') send(null, 'Classic');
       if (s.get('layer') !== DRAWING) s.set('layer', DRAWING);
     }
+    if (k === 'layer' && s.get('layer') === LIGHT) s.set('layer', DRAWING);
     if (k === 'layer' && sel && sel.id !== s.get('layer')) deselect();
     if (k === 'layers' || k === 'drawingAt' || k === '*') { renderAll(); ps.emit('layers'); }
     if (k === '*') settle();
   });
 
+  function addLight() {
+    if (byId(LIGHT)) return LIGHT;
+    // made of buckets: not in Animation games, which have none
+    if (lightGone || ps.classic() || !ps.gartic.book() || (ps.gartic.toolButton('note') && !ps.gartic.toolButton('fil'))) return null;
+    setStack([...stack(), { id: LIGHT, name: ps.t('light.layer'), shown: true, light: true }]);
+    return LIGHT;
+  }
+
+  // what waits on a layer, replaced as a whole: no undo step. Not while it goes
+  function setPieces(id, pieces) {
+    if (!byId(id) || id === DRAWING || (id === LIGHT && lightGone) || data(id).outgoing.length) return;
+    data(id).pieces = pieces.map((piece) => ({ piece }));
+    changed(id);
+    render(id);
+    ps.emit('layers');
+  }
+
   ps.layers = {
-    list, stack, add, remove, move, send, sendAsked, holds, flip, canFlip,
+    list, stack, add, remove, move, send, sendAsked, holds, flip, canFlip, addLight, setPieces,
+    LIGHT,
+    light: () => list().find((l) => l.id === LIGHT) || null,
+    lightGone: () => lightGone,
+    version: (id) => data(id).version,
+    left: secondsLeft,
     // the picked pieces' box, paper units, or null
     selection: () => (sel ? selBox() : null),
     rename: (id, name) => { const v = String(name || '').trim().slice(0, 40); if (v) setLayer(id, { name: v }); },
     toggle: (id) => { const l = byId(id); if (l) setLayer(id, { shown: !l.shown }); },
     pieces: (id) => data(id).pieces.length,
     piecesOf: (id) => data(id).pieces.map((x) => x.piece),
-    // all that waits on your screen, bottom first
-    held: () => stack().filter((l) => l.shown).flatMap((l) => data(l.id).pieces.map((x) => x.piece)),
+    // all that waits on your screen, bottom first; the Light only with all: the bucket and the
+    // light itself go by the drawing
+    held: (all = false) => stack().filter((l) => l.shown && (all || l.id !== LIGHT)).flatMap((l) => data(l.id).pieces.map((x) => x.piece)),
     seconds: (id) => Math.ceil(seconds([id], false)),
     sending: (id) => (id ? data(id).outgoing.length > 0 : going.size > 0),
     waitingPicked: () => !!picked(),

@@ -185,7 +185,7 @@
       el('button', { class: 'btn small', title: ps.t(under ? 'layer.sketch.toOver' : 'layer.sketch.toUnder'), 'aria-label': ps.t(under ? 'layer.sketch.toOver' : 'layer.sketch.toUnder'), 'aria-pressed': String(under),
         onclick: (e) => { e.stopPropagation(); ps.settings.set('sketchUnder', !under); } }, icon(under ? 'sketchUnder' : 'sketchOver')),
       el('button', { class: 'btn small', title: ps.t('layer.clear'), 'aria-label': ps.t('layer.clear'), onclick: (e) => { e.stopPropagation(); ps.brushes.clearSketch(); } }, icon('trash')));
-    const rows = ps.layers.stack().slice().reverse().map((l) => (l.id === 'drawing' ? drawingRow(at === 'drawing') : waitingRow(l, at === l.id)));
+    const rows = ps.layers.stack().slice().reverse().map((l) => (l.id === 'drawing' ? drawingRow(at === 'drawing') : l.id === ps.layers.LIGHT ? lightRow(l) : waitingRow(l, at === l.id)));
     // what's already sent can't go over a waiting layer
     const sent = ps.layers.sentUnder() ? [el('div', { class: 'layer sent-under' }, el('span', { class: 'eye still' }, icon('picture')),
       el('div', { class: 'name' }, el('small', null, ps.t('layer.sentUnder'))))] : [];
@@ -244,6 +244,23 @@
       el('button', { class: 'btn small', title: ps.t('layer.delete'), 'aria-label': ps.t('layer.delete'), onclick: (e) => { e.stopPropagation(); ps.layers.remove(l.id); } }, icon('trash')),
       el('span', { class: 'grip', title: ps.t('layer.move'), onpointerdown: (e) => dragStart(e, l.id) }, icon('grip')));
     return row;
+  }
+
+  // the Light: worked out, not drawn on; a click picks its tool. On top, no grip
+  function lightRow(l) {
+    const L = ps.layers, n = L.pieces(l.id);
+    const info = !l.shown ? ps.t('layer.hidden') : n ? ps.t(n === 1 ? 'layer.waiting.one' : 'layer.waiting.count', { n, s: L.seconds(l.id) })
+      : L.sending(l.id) ? ps.t('layer.sending') : ps.t('light.layer.note');
+    return el('div', {
+      class: 'layer waiting light-layer' + (ps.pen.mode() === 'light' ? ' on' : '') + (l.shown ? '' : ' hidden-layer'), role: 'button', tabindex: '0', 'data-layer': l.id,
+      onclick: () => { if (ps.pen.mode() !== 'light' && ps.toolsPanel && ps.toolsPanel.run) ps.toolsPanel.run('light'); },
+    },
+      el('button', { class: 'eye', title: ps.t('layer.showHide'), 'aria-label': ps.t('layer.showHide'), onclick: (e) => { e.stopPropagation(); L.toggle(l.id); } }, icon(l.shown ? 'eye' : 'eyeOff')),
+      el('div', { class: 'name' }, el('b', null, icon('light'), ps.t('light.layer')), el('small', null, info)),
+      el('button', { class: 'btn small', title: ps.t('layer.send'), 'aria-label': ps.t('layer.send'), disabled: !n || !l.shown,
+        onclick: (e) => { e.stopPropagation(); L.sendAsked(l.id); } }, icon('merge')),
+      el('button', { class: 'btn small', title: ps.t('layer.delete'), 'aria-label': ps.t('layer.delete'), onclick: (e) => { e.stopPropagation(); ps.light.remove(); } }, icon('trash')),
+      el('span', { class: 'grip-gap', 'aria-hidden': 'true' }));
   }
 
   function rename(l, name) {
@@ -341,6 +358,9 @@
     if (['layer', 'layers', 'drawingAt', 'sketchShown', 'sketchUnder', '*'].includes(k)) drawLayers();
   });
   ps.on('layers', drawLayers);
+  // the Light's row is lit while its tool is on; 'pen' comes with every change in the page
+  let lighting = false;
+  ps.on('pen', () => { const now = ps.pen.mode() === 'light'; if (now !== lighting) { lighting = now; if (ps.layers.light()) drawLayers(); } });
 
   ps.sidePanel = {
     build, update,
