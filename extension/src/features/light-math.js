@@ -1,6 +1,7 @@
 // The Light's arithmetic, for features/light.js. The paper's pixels become zones of one colour; the
 // zones touching two sides of the paper are the background (the sky, the grass, the white round a
-// line drawing), the others, joined across their lines, are the objects that get volume.
+// line drawing), the others, joined across their lines, are the objects. They stay as drawn: the light
+// lays their shadows on the ground, a veil for the time of day and, at night, lit windows.
 // Generators, so the work can go in slices while the turn's clock runs, or all at once at Done.
 
 (() => {
@@ -131,14 +132,14 @@
 
   const ALL = [0, 0, W, H];
   const HOURS = {
-    day: { shadow: ['#2E2A6B', 4], light: ['#FFF4C8', 4], cast: ['#2E2A6B', 3], veils: [], sky: null, lamps: false },
-    sunset: { shadow: ['#5A1F6B', 4], light: ['#FFC46B', 5], cast: ['#5A1F6B', 4], veils: [['#FF6A3D', 3, ALL]], sky: ['#FF8A3D', 4], lamps: false },
-    night: { shadow: ['#050B2A', 4], light: ['#B8C8FF', 3], cast: ['#050B2A', 4], veils: [['#0C1445', 6, ALL]], sky: null, lamps: true },
-    fog: { shadow: ['#4A5468', 2], light: ['#FFFFFF', 2], cast: ['#4A5468', 2], veils: [['#EEF1F5', 3, ALL], ['#EEF1F5', 3, [0, H / 2, W, H / 2]]], sky: null, lamps: false },
+    day: { cast: ['#2E2A6B', 3], veils: [], sky: null, lamps: false },
+    sunset: { cast: ['#5A1F6B', 4], veils: [['#FF6A3D', 3, ALL]], sky: ['#FF8A3D', 4], lamps: false },
+    night: { cast: ['#050B2A', 4], veils: [['#0C1445', 6, ALL]], sky: null, lamps: true },
+    fog: { cast: ['#4A5468', 2], veils: [['#EEF1F5', 3, ALL], ['#EEF1F5', 3, [0, H / 2, W, H / 2]]], sky: null, lamps: false },
   };
-  const SHARP = [-0.22], SOFT = [-0.1, -0.25, -0.45];
-  const HIGHLIGHT = 0.18;
   const SQUASH = 0.35;      // how flat a shadow lies on the ground
+  const STANDS = 0.25;      // of its height: a column whose bottom is this near the lowest stands on the ground
+  const SOFT_EDGE = [8, 5]; // px: a soft shadow's light rim outside, its darker heart inside
   const HALOS = [44, 20];   // px round a lit window, at night
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -185,114 +186,86 @@
     return d;
   }
 
-  // how much each pixel of the objects turns from the sun: 0 flat, below 0 away, above 0 towards it,
-  // more so as the sun gets lower. A pillow over each object, at half the paper's size: high in the
-  // middle, round to its outline
-  function* facing(scene, sun) {
-    const { obj, objects } = scene;
-    const w = W >> 1, h = H >> 1;
-    const half = new Int32Array(w * h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) half[y * w + x] = obj[(y * 2) * W + x * 2];
-    yield;
-    // the edge: outside, or next to another object
-    const d = distance(w, h, (i) => {
-      const o = half[i], x = i % w;
-      return o < 0 || (x > 0 && half[i - 1] !== o) || (x < w - 1 && half[i + 1] !== o) || (i >= w && half[i - w] !== o) || (i + w < half.length && half[i + w] !== o);
-    });
-    yield;
-    const most = new Float32Array(objects.length);
-    for (let i = 0; i < d.length; i++) if (half[i] >= 0 && d[i] > most[half[i]]) most[half[i]] = d[i];
-    const hgt = new Float32Array(w * h);
-    for (let i = 0; i < d.length; i++) {
-      if (half[i] < 0) continue;
-      const R = clamp(most[half[i]] * 0.5, 4, 40), k = 1 - Math.min(d[i], R) / R;
-      hgt[i] = R * Math.sqrt(1 - k * k);
-    }
-    // a light blur inside each object, twice: the slopes stay smooth along diagonals and rough outlines
-    const soft = new Float32Array(w * h);
-    for (let pass = 0; pass < 2; pass++) {
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = y * w + x, o = half[i];
-      if (o < 0) continue;
-      let sum = 0, n = 0;
-      for (let ay = -1; ay <= 1; ay++) for (let ax = -1; ax <= 1; ax++) {
-        const qx = x + ax, qy = y + ay;
-        if (qx < 0 || qy < 0 || qx >= w || qy >= h) { n++; continue; }
-        const j = qy * w + qx;
-        if (half[j] === o) sum += hgt[j];
-        n++;
-      }
-      soft[i] = sum / n;
-    }
-    hgt.set(soft);
-    }
-    const { dir: [lx, ly], el } = sunOf(sun);
-    const low = Math.cos(el);
-    const f = new Float32Array(w * h).fill(NaN);
-    const at = (i, j) => (half[j] === half[i] ? hgt[j] : 0);
-    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-      const i = y * w + x;
-      if (half[i] < 0) continue;
-      const hx = (at(i, i + 1) - at(i, i - 1)) / 2, hy = (at(i, i + w) - at(i, i - w)) / 2;
-      const n = Math.hypot(hx, hy, 1);
-      f[i] = ((-hx * lx - hy * ly) / n) * low;
-    }
-    yield;
-    // back to the paper's size, the outline's pixels taking their nearest neighbour inside
-    const full = new Float32Array(N).fill(NaN);
-    for (let p = 0; p < N; p++) {
-      if (p % (W * 64) === 0) yield;
-      if (obj[p] < 0) continue;
-      const x = p % W, y = (p - x) / W, o = obj[p];
-      const hx = Math.min(w - 1, x >> 1), hy = Math.min(h - 1, y >> 1);
-      // between the half-size pixels around it, the ones of its own object
-      let v = 0, wt = 0;
-      const ux = x / 2 - hx, uy = y / 2 - hy;
-      for (const [ax, ay, k] of [[0, 0, (1 - ux) * (1 - uy)], [1, 0, ux * (1 - uy)], [0, 1, (1 - ux) * uy], [1, 1, ux * uy]]) {
-        if (!k || hx + ax >= w || hy + ay >= h) continue;
-        const j = (hy + ay) * w + hx + ax, q = f[j];
-        if (Number.isNaN(q) || half[j] !== o) continue;
-        v += q * k;
-        wt += k;
-      }
-      v = wt ? v / wt : NaN;
-      if (Number.isNaN(v)) {
-        for (const [ax, ay] of [[1, 0], [0, 1], [1, 1], [-1, 0], [0, -1], [-1, -1], [1, -1], [-1, 1]]) {
-          const qx = hx + ax, qy = hy + ay;
-          if (qx < 0 || qy < 0 || qx >= w || qy >= h) continue;
-          const q = f[qy * w + qx];
-          if (!Number.isNaN(q) && half[qy * w + qx] === o) { v = q; break; }
-        }
-      }
-      full[p] = v;
-    }
-    return full;
-  }
-
-  // the objects' shadows laid on the ground away from the sun, longer as it gets lower
+  // the objects' shadows laid on the ground away from the sun, longer as it gets lower. Each column
+  // of an object stands on its own foot (a bottom drawn by hand is never level), so the shadow starts
+  // right under it; columns hanging in the air (eaves, arms, a tree's crown) stand where the nearest
+  // ones do. Between two columns the strip their shadows span is filled whole: no gaps
   function castOn(scene, sun) {
     const { zone, zones, obj, objects } = scene;
     const mask = new Uint8Array(N);
     const { dir: [lx], el } = sunOf(sun);
     const len = clamp(1 / Math.tan(el), 0.2, 2.5), kx = -lx * len, ky = SQUASH * len;
-    const ground = (p) => obj[p] < 0 && zone[p] >= 0 && zones[zone[p]].ground;
+    // the ground, and the soft edges of the lines on it
+    const ground = (p) => obj[p] < 0 && (zone[p] < 0 || zones[zone[p]].ground);
+    const put = (X, Y) => { if (X >= 0 && X < W && Y >= 0 && Y < H && ground(Y * W + X)) mask[Y * W + X] = 1; };
     objects.forEach((o, k) => {
-      const base = o.base;
-      if (sun[1] >= base) return;
-      const tall = base - o.box[1];
-      for (let Y = base + 1; Y < H && Y <= base + ky * tall; Y++) {
-        const up = (Y - base) / ky, y = Math.round(base - up);
-        if (y < o.box[1]) break;
-        const from = Math.max(0, Math.floor(o.box[0] + kx * up)), to = Math.min(W - 1, Math.ceil(o.box[2] + kx * up));
-        for (let X = from; X <= to; X++) {
-          const x = Math.round(X - kx * up);
-          if (x < 0 || x >= W || obj[y * W + x] !== k) continue;
-          const P = Y * W + X;
-          if (ground(P)) mask[P] = 1;
-        }
+      const [x0, y0, x1, base] = o.box;
+      // cut by the bottom edge, it stands below the paper and so does its shadow
+      if (sun[1] >= base || base >= H - 1) return;
+      const n = x1 - x0 + 1, top = new Int32Array(n).fill(-1), low = new Int32Array(n).fill(-1);
+      for (let y = y0; y <= base; y++) for (let x = x0; x <= x1; x++) if (obj[y * W + x] === k) { if (top[x - x0] < 0) top[x - x0] = y; low[x - x0] = y; }
+      const near = Math.max(4, (base - y0) * STANDS);
+      const feet = [];
+      for (let i = 0; i < n; i++) if (low[i] >= 0 && low[i] >= base - near) feet.push(i);
+      if (!feet.length) return;
+      const foot = new Float64Array(n);
+      let f = 0;
+      for (let i = 0; i < n; i++) {
+        while (f < feet.length - 1 && feet[f + 1] <= i) f++;
+        const a = feet[f], b = feet[Math.min(f + 1, feet.length - 1)];
+        foot[i] = i <= a || a === b ? low[a] : i >= b ? low[b] : low[a] + ((low[b] - low[a]) * (i - a)) / (b - a);
+        if (low[i] > foot[i]) foot[i] = low[i];
+      }
+      // a column's shadow: from where its lowest pixel falls to where its highest one does
+      const ends = (i) => {
+        const F = foot[i], x = x0 + i, ha = F - low[i], hb = F - top[i];
+        return [x + kx * ha, F + ky * ha, x + kx * hb, F + ky * hb];
+      };
+      for (let i = 0; i < n; i++) {
+        if (top[i] < 0) continue;
+        const A = ends(i);
+        const B = i + 1 < n && top[i + 1] >= 0 ? ends(i + 1) : A;
+        fill([[A[0], A[1]], [A[2], A[3]], [B[2], B[3]], [B[0], B[1]]], put);
       }
     });
     return mask;
+  }
+
+  // every pixel a convex shape touches, row by row (a pixel is the square round its point)
+  function fill(poly, put) {
+    let minY = Infinity, maxY = -Infinity;
+    for (const [, y] of poly) { minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+    for (let Y = Math.round(minY); Y <= Math.round(maxY); Y++) {
+      const lo = Math.max(minY, Y - 0.5), hi = Math.min(maxY, Y + 0.5);
+      let a = Infinity, b = -Infinity;
+      const take = (x) => { if (x < a) a = x; if (x > b) b = x; };
+      for (let e = 0, j = poly.length - 1; e < poly.length; j = e++) {
+        const [ax, ay] = poly[e], [bx, by] = poly[j];
+        if (ay >= lo && ay <= hi) take(ax);
+        for (const yy of [lo, hi]) if ((ay - yy) * (by - yy) < 0) take(ax + ((bx - ax) * (yy - ay)) / (by - ay));
+      }
+      for (let X = Math.ceil(a - 0.5); X <= Math.floor(b + 0.5); X++) put(X, Y);
+    }
+  }
+
+  // soft: a light rim round the shadow, the shadow, a darker heart; on the ground only
+  function* softCoats(scene, mask, [colour, op]) {
+    const { zone, zones, obj } = scene;
+    const ground = (p) => obj[p] < 0 && (zone[p] < 0 || zones[zone[p]].ground);
+    const out = distance(W, H, (i) => mask[i] === 1);
+    yield;
+    const inn = distance(W, H, (i) => mask[i] !== 1);
+    yield;
+    const rim = new Uint8Array(N), heart = new Uint8Array(N);
+    for (let p = 0; p < N; p++) {
+      if (out[p] <= SOFT_EDGE[0] && ground(p)) rim[p] = 1;
+      if (mask[p] && inn[p] > SOFT_EDGE[1]) heart[p] = 1;
+    }
+    return [
+      { kind: 'cast', look: [colour, 1], mask: rim },
+      { kind: 'cast', look: [colour, Math.max(1, op - 1)], mask },
+      { kind: 'cast', look: [colour, 1], mask: heart },
+    ];
   }
 
   const hexOf = (rgb) => '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
@@ -310,22 +283,13 @@
   // opts: { sun: [x, y], hour, soft, cast }. Parts bottom first: { kind, look, mask } or { kind, look, rect }
   function* shadeSteps(scene, { sun, hour = 'day', soft = false, cast = true }) {
     const hr = HOURS[hour] || HOURS.day;
-    const { zone, zones, obj, objects } = scene;
+    const { zone, zones, objects } = scene;
     const parts = [];
-    if (objects.length) {
-      const f = yield* facing(scene, sun);
-      const bands = soft ? SOFT : SHARP;
-      for (const cut of bands) {
-        const mask = new Uint8Array(N);
-        for (let p = 0; p < N; p++) if (f[p] < cut) mask[p] = 1;
-        parts.push({ kind: 'shadow', look: [hr.shadow[0], soft ? 2 : hr.shadow[1]], mask });
-        yield;
-      }
-      const lit = new Uint8Array(N);
-      for (let p = 0; p < N; p++) if (f[p] > HIGHLIGHT && zone[p] >= 0 && obj[p] >= 0) lit[p] = 1;
-      parts.push({ kind: 'light', look: hr.light.slice(), mask: lit });
+    if (objects.length && cast) {
+      const mask = castOn(scene, sun);
       yield;
-      if (cast) parts.push({ kind: 'cast', look: hr.cast.slice(), mask: castOn(scene, sun) });
+      if (soft) parts.push(...(yield* softCoats(scene, mask, hr.cast)));
+      else parts.push({ kind: 'cast', look: hr.cast.slice(), mask });
     }
     for (const [c, op, rect] of hr.veils) parts.push({ kind: 'veil', look: [c, op], rect: rect.slice() });
     if (hr.sky) {

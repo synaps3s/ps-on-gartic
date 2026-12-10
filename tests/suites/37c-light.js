@@ -15,6 +15,14 @@ const HOUSE = [
   [4, 0, ['#000000', 4, 10], 690, 420, 750, 480],
 ];
 
+// a red house on white, no outline, its bottom not level (as drawn by hand): 600, 595, 590
+const STEPPED = [
+  [8, 0, ['#E8102A', 10], 500, 300, 100, 300, 0],
+  [8, 0, ['#E8102A', 10], 600, 300, 100, 295, 0],
+  [8, 0, ['#E8102A', 10], 700, 300, 100, 290, 0],
+  [8, 0, ['#E8102A', 10], 560, 220, 180, 80, 0],
+];
+
 // the pieces drawn as Gartic draws them on white paper, read by light-math: window.__px, window.__scene
 const sceneOf = (g, pieces) => g.ps((list) => {
   const c = document.createElement('canvas');
@@ -117,15 +125,15 @@ const inked = (g, id) => g.ps((cid) => {
 }, id);
 const box = (g) => g.ps(() => { const b = PsOnGartic.gartic.canvas().getBoundingClientRect(); return { l: b.left, t: b.top, u: b.height / 848 }; });
 const near = (a, b, d = 3) => !!a && Math.abs(a[0] - b[0]) <= d && Math.abs(a[1] - b[1]) <= d;
-// the wall's shade (the day's shadow colour at op 4) left and right of its middle, in px of rects
-const wallShade = (g) => g.ps(() => {
+// the house's shadow on the grass (the day's shadow colour at op 3) left and right of the wall's middle, in px
+const castSide = (g) => g.ps(() => {
   let left = 0, right = 0;
   for (const p of PsOnGartic.layers.piecesOf('light')) {
-    if (p[2][0] !== '#2E2A6B' || p[2][1] !== 4) continue;
+    if (p[2][0] !== '#2E2A6B' || p[2][1] !== 3) continue;
     for (let i = 3; i < p.length; i += 5) {
       const [x, y, w, h] = p.slice(i, i + 4);
-      if (y < 350 || y > 600) continue;
-      for (let k = x; k < x + w; k++) if (k >= 600 && k <= 900) { if (k < 750) left += h; else if (k > 750) right += h; }
+      if (y < 600) continue;
+      for (let k = x; k < x + w; k++) { if (k < 750) left += h; else if (k > 750) right += h; }
     }
   }
   return { left, right };
@@ -197,39 +205,63 @@ module.exports = {
     }
   },
 
-  'light: the highlight never on a line': async (t) => {
+  'light: a flat figure stays flat: nothing painted inside it, whatever the sun': async (t) => {
     const g = t.page(await open());
-    await sceneOf(g, HOUSE);
-    for (const sun of [[100, 150], [1416, 150], [758, 800]]) {
+    await sceneOf(g, STEPPED);
+    for (const sun of [[100, 150], [1300, 150], [758, 120]]) {
       await lightOf(g, { sun });
-      const on = await g.ps(() => {
-        let lit = 0, onLine = 0;
-        for (const p of window.__parts) if (p.kind === 'light') for (let i = 0; i < p.mask.length; i++) if (p.mask[i]) { lit++; if (window.__scene.zone[i] < 0) onLine++; }
-        return [lit > 0, onLine];
+      const r = await g.ps(() => {
+        const kinds = window.__parts.map((p) => p.kind);
+        let inside = 0;
+        for (const p of window.__parts) if (p.mask) for (let i = 0; i < p.mask.length; i++) if (p.mask[i] && window.__scene.obj[i] >= 0) inside++;
+        return { kinds, inside };
       });
-      t.eq(on, [true, 0], 'sun at ' + sun + ': a highlight, none of it on the lines');
+      t.eq(r, { kinds: ['cast'], inside: 0 }, 'sun at ' + sun + ': only its shadow on the ground');
     }
   },
 
-  'light: sun on the left, shadow on the right, and the other way': async (t) => {
+  'light: the shadow on the ground starts right under each column\'s foot': async (t) => {
+    const g = t.page(await open());
+    await sceneOf(g, STEPPED);
+    for (const [sun, from, to] of [[[1300, 150], 505, 770], [[200, 150], 530, 795]]) {
+      await lightOf(g, { sun });
+      const gaps = await g.ps(([a, b]) => {
+        const { obj } = window.__scene, cast = window.__parts.find((p) => p.kind === 'cast').mask, out = [];
+        for (let x = a; x <= b; x++) {
+          let foot = -1;
+          for (let y = 0; y < 848; y++) if (obj[y * 1516 + x] >= 0) foot = y;
+          if (!cast[(foot + 1) * 1516 + x]) out.push(x + ',' + (foot + 1));
+        }
+        return out;
+      }, [from, to]);
+      t.eq(gaps.slice(0, 6), [], 'sun at ' + sun + ': no white between foot and shadow (' + gaps.length + ' columns)');
+    }
+  },
+
+  'light: sun on the left, the shadow on the right, and the other way': async (t) => {
     const g = t.page(await open());
     await sceneOf(g, HOUSE);
     const a = await lightOf(g, { sun: [100, 150] });
-    t.ok(sum(a, 'shadow', 'right') > 3 * sum(a, 'shadow', 'left'), 'sun on the left: shade on the right of the wall ' + sum(a, 'shadow', 'left') + '/' + sum(a, 'shadow', 'right'));
     const ca = a.parts.find((p) => p.kind === 'cast');
     t.ok(ca && ca.n > 0 && ca.x > 750, 'its shadow on the grass to the right: ' + JSON.stringify(ca));
     const b = await lightOf(g, { sun: [1416, 150] });
-    t.ok(sum(b, 'shadow', 'left') > 3 * sum(b, 'shadow', 'right'), 'sun on the right: shade on the left ' + sum(b, 'shadow', 'left') + '/' + sum(b, 'shadow', 'right'));
     const cb = b.parts.find((p) => p.kind === 'cast');
     t.ok(cb && cb.n > 0 && cb.x < 750, 'its shadow to the left: ' + JSON.stringify(cb));
   },
 
-  'light: sun overhead, little shade; low by the edge, more': async (t) => {
+  'light: sun overhead, a short shadow; low by the edge, a long one': async (t) => {
     const g = t.page(await open());
     await sceneOf(g, HOUSE);
-    const high = sum(await lightOf(g, { sun: [758, 300] }), 'shadow');
-    const low = sum(await lightOf(g, { sun: [60, 300] }), 'shadow');
+    const high = sum(await lightOf(g, { sun: [758, 300] }), 'cast');
+    const low = sum(await lightOf(g, { sun: [60, 300] }), 'cast');
     t.ok(high * 2 < low, 'overhead ' + high + ' px, by the edge ' + low + ' px');
+  },
+
+  'light: a figure cut by the bottom edge stands below the paper, and so does its shadow': async (t) => {
+    const g = t.page(await open());
+    // a body as an ellipse, its lower half under the edge
+    await sceneOf(g, [[8, 0, ['#5DBB63', 10], 0, 0, 1516, 848, 0], [7, 0, ['#3A6EE8', 6, 10], 230, 640, 370, 880]]);
+    for (const sun of [[200, 150], [1300, 300]]) t.eq(sum(await lightOf(g, { sun }), 'cast'), 0, 'sun at ' + sun + ': no shadow on the paper');
   },
 
   'light: no shadow on the ground with the sun below the base': async (t) => {
@@ -245,7 +277,7 @@ module.exports = {
     const looks = (l, kind) => l.parts.filter((p) => p.kind === kind && p.n > 0).map((p) => p.look);
     const day = await lightOf(g, { hour: 'day' });
     t.eq(looks(day, 'veil'), [], 'day: no veil');
-    t.eq(looks(day, 'shadow'), [['#2E2A6B', 4]], 'day: its shade');
+    t.eq(looks(day, 'cast'), [['#2E2A6B', 3]], 'day: its shadow');
     const sunset = await lightOf(g, { hour: 'sunset' });
     t.eq([looks(sunset, 'veil'), looks(sunset, 'sky')], [[['#FF6A3D', 3]], [['#FF8A3D', 4]]], 'sunset: the orange veil and the sky');
     const night = await lightOf(g, { hour: 'night' });
@@ -253,17 +285,17 @@ module.exports = {
     const fog = await lightOf(g, { hour: 'fog' });
     t.eq(looks(fog, 'veil'), [['#EEF1F5', 3], ['#EEF1F5', 3]], 'fog: two veils');
     const soft = await lightOf(g, { hour: 'day', soft: true });
-    t.eq(looks(soft, 'shadow'), [['#2E2A6B', 2], ['#2E2A6B', 2], ['#2E2A6B', 2]], 'soft: three light coats');
+    t.eq(looks(soft, 'cast'), [['#2E2A6B', 1], ['#2E2A6B', 2], ['#2E2A6B', 1]], 'soft: a light rim, the shadow, a darker heart');
     t.ok(soft.pieces > day.pieces, 'soft costs more: ' + soft.pieces + ' > ' + day.pieces);
     // the order, from the bottom
     const order = night.parts.map((p) => p.kind).filter((k, i, a) => a.indexOf(k) === i);
-    t.eq(order, ['shadow', 'light', 'cast', 'veil', 'halo', 'lamp'], 'night, bottom first');
+    t.eq(order, ['cast', 'veil', 'halo', 'lamp'], 'night, bottom first');
   },
 
-  'light: a line drawing on white gets volume, an empty paper nothing': async (t) => {
+  'light: a line drawing on white casts its shadow, an empty paper nothing': async (t) => {
     const g = t.page(await open());
     await sceneOf(g, [[5, 0, ['#000000', 6, 10], 300, 224, 700, 624]]);
-    t.ok(sum(await lightOf(g, {}), 'shadow') > 500, 'the circle shaded');
+    t.ok(sum(await lightOf(g, {}), 'cast') > 500, 'the circle\'s shadow');
     await sceneOf(g, []);
     t.eq((await lightOf(g, {})).pieces, 0, 'nothing on the paper, nothing to send');
   },
@@ -372,16 +404,16 @@ module.exports = {
     await g.page.mouse.click(b.l + 100 * b.u, b.t + 150 * b.u);
     await g.page.waitForTimeout(1500);
     t.ok(near(await g.ps(() => PsOnGartic.light.sun()), [100, 150]), 'the sun where the click was');
-    let w = await wallShade(g);
-    t.ok(w.right > w.left, 'sun on the left, shade on the right: ' + JSON.stringify(w));
+    let w = await castSide(g);
+    t.ok(w.right > w.left, 'sun on the left, the shadow on the right: ' + JSON.stringify(w));
     await g.page.mouse.move(b.l + 100 * b.u, b.t + 150 * b.u);
     await g.page.mouse.down();
     await g.page.mouse.move(b.l + 1416 * b.u, b.t + 150 * b.u, { steps: 12 });
     await g.page.mouse.up();
     await g.page.waitForTimeout(1500);
     t.ok(near(await g.ps(() => PsOnGartic.light.sun()), [1416, 150]), 'dragged');
-    w = await wallShade(g);
-    t.ok(w.left > w.right, 'and the shade on the left: ' + JSON.stringify(w));
+    w = await castSide(g);
+    t.ok(w.left > w.right, 'and the shadow on the left: ' + JSON.stringify(w));
     t.eq(await g.ps(() => PsOnGartic.settings.get('lightSun')), [1416, 150], 'remembered');
   },
 
@@ -389,7 +421,7 @@ module.exports = {
     const g = t.page(await open({ storage: settings() }));
     await houseLit(g);
     const before = JSON.stringify(await g.ps(() => PsOnGartic.layers.piecesOf('light')));
-    await keep(g, [[8, 0, ['#3A6EE8', 10], 200, 300, 100, 100, 0], [4, 0, ['#000000', 6, 10], 200, 300, 300, 400]]);
+    await keep(g, [[8, 0, ['#3A6EE8', 10], 200, 640, 100, 100, 0], [4, 0, ['#000000', 6, 10], 200, 640, 300, 740]]);
     await g.page.waitForFunction((b) => JSON.stringify(PsOnGartic.layers.piecesOf('light')) !== b, before, { timeout: 3000 }).catch(() => {});
     t.ok(JSON.stringify(await g.ps(() => PsOnGartic.layers.piecesOf('light'))) !== before, 'worked out again');
   },
@@ -399,14 +431,14 @@ module.exports = {
     await g.ps(fakeReact);
     await doneButton(g);
     await houseLit(g);
-    await keep(g, [[8, 0, ['#3A6EE8', 10], 200, 300, 100, 100, 0], [4, 0, ['#000000', 6, 10], 200, 300, 300, 400]]);
+    await keep(g, [[8, 0, ['#3A6EE8', 10], 200, 640, 100, 100, 0], [4, 0, ['#000000', 6, 10], 200, 640, 300, 740]]);
     await g.page.click('header.bar button:has-text("Done")');
     await g.page.waitForFunction(() => !PsOnGartic.layers.sending(), null, { timeout: 15000 }).catch(() => {});
     await g.page.waitForTimeout(500);
     const fills = await sentFills(g);
     const from = fills.findIndex((p) => p[2][0] === '#3A6EE8');
-    const shade = fills.slice(from + 1).some((p) => p[2][0] === '#2E2A6B' && p[2][1] === 4 && p.slice(3).some((v, i, a) => i % 5 === 0 && v >= 200 && v < 300 && a[i + 1] >= 300 && a[i + 1] < 400));
-    t.ok(from >= 0 && shade, 'the new square shaded in what went');
+    const shade = fills.slice(from + 1).some((p) => p[2][0] === '#2E2A6B' && p[2][1] === 3 && p.slice(3).some((v, i, a) => i % 5 === 0 && v >= 200 && v < 560 && a[i + 1] >= 740));
+    t.ok(from >= 0 && shade, 'the new square\'s shadow in what went');
   },
 
   'next turn: no Light, but hour, shadows, ground and sun kept': async (t) => {
@@ -596,8 +628,8 @@ module.exports = {
     await g.page.waitForFunction(() => PsOnGartic.layers.lightGone() && !PsOnGartic.layers.sending() && !PsOnGartic.pen.busy(), null, { timeout: 20000 }).catch(() => {});
     await g.page.waitForTimeout(500);
     const fills = await sentFills(g);
-    const inside = fills.some((p) => p[2][0] === '#2E2A6B' && p.slice(3).some((v, i, a) => i % 5 === 0 && v >= 500 && v < 900 && a[i + 1] >= 300 && a[i + 1] < 600));
-    t.ok(inside, 'the square shaded in what went (' + fills.length + ' fills)');
+    // worked out before the square landed, the paper was empty: no shadow at all
+    t.ok(fills.some((p) => p[2][0] === '#2E2A6B'), 'the square\'s shadow in what went (' + fills.length + ' fills)');
   },
 
   'the layers list is not built again on every change in the page': async (t) => {

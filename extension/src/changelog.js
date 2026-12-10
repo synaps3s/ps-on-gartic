@@ -2,6 +2,14 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.4.1',
+    date: '2026-12-10',
+    changes: [
+      'The Light keeps your drawing as you drew it: no more shade and highlights inside the shapes, which made a flat house look puffed up. It lays the shadow on the ground, the veil of the time of day and, at night, the lit windows',
+      'The shadow on the ground starts right under each part of a thing, even when its bottom isn\'t level: a white line was left between a house and its shadow. Soft now gives the shadow a soft edge. A figure cut by the bottom edge casts nothing on the paper',
+    ],
+  },
+  {
     version: '1.4.0',
     date: '2026-12-10',
     changes: [
