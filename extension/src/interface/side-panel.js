@@ -113,7 +113,9 @@
         p.brushes, p.replay),
       p.layerSection = el('section', { class: 'grow layers-section', 'aria-label': ps.t('layer.title') },
         el('h2', { title: ps.t('layer.note') }, ps.t('layer.title'), el('span', { class: 'aside' }), p.addLayer),
-        p.layers));
+        p.layers),
+      p.flipSection = ps.flipnotePanel.build());
+    p.layerSection.classList.toggle('hidden', ps.flipnote.on());
     drawLayers();
     update();
     return panel;
@@ -358,6 +360,7 @@
     if (['layer', 'layers', 'drawingAt', 'sketchShown', 'sketchUnder', '*'].includes(k)) drawLayers();
   });
   ps.on('layers', drawLayers);
+  ps.on('flipnote', () => { if (p.layerSection) p.layerSection.classList.toggle('hidden', ps.flipnote.on()); });
   // the Light's row is lit while its tool is on; 'pen' comes with every change in the page
   let lighting = false;
   ps.on('pen', () => { const now = ps.pen.mode() === 'light'; if (now !== lighting) { lighting = now; if (ps.layers.light()) drawLayers(); } });
@@ -367,7 +370,7 @@
     pickAny: () => p.custom && p.custom.click(),
     paletteList,
     FALLBACK,
-    sections: () => ({ colour: p.colourSection, animation: p.animSection, brushes: p.brushSection, layers: p.layerSection }),
+    sections: () => ({ colour: p.colourSection, animation: p.animSection, brushes: p.brushSection, layers: p.layerSection, flipnote: p.flipSection }),
     width: () => (panel ? panel.offsetWidth : 0),
   };
 })();

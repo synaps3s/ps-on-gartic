@@ -50,8 +50,8 @@
   function replayer(pieces, width, scale) {
     const list = pieces.filter((pc) => pc[0] !== 10);
     let from = 0;
-    for (let i = list.length - 1; i >= 0; i--) if (list[i][0] === 12) { from = i + 1; break; }
-    const units = (pc) => ([1, 2].includes(pc[0]) ? Math.max(1, (pc.length - 3) / 2) : 100);
+    for (let i = list.length - 1; i >= 0; i--) if (list[i][0] === 11) { from = i + 1; break; }
+    const units = ps.render.units;
     const total = list.slice(from).reduce((n, pc) => n + units(pc), 0) || 1;
     const done = document.createElement('canvas');
     done.width = Math.round(width * scale);

@@ -6,7 +6,7 @@
   const ps = window.PsOnGartic;
   const s = ps.settings;
 
-  const DEFAULTS = { pen: 'B', ers: 'E', lin: 'L', curve: 'P', rect: 'R', ellipse: 'O', fil: 'F', lasso: 'A', gradient: 'D', shapes: 'T', dropper: 'I', shift: 'V', select: 'M', symmetry: 'S', light: 'G' };
+  const DEFAULTS = { pen: 'B', ers: 'E', lin: 'L', curve: 'P', rect: 'R', ellipse: 'O', fil: 'F', lasso: 'A', gradient: 'D', shapes: 'T', dropper: 'I', shift: 'V', select: 'M', symmetry: 'S', light: 'G', flipnote: 'K' };
   // undo and redo, for Gartic and for the pen; Q swaps colours
   const RESERVED = ['Z', 'X', 'Q'];
 
@@ -74,6 +74,14 @@
       e.stopImmediatePropagation();
       if (e.code === 'KeyM') { if (!e.repeat) ps.rotate.mirror(); }
       else if (e.code === 'Digit0') ps.rotate.reset(); else ps.rotate.by(e.code === 'BracketLeft' ? -15 : 15);
+      return;
+    }
+    // , and . the frame before and the one after, with Flip note on: as printed on the key, not
+    // where it is (AZERTY has , where QWERTY has M)
+    if ((e.key === ',' || e.key === '.') && !e.ctrlKey && !e.metaKey && !e.altKey && ps.flipnote && ps.flipnote.on()) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.key === ',') ps.flipnote.prev(); else ps.flipnote.next();
       return;
     }
     if (s.get('colourKeys') && colourKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }

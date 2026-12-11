@@ -477,6 +477,7 @@ window.PsOnGartic.styles = {
     .tools.two:is(.compact, .tight) { width: calc(var(--s) * 90px); }
     .tools:is(.compact, .tight) .tgroup { gap: 1px; }
     .tools:is(.compact, .tight) .tool { width: calc(var(--s) * 40px); height: calc(var(--s) * 38px); }
+    .tools.tight:not(.two, .compact) .tool { height: calc(var(--s) * 36px); }
     .tools:is(.compact, .tight) hr { margin: 2px 0; }
     .tools.two:is(.compact, .tight) hr { width: calc(var(--s) * 66px); }
     .tools.compact .colour-now { display: none; }
@@ -553,6 +554,13 @@ window.PsOnGartic.styles = {
     .anim-strip .frame.now span { color: var(--text); font-weight: 600; }
     .anim-strip .frame.later .pic { background: transparent; box-shadow: none; border: 1.5px dashed var(--soft); }
     .anim-note { margin: 10px 0 0; font-size: calc(var(--s) * 12.5px); color: var(--faint); }
+    .flip-nav { gap: 4px; }
+    .flip-count { flex: none; width: 4.6em; text-align: center; font-variant-numeric: tabular-nums; }
+    .flip-gap { flex: 1; }
+    .flip-section .btn:disabled { opacity: .35; cursor: default; }
+    .flip-each { flex: 1; min-width: 0; font-size: calc(var(--s) * 12.5px); }
+    .flip-sending { font-variant-numeric: tabular-nums; }
+    .flip-play { position: absolute; pointer-events: auto; cursor: pointer; background: #fff; transform-origin: 50% 50%; }
     .brush-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 -14px; padding: 0 8px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--field); }
     .brush-list.idle .brush { opacity: .55; }
     .brush-list.idle .brush:hover { opacity: 1; }

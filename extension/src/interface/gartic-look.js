@@ -32,11 +32,14 @@
   // ours, behind +
   const MORE = ['curve', 'shapes', 'lasso', 'gradient', 'shift', 'select', 'ghost', 'symmetry', 'snap'];
   const MODES = { curve: 'curve', shapes: 'shapes', lasso: 'lasso', gradient: 'gradient', shift: 'move', select: 'copy', ghost: 'ghost' };
+  // on your screen, behind the view box's +
+  const VIEW_MORE = ['mirror', 'perspective', 'light', 'reference', 'flipnote'];
 
   let root = null;
   const p = {};
   const tools = {};   // Gartic's tool -> button
   const more = {};    // our tool -> button in the + window
+  const viewMore = {}; // the same in the view box's + window
   let swatchKey = '';
   let k = 1;          // scale of everything, from the window's height
   let geo = null;     // where things go: arrange() works it out, place() follows the paper
@@ -128,13 +131,11 @@
     p.view = el('div', { class: 'gk-box gk-view', role: 'group', 'aria-label': ps.t('gk.view') },
       viewButton('zoomOut', 'zoomOut', ps.t('zoom.out'), () => ps.zoom.zoomOut()), viewButton('zoomIn', 'zoomIn', ps.t('zoom.in'), () => ps.zoom.zoomIn()),
       viewButton('turnLeft', 'turnLeft', ps.t('turn.left'), () => ps.rotate.by(-15)), viewButton('turnRight', 'turnRight', ps.t('turn.right'), () => ps.rotate.by(15)),
-      viewButton('mirror', 'mirror', ps.t('turn.mirror'), () => ps.rotate.mirror()),
-      viewButton('persp', 'perspective', ps.t('tool.perspective'), () => pickPersp()),
-      viewButton('light', 'light', ps.t('tool.light'), () => pickLight()),
       viewButton('grid', 'grid', ps.t('paper.grid'), () => gridList()),
-      viewButton('reference', 'picture', ps.t('paper.reference'), () => { const ref = s.get('reference'); s.set('reference', { ...ref, open: !ref.open }); }),
+      viewButton('viewMore', 'plus', ps.t('gk.more'), () => togglePop('view', p.viewMore)),
       p.levels);
     p.grid.setAttribute('aria-haspopup', 'listbox');
+    p.viewMore.dataset.icon = 'plus';
     p.left = el('div', { class: 'gk-col' }, p.colours, p.view);
 
     // right: Gartic's tools, then ours
@@ -159,7 +160,9 @@
     p.kept.append(p.keptCount);
     p.extras = el('div', { class: 'gk-box gk-extras' }, p.layersButton, p.anim, p.kept,
       wide('classic', ps.t('corner.classic'), () => s.set('mode', 'classic'), ps.t('corner.classic.note')));
-    p.right = el('div', { class: 'gk-col' }, p.tools, p.extras);
+    // Flip note's frames in their place while it's on (interface/flipnote-panel.js)
+    p.flip = el('div', { class: 'gk-box gk-flip hidden' }, ps.flipnotePanel.build('gartic'));
+    p.right = el('div', { class: 'gk-col' }, p.tools, p.extras, p.flip);
 
     // under the notebook: Gartic's sizes and opacity, and Done
     p.sizes = el('div', { class: 'gk-sizes', role: 'group', 'aria-label': ps.t('size.title') },
@@ -234,18 +237,24 @@
     ps.ui.showList(p.grid, { label: ps.t('paper.grid'), choices: ps.grid.choices(), get: ps.grid.get, set: ps.grid.set, side: 'right' });
   }
 
-  // the guides' points move while its window is open; closing it keeps the guides
-  function pickPersp() {
-    if (pop && pop.kind === 'persp') { closePop(); return; }
-    if (ps.pen.mode() !== 'persp') ps.toolsPanel.run('perspective');
-    setTimeout(() => { if (ps.pen.mode() === 'persp') showPop('persp', p.persp); update(); }, 80);
+  // Perspective's points and the Light's sun are placed in their mode, with its options in the
+  // window; again, back to drawing, the guides and the light kept
+  const placing = () => ['persp', 'light'].includes(ps.pen.mode());
+  function pickView(id) {
+    if (id === 'mirror') ps.rotate.mirror();
+    else if (id === 'reference') { const ref = s.get('reference'); s.set('reference', { ...ref, open: !ref.open }); }
+    else if (id === 'flipnote') ps.flipnote.toggle();
+    else ps.toolsPanel.run(id);
+    setTimeout(() => { if (pop && pop.kind === 'view') fillPop(); else update(); }, 80);
   }
-
-  // the sun moves while its window is open; closing it keeps the light
-  function pickLight() {
-    if (pop && pop.kind === 'light') { closePop(); return; }
-    if (ps.pen.mode() !== 'light') ps.toolsPanel.run('light');
-    setTimeout(() => { if (ps.pen.mode() === 'light') showPop('light', p.light); update(); }, 80);
+  const viewLabel = (id) => ps.t({ mirror: 'turn.mirror', perspective: 'tool.perspective', light: 'tool.light', reference: 'paper.reference', flipnote: 'tool.flipnote' }[id]);
+  const keyedView = (id) => id !== 'mirror' && id !== 'reference';
+  // no: why it can't be used now
+  const viewTitle = (id, no = '') => (no ? viewLabel(id) + ': ' + ps.t(no) : keyedView(id) ? named(id, viewLabel(id)) : viewLabel(id));
+  function viewItem(id) {
+    const keyed = keyedView(id);
+    return (viewMore[id] = el('button', { class: 'gk-tool', 'data-id': keyed ? id : null, title: viewTitle(id), 'aria-label': viewLabel(id), onclick: () => pickView(id) },
+      icon(id === 'reference' ? 'picture' : id), keyed ? badge(id) : null));
   }
 
   // ours the pen is in: the + button shows it
@@ -310,12 +319,10 @@
         return b;
       })));
       if (ourTool()) borrow(opts, p.popBody);
-    } else if (pop.kind === 'persp') {
-      p.popTitle.textContent = ps.t('tool.perspective');
-      borrow(opts, p.popBody);
-    } else if (pop.kind === 'light') {
-      p.popTitle.textContent = ps.t('tool.light');
-      borrow(opts, p.popBody);
+    } else if (pop.kind === 'view') {
+      p.popTitle.textContent = ps.t('gk.more');
+      p.popBody.append(el('div', { class: 'gk-more' }, VIEW_MORE.map(viewItem)));
+      if (placing()) borrow(opts, p.popBody);
     } else if (pop.kind === 'colour') {
       p.popTitle.textContent = ps.t('colour.title');
       sec.colour.dataset.gk = 'colour';
@@ -583,17 +590,27 @@
     p.zoomOut.disabled = z <= 1;
     p.zoomIn.disabled = z >= 3;
     p.grid.classList.toggle('on', !!s.get('grid'));
-    p.mirror.classList.toggle('on', mirrored);
-    p.mirror.setAttribute('aria-pressed', String(mirrored));
-    p.persp.classList.toggle('on', guiding || ps.perspective.shown());
-    if (!guiding && pop && pop.kind === 'persp') closePop();
-    // the Light is made of buckets: not in Animation games
-    const lighting = ps.pen.mode() === 'light';
+    // the view box's +: lit while something in it is on, the mode in use as its icon. The Light
+    // and Flip note are made of buckets: not in Animation games
+    const lighting = ps.pen.mode() === 'light', flipping = ps.flipnote.on();
     const noBucket = !!ps.gartic.book() && !!ps.gartic.toolButton('note') && !ps.gartic.toolButton('fil');
-    if (p.light.disabled !== noBucket) p.light.disabled = noBucket;
-    p.light.classList.toggle('on', !noBucket && (lighting || !!ps.layers.light()));
-    if (!lighting && pop && pop.kind === 'light') closePop();
-    p.reference.classList.toggle('on', !!s.get('reference').open);
+    const lit = { mirror: mirrored, perspective: guiding || ps.perspective.shown(), light: !noBucket && (lighting || !!ps.layers.light()), reference: !!s.get('reference').open, flipnote: flipping };
+    const notNow = {
+      light: noBucket ? 'tool.notHere' : flipping ? 'light.notFlip' : '',
+      flipnote: noBucket ? 'tool.notHere' : !flipping && ps.layers.flipGone() ? 'flip.gone' : '',
+    };
+    for (const [id, b] of Object.entries(viewMore)) {
+      const no = notNow[id] || '';
+      if (b.disabled !== !!no) b.disabled = !!no;
+      const title = viewTitle(id, no);
+      if (b.title !== title) b.title = title;
+      b.classList.toggle('on', lit[id]);
+      b.setAttribute('aria-pressed', String(lit[id]));
+    }
+    p.viewMore.classList.toggle('on', Object.values(lit).some(Boolean));
+    const viewIcon = guiding ? 'perspective' : flipping ? 'flipnote' : lighting ? 'light' : 'plus';
+    if (p.viewMore.dataset.icon !== viewIcon) { p.viewMore.dataset.icon = viewIcon; p.viewMore.replaceChildren(icon(viewIcon)); }
+    if (pop && pop.kind === 'view' && (ps.optionsBar.node().parentNode === p.popBody) !== placing()) fillPop();
     // lit on the side the paper leans to
     p.turnLeft.classList.toggle('on', angle < 0);
     p.turnRight.classList.toggle('on', angle > 0);
@@ -605,6 +622,11 @@
     const anim = !!sec.animation && !!ps.animationPanel.game();
     showIf(p.anim, anim);
     if (!anim && pop && pop.kind === 'animation') closePop();
+
+    // Flip note's frames in place of Layers and the rest
+    showIf(p.extras, !flipping);
+    showIf(p.flip, flipping);
+    if (flipping && pop && pop.kind === 'layers') closePop();
 
     // layers waiting to go out
     const waiting = ps.layers.waiting();
@@ -745,6 +767,7 @@
   ps.on('layers', update);
   ps.on('perspective', update);
   ps.on('light', update);
+  ps.on('flipnote', update);
   ps.on('kept', update);
   ps.on('ready', update);
   // a key's letter in the corner of each tool, as in Settings › Tools and keys

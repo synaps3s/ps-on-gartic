@@ -2,6 +2,18 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.5.0',
+    date: '2026-12-11',
+    changes: [
+      'Flip note, a new tool (K), for a little film in Masterpiece: you draw frames on your screen, with the one before faint under the one you\'re on (off, 25% or 50%), and move between them with the buttons or , and . (as printed on the key). New, Copy and Delete, which asks first when the frame has something drawn. Play shows the film on your screen as it will look at 0.1',
+      'At Done the frames go as one drawing: each one a white page, its colours as bucket pieces and invisible lines that keep it on screen as long as the others, then a last card that says Play it at 0.1 speed. Watched at 0.1 in the album, it plays like a film. All of it plain pieces, no images. Under the frames: how long each one shows at 0.1, and how long it takes to send',
+      'The film stays within about 25 seconds of sending, so it goes in the time Masterpiece leaves once the first player is done: with many frames or a lot of colour they get shorter, and a very colourful frame comes in a bit at a time. Undo and redo stay on the frame you\'re on; once it went, Z takes back the card, then one frame at a time, not the whole film. Not in Classic, nor in Animation games, which have no bucket. The Light waits while Flip note is on',
+      'In the Gartic look a + next to the grid, in the paper\'s view, holds the mirror, Perspective, the Light, the reference picture and Flip note, and shows the one in use. Flip note\'s frames take the place of Layers in the right column; in Studio, of the layers in the side panel',
+      'The Studio album plays a flip note\'s page at 0.1 by itself, and the speed you pick for a page stays with that page',
+      'The Studio album\'s replay, its video and its GIF start where Gartic\'s does: after the last mark where a new part of the drawing begins. A white page no longer cut the replay short, Gartic plays it like any other piece',
+    ],
+  },
+  {
     version: '1.4.1',
     date: '2026-12-10',
     changes: [

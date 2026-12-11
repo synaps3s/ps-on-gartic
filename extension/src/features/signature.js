@@ -321,5 +321,7 @@
     signByHand() { if (signNow().ok) sign(); },
     PAD, WIDTH, LINE, STYLES, INTRO_STEPS, has, strokes, place, styled, sign, intro, introItems, textPieces, namePieces, nameText, underneath,
     linesToSend: () => styled(strokes(), LINE[s.get('signSize')], '#1a1a1a', 10).length,
+    // units of the replay the signature takes when it goes at Done: a point each
+    steps: () => (wanted() ? styled(place(s.get('signCorner'), s.get('signSize')).lines, LINE[s.get('signSize')], '#1a1a1a', 10).reduce((n, it) => n + it.pts.length, 0) : 0),
   };
 })();

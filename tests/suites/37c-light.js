@@ -501,13 +501,14 @@ module.exports = {
     t.eq(await g.ps(() => [PsOnGartic.layers.light(), PsOnGartic.pen.mode()]), [null, 'draw'], 'Remove: no Light, back to drawing');
 
     const k = t.page(await open({ storage: settings({ look: 'gartic' }) }));
-    await k.page.click('.gk-view .gk-tool[aria-label="Light"]');
+    await k.page.click('.gk-view .gk-tool[aria-label="More tools"]');
+    await k.page.click('.gk-pop .gk-tool[aria-label="Light"]');
     await k.page.waitForTimeout(400);
-    t.ok(await k.page.locator('.gk-pop').isVisible(), 'Gartic look: its window');
-    t.eq(await k.page.locator('.gk-pop h2').textContent(), 'Light', 'its title');
+    t.ok(await k.page.locator('.gk-pop').isVisible(), 'Gartic look: in the window of the view box\'s +');
     const pop = await k.page.locator('.gk-pop').innerText();
     t.ok(['Time', 'Shadows', 'On the ground'].every((w) => pop.includes(w)), 'the same options: ' + pop.replace(/\s+/g, ' '));
-    t.ok(await k.page.locator('.gk-view .gk-tool.on[aria-label="Light"]').count() === 1, 'lit');
+    t.ok(await k.page.locator('.gk-pop .gk-tool.on[aria-label="Light"]').count() === 1, 'lit');
+    t.eq(await k.page.locator('.gk-view .gk-tool[aria-label="More tools"]').getAttribute('data-icon'), 'light', 'the + shows it');
   },
 
   'the options bar keeps still while the light changes': async (t) => {
@@ -534,7 +535,8 @@ module.exports = {
     const k = t.page(await open({ storage: settings({ look: 'gartic' }) }));
     await k.page.evaluate((f) => new Function('return (' + f + ')()')(), animation.toString());
     await k.page.waitForTimeout(600);
-    t.eq(await k.page.locator('.gk-view .gk-tool[aria-label="Light"]').isDisabled(), true, 'Gartic look: off');
+    await k.page.click('.gk-view .gk-tool[aria-label="More tools"]');
+    t.eq(await k.page.locator('.gk-pop .gk-tool[aria-label="Light"]').isDisabled(), true, 'Gartic look: off');
 
     const c = t.page(await open({ storage: settings({ mode: 'classic' }) }));
     await c.ps(() => PsOnGartic.pen.setMode('light'));
@@ -545,7 +547,8 @@ module.exports = {
 
   'the Light\'s window in the Gartic look and its row in the layers: nothing on top of anything': async (t) => {
     const k = t.page(await open({ width: 1440, height: 800, storage: settings({ look: 'gartic', language: 'pt' }) }));
-    await k.page.click('.gk-view .gk-tool[aria-label="Luz"]');
+    await k.page.click('.gk-view .gk-tool[aria-label="Mais ferramentas"]');
+    await k.page.click('.gk-pop .gk-tool[aria-label="Luz"]');
     await k.page.waitForTimeout(500);
     const pop = await k.ps(() => {
       const sr = document.querySelector('ps-on-gartic').shadowRoot;

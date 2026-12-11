@@ -302,6 +302,7 @@
     ps.layers.tick();
     ps.perspective.tick();
     ps.light.tick();
+    ps.flipnote.tick();
     if (ps.garticScreen.on()) ps.garticScreen.update();
     // the tools Gartic has (Animation games have others), the frame before hidden, the drawing's colours
     const state = [ps.gartic.selectedTool(), ps.controls.colour(), ps.controls.size(), ps.controls.opacity(), !!ps.gartic.toolButton('note'), ps.gartic.lastHidden(), ps.gartic.marks().join()].join('|');

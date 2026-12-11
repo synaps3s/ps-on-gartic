@@ -42,6 +42,7 @@ It doesn't change the game. Nobody else needs it to see your drawings, and it ca
 - **A grid** over the paper, in three sizes or in thirds. Only you see it.
 - **Perspective guides:** 1, 2 or 3 vanishing points, isometric, a tiled floor or a fish-eye, moved with a click on the paper. The pen and Gartic's Line tool run along them, bending along the fish-eye's curves; Shift for a free line. Only you see them.
 - **Light:** a sun you drag on the paper, and the time of day (day, sunset, night, fog). Your drawing stays as you drew it: the light lays a shadow on the ground under each thing, a veil for the time of day and, at night, lit windows, all as plain bucket pieces on a Light layer that follows the drawing and goes last, at Done. Not in Classic or in Animation games.
+- **Flip note:** a little film for Masterpiece. You draw frames on your screen with the one before faint under it, and at Done they go as one drawing that plays like a film when watched at 0.1 in the album, with a last card that says so. Each frame is a white page and plain bucket pieces; how long each one shows and how long it takes to send are under the frames. Not in Classic or in Animation games.
 - **Time and sending at a glance.** The time left is a ring that empties. Under the paper, twelve marks show how much Gartic's server will take right now (more on this below).
 - **Classic button.** Under the paper, a button takes you back to Gartic exactly as it is, for quick rounds. A small button on the paper brings Ps On Gartic back.
 - **Dark or light,** and four sizes for buttons and text (I made the biggest one for people who see badly, like me). The font is Atkinson Hyperlegible, made to be easy to read.
@@ -180,7 +181,7 @@ Everything is plain JavaScript that Chrome runs as it is: nothing is compiled or
 | `locales/` | The words in each language: English, Italian, Spanish, Brazilian Portuguese and French |
 | `gartic/` | Everything that knows about Gartic: where its buttons are, its connection to the server, the paper size |
 | `pen/` | The pen: pressure, smoothing, tapered ends, effects, symmetry, curve, copy, ghosts and undo. It comes from my other extension, Gartic Big Canvas. The painting brushes and your own ones live here too |
-| `features/` | Translation, layers, perspective guides, palettes, the word filter, the signature, the hidden logo, the tab icon, the drawings kept during the game, the stream's chat |
+| `features/` | Translation, layers, perspective guides, the Light, Flip note, palettes, the word filter, the signature, the hidden logo, the tab icon, the drawings kept during the game, the stream's chat |
 | `interface/` | What you see: the bars, the panels, the lobby, the album, the other pages, the moderator's page, themes, the reference, the grid, the icons |
 | `interface/settings/` | One file for each section of the settings |
 | `changelog.js` | What changed in each version |

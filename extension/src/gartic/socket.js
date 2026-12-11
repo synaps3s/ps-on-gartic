@@ -375,6 +375,15 @@
     waiting: () => queue.length,
     // new pieces among them: each takes its place under the server's limit
     piecesWaiting: () => queue.reduce((n, it) => n + (isNewPiece(it.d) ? 1 : 0), 0),
+    queuedPieces: () => queue.filter((it) => isDraw(it.d) && /"d":[13],/.test(it.d)).map((it) => { try { return JSON.parse(it.d.slice(2))[2].v; } catch (_) { return null; } }).filter(Array.isArray),
+    // this turn's pieces, sent and on their way, in send order, each once: a line's start (d:1) and its
+    // whole (d:3) share an id
+    ahead() {
+      const out = new Map();
+      if (turn) for (const p of this.mine(turn.turnNum)) out.set(p[1], p);
+      for (const p of this.queuedPieces()) out.set(p[1], p);
+      return [...out.values()];
+    },
     // in send order, undone pieces left out
     mine(t) {
       const pieces = turns.get(t);

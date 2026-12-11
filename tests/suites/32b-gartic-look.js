@@ -288,7 +288,7 @@ module.exports = {
     t.ok(gaps.length >= 2 && gaps.every((x) => x >= 16), 'space above each title: ' + gaps.join(', '));
   },
 
-  'the view box: the grid offers its sizes, the mirror flips the view, Perspective opens its options': async (t) => {
+  'the view box: the grid offers its sizes; behind its +, the mirror flips the view, Perspective opens its options': async (t) => {
     const g = t.page(await open(GARTIC));
     await g.page.click('.gk-view .gk-tool[aria-label="Grid"]');
     await g.page.waitForTimeout(200);
@@ -302,15 +302,18 @@ module.exports = {
     await g.page.click('.pick-list .pick-item:has-text("Off")');
     t.eq(await g.ps(() => PsOnGartic.settings.get('grid')), false, 'and off');
 
-    await g.page.click('.gk-view .gk-tool[aria-label^="Mirror the view"]');
+    // the mirror and Perspective are behind the view box's + (interface/gartic-look.js)
+    await g.page.click('.gk-view .gk-tool[aria-label="More tools"]');
+    await g.page.click('.gk-pop .gk-tool[aria-label^="Mirror the view"]');
     await g.page.waitForTimeout(300);
     t.ok(await g.ps(() => PsOnGartic.rotate.mirrored()), 'mirrored');
-    t.ok(await g.page.locator('.gk-view .gk-tool.on[aria-label^="Mirror the view"]').isVisible(), 'lit');
+    t.ok(await g.page.locator('.gk-pop .gk-tool.on[aria-label^="Mirror the view"]').isVisible(), 'lit');
     await g.page.click('.gk-view .gk-levels');
     await g.page.waitForTimeout(300);
     t.ok(!(await g.ps(() => PsOnGartic.rotate.mirrored())), 'the view back as it was');
 
-    await g.page.click('.gk-view .gk-tool[aria-label="Perspective"]');
+    await g.page.click('.gk-view .gk-tool[aria-label="More tools"]');
+    await g.page.click('.gk-pop .gk-tool[aria-label="Perspective"]');
     await g.page.waitForTimeout(400);
     t.eq(await g.ps(() => PsOnGartic.pen.mode()), 'persp', 'its points to move');
     t.ok(await g.page.locator('.gk-pop:has-text("Kind")').isVisible(), 'its options next to it');

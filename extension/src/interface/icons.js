@@ -332,6 +332,12 @@ window.PsOnGartic.icons = {
     <path class="ls" stroke-width="1.9" stroke-linecap="round" d="M1.8 9.6h20.4"/>
     <circle class="s" cx="12" cy="9.6" r="2.3"/>`,
 
+  // a screen with a film's frame on it
+  flipnote: `<path class="ls" stroke-width="1.7" stroke-linecap="round" d="M5 19.2h14M6.6 21.6h10.8"/>
+    <rect class="t" x="3.4" y="2.6" width="17.2" height="14" rx="1.6"/>
+    <rect class="ls" stroke-width="1.9" x="3.4" y="2.6" width="17.2" height="14" rx="1.6"/>
+    <circle class="k" cx="14.6" cy="9.6" r="2.7"/>
+    <path class="ls" stroke-width="1.6" stroke-linecap="round" d="M6.8 8.4h3.2M7.8 11h2.2"/>`,
   // the sun, half of it in shade
   light: `
     <g class="s">

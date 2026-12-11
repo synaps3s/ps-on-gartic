@@ -216,8 +216,8 @@
     if (ps.layers.addLight()) { later(0); ps.log.info('light', 'The Light on top'); }
     quit();
   }
-  // made of buckets: not in Animation games, which have none
-  const can = () => !(ps.gartic.book() && ps.gartic.toolButton('note') && !ps.gartic.toolButton('fil'));
+  // made of buckets: not in Animation games, which have none; nor over a flip note's frames
+  const can = () => !(ps.gartic.book() && ps.gartic.toolButton('note') && !ps.gartic.toolButton('fil')) && !(ps.flipnote && ps.flipnote.on());
   ps.pen.addMode('light', { cls: 'ps-light-on', can, enter, leave: quit }, routes);
 
   window.addEventListener('keydown', (e) => {

@@ -389,3 +389,58 @@ module.exports['the strip\'s pictures are made once per page, not again when the
   t.eq(first, 2, 'one small picture per drawing');
   t.eq(await g.ps(() => __png), first, 'none made again while looking back and forth');
 };
+
+// gartic/render.js player as Gartic's (book page, component 6465): it starts after the last 11
+module.exports['the replay as Gartic\'s: what comes before the last 11 is there at once, a 12 is a white page that takes its turn'] = async (t) => {
+  const g = t.page(await open());
+  const r = await g.ps(() => {
+    const line = (y) => { const p = [1, 0, ['#000000', 12, 10], 100, y]; for (let i = 0; i < 20; i++) p.push(20, 0); return p; };
+    const A = line(100), B = line(400);
+    const at = (c, x, y) => c.getContext('2d').getImageData(x, y, 1, 1).data[0];
+    const c1 = document.createElement('canvas'); c1.width = 1516; c1.height = 848;
+    PsOnGartic.render.player(c1, [A, [11, 0], B]);
+    const c2 = document.createElement('canvas'); c2.width = 1516; c2.height = 848;
+    // 142 units in 1.2 s: A is drawn by 180 ms, the white page comes at 1020 ms
+    PsOnGartic.render.player(c2, [A, [12, 0], B]).play();
+    window.__c2 = c2;
+    const units = PsOnGartic.render.units;
+    return { before: at(c1, 150, 100), after: at(c1, 150, 400), u12: units && units([12, 0]), uA: units && units(A) };
+  });
+  await g.page.waitForTimeout(500);
+  r.clear = await g.ps(() => window.__c2.getContext('2d').getImageData(150, 100, 1, 1).data[0]);
+  t.eq(r.before, 0, 'before the 11: there at once');
+  t.eq(r.after, 255, 'after it: still to come');
+  t.eq(r.clear, 0, 'a 12 is no marker: halfway, the line before it drawn and the page still to come');
+  t.eq([r.u12, r.uA], [100, 21], 'units: 100 for a white page, a point a step for a line');
+};
+
+module.exports['a flip note page plays at 0.1 by itself; the next drawing at the speed you had'] = async (t) => {
+  const g = t.page(await open());
+  await book(g);
+  await g.ps((a) => {
+    const M = PsOnGartic.flipnoteMath;
+    const disc = (x) => [7, 0, ['#000000', 4, 10], x - 60, 240, x + 60, 360];
+    const flip = M.build([M.frame([disc(300)]), M.frame([disc(500)])]).pieces;
+    Object.assign(__data, { bookNum: 0, bookAutomatic: false, bookAuthor: a.u });
+    __page({ id: 0, user: a.u, type: 1, active: true, data: flip });
+    __page({ id: 1, user: { ...a.u, id: 2, nick: 'esprit' }, type: 1, active: true, data: [a.line] });
+  }, { u: user(1), line: LINE });
+  await g.page.waitForTimeout(900);
+  const on = () => g.page.locator('.album-screen .seg button[data-v].on').getAttribute('data-v');
+  await g.page.click('.al-strip button.al-tile >> nth=0');
+  await g.page.waitForTimeout(400);
+  t.eq(await on(), '0.1', 'the flip note at 0.1');
+  await g.page.click('.al-strip button.al-tile >> nth=1');
+  await g.page.waitForTimeout(400);
+  t.eq(await on(), '1', 'the drawing after it at the speed you had');
+  await g.page.click('.album-screen .seg button[data-v="0.5"]');
+  await g.page.click('.al-strip button.al-tile >> nth=0');
+  await g.page.waitForTimeout(400);
+  t.eq(await on(), '0.1', 'the flip note still at 0.1');
+  await g.page.click('.album-screen .seg button[data-v="1"]');
+  await g.page.click('.al-strip button.al-tile >> nth=1');
+  await g.page.waitForTimeout(300);
+  await g.page.click('.al-strip button.al-tile >> nth=0');
+  await g.page.waitForTimeout(400);
+  t.eq(await on(), '1', 'picked on its page: yours');
+};

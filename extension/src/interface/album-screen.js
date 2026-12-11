@@ -46,9 +46,19 @@
   const avatarOf = (u) => el('span', { class: 'lb-avatar', style: u && u.avatar ? { backgroundImage: 'url("' + u.avatar + '")' } : null });
   const userAvatar = (user) => avatarOf(user ? { avatar: location.origin + '/images/avatar/' + user.avatar + '.svg' } : null);
 
+  // a flip note (features/flipnote.js) plays at 0.1 by itself; a speed picked on a page stays with it
+  const picked = new Map();
+  const flipNotes = new WeakMap();
+  const isFlip = (item) => {
+    if (!Array.isArray(item.data)) return false;
+    if (!flipNotes.has(item.data)) flipNotes.set(item.data, ps.flipnoteMath.isFlipnote(item.data));
+    return flipNotes.get(item.data);
+  };
+  const speedOf = (item) => (!item ? speed : picked.has(keyOf(item)) ? picked.get(keyOf(item)) : isFlip(item) ? 0.1 : speed);
+
   // drawings replay as in Gartic: ps.render.player
   function player(canvas, item, { width, background, onEnd }) {
-    return ps.render.player(canvas, item.data, { width, background, onEnd, speed: () => speed,
+    return ps.render.player(canvas, item.data, { width, background, onEnd, speed: () => speedOf(item),
       onFrame: (t) => { if (p.progress) p.progress.style.width = (t * 100) + '%'; } });
   }
 
@@ -120,7 +130,7 @@
     p.replay = el('button', { class: 'btn square', title: ps.t('album.fromStart'), 'aria-label': ps.t('album.fromStart'), onclick: () => { if (shown && shown.player) { endIntro(); shown.player.restart(); drawOpts(); } } }, icon('replay'));
     p.progress = el('i');
     p.bar = el('span', { class: 'al-progress' }, p.progress);
-    p.speed = el('div', { class: 'seg' }, SPEEDS.map((v) => el('button', { 'data-v': String(v), title: ps.t('album.speed.' + v + '.note'), onclick: () => { speed = v; drawOpts(); } }, ps.t('album.speed.' + v))));
+    p.speed = el('div', { class: 'seg' }, SPEEDS.map((v) => el('button', { 'data-v': String(v), title: ps.t('album.speed.' + v + '.note'), onclick: () => { speed = v; if (shown && shown.item) picked.set(keyOf(shown.item), v); drawOpts(); } }, ps.t('album.speed.' + v))));
     p.savePage = el('button', { class: 'btn line', onclick: () => pagePicture((c) => ps.keep.saveCanvas(c, 'album-page')) }, icon('save'), ps.t('keep.save'));
     p.copyPage = el('button', { class: 'btn line', onclick: () => pagePicture(async (c) => flash((await ps.keep.copyCanvas(c)) ? ps.t('keep.copied') : '')) }, icon('copy'), ps.t('keep.copy'));
     // video, GIF, or Gartic's own file (features/album-movie.js)
@@ -238,7 +248,8 @@
     p.bar.classList.toggle('off', !drawing);
     if (!drawing) p.progress.style.width = '0%';
     else if (pl) p.progress.style.width = (pl.progress() * 100) + '%';
-    for (const b of p.speed.children) b.classList.toggle('on', +b.dataset.v === speed);
+    const now = speedOf(shown && shown.item);
+    for (const b of p.speed.children) b.classList.toggle('on', +b.dataset.v === now);
     p.gif.lastChild.textContent = ps.t('album.saveAlbum');
     p.gif.title = ps.t('album.saveAlbum.note');
     p.gif.disabled = st.choosing || !st.pages.some((x) => x.data);
@@ -571,6 +582,7 @@
     paper.title = ps.t('album.paper.note');
     paper.onclick = togglePlay;
     const bg = Array.isArray(item.bg) ? item.bg : st.onBackground && st.background ? st.background : null;
+    shown.item = item;
     shown.player = player(canvas, item, { width: st.width, background: bg, onEnd: drawOpts });
     if (resized) { shown.player.end(); if (progress < 1) shown.player.play(); return; }
     // a new drawing on show: who had to draw what, then the replay; looking back: straight away
@@ -714,7 +726,7 @@
   const keyIn = (bookNum, item) => bookNum + '-' + item.id + '-' + hashOf(item);
   const keyOf = (item) => keyIn(st.bookNum, item);
 
-  ps.on('game', () => { for (const set of Object.values(sets)) set.clear(); store(); thumbs.clear(); });
+  ps.on('game', () => { for (const set of Object.values(sets)) set.clear(); store(); thumbs.clear(); picked.clear(); });
 
   // what Gartic has shown, in arrival order: the queue is the part not passed yet
   function gate(raw) {

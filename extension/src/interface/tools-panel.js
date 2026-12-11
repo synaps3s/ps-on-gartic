@@ -100,13 +100,15 @@
     perspective: { click: () => pickMode('perspective'), mode: true },
     // the sun is placed in its own mode; the light stays when you go back to drawing
     light: { click: () => pickMode('light'), mode: true },
+    // frames on your screen, sent at Done as a little film (features/flipnote.js)
+    flipnote: { click: () => ps.flipnote.toggle(), mode: true },
     snap: { click: toggle('perfectShapes'), mode: true },
     filled: { click: toggleFilled, mode: true },
   };
   const label = (id) => ps.t(TOOLS[id].label || 'tool.' + id);
 
   // '|' a divider, '~' the space before the group at the bottom
-  const DEFAULT_ORDER = ['pen', 'ers', '|', 'lin', 'curve', 'rect', 'ellipse', 'shapes', '|', 'fil', 'lasso', 'gradient', 'dropper', '|', 'shift', 'select', 'ghost', '~', 'symmetry', 'perspective', 'light', 'snap', 'filled'];
+  const DEFAULT_ORDER = ['pen', 'ers', '|', 'lin', 'curve', 'rect', 'ellipse', 'shapes', '|', 'fil', 'lasso', 'gradient', 'dropper', '|', 'shift', 'select', 'ghost', '~', 'symmetry', 'perspective', 'light', 'flipnote', 'snap', 'filled'];
 
   // the saved order, cleaned: unknown ids out, one '~', tools added in a later version where they go by default
   function order() {
@@ -232,19 +234,25 @@
       snap: !!ps.settings.get('perfectShapes'),
       perspective: ps.pen.mode() === 'persp' || (!!ps.perspective && ps.perspective.shown()),
       light: ps.pen.mode() === 'light' || !!ps.layers.light(),
+      flipnote: ps.flipnote.on(),
     };
     // Animation games: out of sight, as Gartic has them, with its notes and eye in their place
     const anim = !!ps.gartic.book() && !!ps.gartic.toolButton('note');
-    // the Light is made of buckets
-    const missing = { fil: !has('fil'), filled: !has('rec'), light: anim && !has('fil') };
+    // the Light and Flip note are made of buckets
+    const missing = { fil: !has('fil'), filled: !has('rec'), light: anim && !has('fil'), flipnote: anim && !has('fil') };
+    // there, but not now
+    const flipping = ps.flipnote.on();
+    const notNow = { light: flipping ? 'light.notFlip' : '', flipnote: !flipping && ps.layers.flipGone() ? 'flip.gone' : '' };
     for (const [name, b] of Object.entries(buttons)) {
       if (name === 'fold') continue;
       if (name in missing) b.classList.toggle('hidden', anim && missing[name]);
-      if (name in missing && b.disabled !== missing[name]) {
-        b.disabled = missing[name];
-        b.title = missing[name] ? label(name) + ': ' + ps.t('tool.notHere') : (ps.keys.of(name) ? label(name) + ' (' + ps.keys.of(name) + ')' : label(name));
+      const no = missing[name] ? 'tool.notHere' : notNow[name] || '';
+      if ((name in missing || name in notNow) && (b.dataset.no || '') !== no) {
+        b.dataset.no = no;
+        b.disabled = !!no;
+        b.title = no ? label(name) + ': ' + ps.t(no) : (ps.keys.of(name) ? label(name) + ' (' + ps.keys.of(name) + ')' : label(name));
       }
-      const on = (name in modes ? modes[name] : name === now) && !missing[name];
+      const on = (name in modes ? modes[name] : name === now) && !no;
       b.classList.toggle('on', on);
       b.classList.toggle('dipped', on && name !== 'filled' && name !== 'snap');
       b.setAttribute('aria-pressed', String(on));
@@ -257,6 +265,7 @@
   ps.on('pen', update);
   ps.on('perspective', update);
   ps.on('light', update);
+  ps.on('flipnote', update);
   ps.on('settings', (k) => {
     if (['toolsOrder', 'toolsHidden', 'toolsColumns', 'toolKeysShown', 'keys', 'compact', '*'].includes(k)) fill();
     else if (['filledShapes', 'perfectShapes', 'layout'].includes(k)) update();

@@ -20,6 +20,9 @@
   const DRAWING = 'drawing';
   // the Light (features/light.js): worked out from what's under it, always on top, gone next turn
   const LIGHT = 'light';
+  // the frame on screen of a flip note (features/flipnote.js): on top, picked while it's there
+  const FLIP = 'flip';
+  const TOP = [LIGHT, FLIP];
   const NOTICE_MS = 5000;
 
   // this turn's pieces by layer id, Drawing's part too; outgoing: sent but not yet drawn by Gartic
@@ -31,21 +34,20 @@
   const going = new Set(); // sends on their way
   let noticeUntil = 0;
   let lightGone = false; // this turn's Light has been sent
+  let flipGone = false;  // and the flip note
 
   const list = () => s.get('layers');
-  // Drawing among the waiting layers, bottom to top, the Light over all of them
+  // Drawing among the waiting layers, bottom to top, the Light and the flip note over all of them
+  const tops = (from) => TOP.map((id) => from.find((l) => l.id === id)).filter(Boolean);
   function stack() {
-    const all = list().filter((l) => l.id !== LIGHT);
+    const all = list().filter((l) => !TOP.includes(l.id));
     all.splice(Math.max(0, Math.min(all.length, Math.floor(s.get('drawingAt')))), 0, { id: DRAWING, name: ps.t('layer.drawing'), shown: true });
-    const light = list().find((l) => l.id === LIGHT);
-    if (light) all.push(light);
-    return all;
+    return [...all, ...tops(list())];
   }
   function setStack(all) {
-    const light = all.find((l) => l.id === LIGHT);
-    const rest = all.filter((l) => l.id !== LIGHT);
+    const rest = all.filter((l) => !TOP.includes(l.id));
     s.set('drawingAt', Math.max(0, rest.findIndex((l) => l.id === DRAWING)));
-    s.set('layers', [...rest.filter((l) => l.id !== DRAWING), ...(light ? [light] : [])]);
+    s.set('layers', [...rest.filter((l) => l.id !== DRAWING), ...tops(all)]);
   }
   const byId = (id) => stack().find((l) => l.id === id) || null;
   const below = () => { const all = stack(); return all.slice(0, all.findIndex((l) => l.id === DRAWING)); };
@@ -57,7 +59,9 @@
   const changed = (id) => { data(id).version++; };
   // the waiting layer picked; never the Light, nobody draws on it
   const active = () => list().find((l) => l.id === s.get('layer') && l.id !== LIGHT) || null;
-  const count = (l) => (l.shown ? data(l.id).pieces.length : 0);
+  // a flip note waits as its frames, and goes as the whole sequence they make
+  const flipping = (id) => id === FLIP && !!ps.flipnote && ps.flipnote.on();
+  const count = (l) => (!l.shown ? 0 : flipping(l.id) ? ps.flipnote.cost().pieces : data(l.id).pieces.length);
   const waitingPieces = () => stack().reduce((n, l) => n + count(l), 0);
   // pieces kept, or on their way to it in the pen's queue
   const waits = (l) => data(l.id).pieces.length > 0 || ps.pen.queued(l.id) > 0;
@@ -77,7 +81,10 @@
   // seconds to send these layers, after what the socket and the pen still have
   function seconds(ids, queued = true) {
     let n = queued ? ps.socket.piecesWaiting() + ps.pen.linesWaiting() * PER_LINE : 0, bytes = 0;
-    for (const id of ids) { const d = data(id); n += d.pieces.length; bytes += bytesOf(d); }
+    for (const id of ids) {
+      if (flipping(id)) { const c = ps.flipnote.cost(); n += c.pieces; bytes += c.bytes; continue; }
+      const d = data(id); n += d.pieces.length; bytes += bytesOf(d);
+    }
     return Math.max((n * PIECE_MS) / 1000, bytes / UPLOAD);
   }
 
@@ -86,8 +93,9 @@
   const canvasId = (id) => 'ps-layer-' + id;
   let paperKey = '';
 
-  // m: drawn through it, while the selection's handles are dragged
-  function paint(ctx, p, pieces, m = null) {
+  // m: drawn through it, while the selection's handles are dragged; clear: the eraser cuts through
+  // (a flip note's frame, over the frame before)
+  function paint(ctx, p, pieces, m = null, clear = false) {
     if (!pieces.length) return;
     ctx.save();
     ctx.beginPath();
@@ -96,7 +104,7 @@
     ctx.translate(p.rect.left, p.rect.top);
     ctx.scale(p.unit, p.unit);
     if (m) ctx.transform(...m);
-    ps.render.draw(ctx, pieces);
+    ps.render.draw(ctx, pieces, 1, { clear });
     ctx.restore();
   }
 
@@ -126,7 +134,7 @@
         d.cache.height = ctx.canvas.height;
         const c = d.cache.getContext('2d');
         c.setTransform(ctx.getTransform());
-        paint(c, p, d.pieces.filter((x, i) => !(d.hide && d.hide.has(i))).map((x) => x.piece));
+        paint(c, p, d.pieces.filter((x, i) => !(d.hide && d.hide.has(i))).map((x) => x.piece), null, id === FLIP);
         d.cacheKey = key;
       }
       ctx.save();
@@ -134,7 +142,7 @@
       ctx.drawImage(d.cache, 0, 0);
       ctx.restore();
     }
-    if (stroke && stroke.id === id) paint(ctx, p, [stroke.piece]);
+    if (stroke && stroke.id === id) paint(ctx, p, [stroke.piece], null, id === FLIP);
     if (grab && grab.kind === 'move' && grab.id === id) paint(ctx, p, grab.pieces.map((pc) => shift(pc, grab.dx, grab.dy)));
     if (grab && grab.m && grab.id === id) paint(ctx, p, grab.pieces, grab.m);
   }
@@ -163,6 +171,12 @@
 
   // ----- what the pen engine calls -----
 
+  // the newest undo step or redo, of the frame's while a flip note is on
+  const newest = (list) => {
+    if (!byId(FLIP)) return list.length - 1;
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].id === FLIP) return i;
+    return -1;
+  };
   const capture = {
     target() {
       const id = picked();
@@ -210,10 +224,13 @@
       }
       render(id);
     },
-    last: () => steps[steps.length - 1] || null,
+    // with a flip note on, undo and redo stay on the frame: never Gartic's paper, nor a hidden layer
+    sealed: () => !!byId(FLIP),
+    last: () => (byId(FLIP) ? steps[newest(steps)] || { mark: Infinity } : steps[steps.length - 1] || null),
     undo() {
-      const st = steps.pop();
-      if (!st) return;
+      const i = newest(steps);
+      if (i < 0) return;
+      const st = steps.splice(i, 1)[0];
       const d = data(st.id);
       deselect();
       if (st.kind === 'edit') {
@@ -230,8 +247,10 @@
       ps.emit('layers');
     },
     redo(mark) {
-      const r = redo.pop();
-      if (!r || (r.id !== SK && !byId(r.id))) return;
+      const i = newest(redo);
+      if (i < 0) return;
+      const r = redo.splice(i, 1)[0];
+      if (r.id !== SK && !byId(r.id)) return;
       deselect();
       if (r.kind === 'edit') {
         const d = data(r.id);
@@ -249,8 +268,10 @@
       ps.emit('layers');
     },
     forgetRedo() { redo = []; },
+    keepsEraser: (id) => id === FLIP,
     // they'd miss what waits: it goes first, Drawing's part with what's under it
     toLive() {
+      if (byId(FLIP)) return;
       if (active()) toDrawing();
       if (!holds()) return;
       ps.log.info('layers', 'The eraser and Gartic\'s bucket work on Gartic\'s paper: what waits under Drawing goes first, and what Drawing holds');
@@ -269,18 +290,21 @@
   // { id, pointer, kind: 'move' | 'box' | 'scale' | 'turn', from, to, dx, dy, m, handle, box, pieces, add }
   let grab = null;
 
-  // pieces in paper units: pen = first point then steps, shapes = corners, fill = [x, y, w, h, ref] rects
+  // pieces in paper units: pen and eraser (a Flip note frame keeps it) = first point then steps,
+  // shapes = corners, fill = [x, y, w, h, ref] rects
+  const lined = (tool) => tool === 1 || tool === 2;
+  const widthOf = (pc) => (pc[0] === 2 ? pc[2] : pc[2][1]);
   function pointsOf(pc) {
     const [tool, , , ...v] = pc;
     const pts = [];
     if (tool === 8) for (let i = 0; i + 3 < v.length; i += 5) pts.push([v[i], v[i + 1]], [v[i] + v[i + 2], v[i + 1] + v[i + 3]]);
-    else if (tool === 1) { let x = v[0], y = v[1]; pts.push([x, y]); for (let i = 2; i + 1 < v.length; i += 2) pts.push([x += v[i], y += v[i + 1]]); }
+    else if (lined(tool)) { let x = v[0], y = v[1]; pts.push([x, y]); for (let i = 2; i + 1 < v.length; i += 2) pts.push([x += v[i], y += v[i + 1]]); }
     else for (let i = 0; i + 1 < v.length; i += 2) pts.push([v[i], v[i + 1]]);
     return pts;
   }
   function boxOf(pc) {
     const pts = pointsOf(pc);
-    const pad = pc[0] === 8 || pc[0] === 6 || pc[0] === 7 ? 0 : pc[2][1] / 2;
+    const pad = pc[0] === 8 || pc[0] === 6 || pc[0] === 7 ? 0 : widthOf(pc) / 2;
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
     return [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
   }
@@ -289,8 +313,8 @@
       for (let i = 3; i + 3 < pc.length; i += 5) if (x >= pc[i] && x <= pc[i] + pc[i + 2] && y >= pc[i + 1] - 1 && y <= pc[i + 1] + pc[i + 3] + 1) return true;
       return false;
     }
-    if (pc[0] === 1) {
-      const pts = pointsOf(pc), r = pc[2][1] / 2 + 4;
+    if (lined(pc[0])) {
+      const pts = pointsOf(pc), r = widthOf(pc) / 2 + 4;
       if (pts.length === 1) return Math.hypot(x - pts[0][0], y - pts[0][1]) <= r;
       for (let i = 1; i < pts.length; i++) {
         const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
@@ -306,7 +330,7 @@
   function shift(pc, dx, dy) {
     const out = pc.slice();
     if (out[0] === 8) for (let i = 3; i + 1 < out.length; i += 5) { out[i] += dx; out[i + 1] += dy; }
-    else if (out[0] === 1) { out[3] += dx; out[4] += dy; }
+    else if (lined(out[0])) { out[3] += dx; out[4] += dy; }
     else for (let i = 3; i + 1 < out.length; i += 2) { out[i] += dx; out[i + 1] += dy; }
     return out;
   }
@@ -325,11 +349,11 @@
     const [tool, id, look] = pc;
     const k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
     const width = (w) => (loose ? w : Math.max(1, Math.round(w * k)));
-    if (tool === 1) {
+    if (lined(tool)) {
       const pts = pointsOf(pc).map((p) => through(m, p).map((v) => (loose ? v : Math.round(v))));
       const v = [pts[0][0], pts[0][1]];
       for (let i = 1; i < pts.length; i++) v.push(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-      return [[1, id, [look[0], width(look[1]), look[2]], ...v]];
+      return [[tool, id, tool === 2 ? width(look) : [look[0], width(look[1]), look[2]], ...v]];
     }
     if (tool === 3 || (tool >= 4 && tool <= 7 && square(m))) {
       const [p, q] = pointsOf(pc).map((pt) => through(m, pt).map(Math.round));
@@ -713,8 +737,9 @@
   }
 
   function add() {
+    if (byId(FLIP)) return null;
     const used = new Set(list().map((l) => l.name));
-    let n = list().filter((l) => l.id !== LIGHT).length + 1;
+    let n = list().filter((l) => !TOP.includes(l.id)).length + 1;
     while (used.has(ps.t('layer.name', { n }))) n++;
     const l = { id: 'w' + Date.now().toString(36), name: ps.t('layer.name', { n }), shown: true };
     // above the waiting layer picked, or on top
@@ -739,9 +764,9 @@
     settle();
   }
 
-  // index: bottom to top, Drawing included; nothing goes over the Light
+  // index: bottom to top, Drawing included; nothing goes over the Light or the flip note
   function move(id, index) {
-    if (id === LIGHT) return;
+    if (TOP.includes(id)) return;
     const all = stack();
     const from = all.findIndex((l) => l.id === id);
     if (from < 0) return;
@@ -770,16 +795,18 @@
 
   // what's pending worked out before it goes
   const lightNow = () => { if (byId(LIGHT) && !lightGone && ps.light) ps.light.flush(); };
-  // the pen's lines still on their way to Gartic's paper: the Light waits for them, or it misses them
-  const lightWaits = () => !!byId(LIGHT) && !lightGone && ps.pen.busy();
+  // the pen's lines still on their way: the Light and the flip note wait for them, or they miss them
+  const topWaits = () => ps.pen.busy() && ((!!byId(LIGHT) && !lightGone) || (!!byId(FLIP) && !flipGone));
 
   // as one action
   // now: already behind the pen's lines
   function send(upTo = null, why = 'asked', now = false) {
-    if (!now && (!upTo || upTo === LIGHT) && lightWaits()) return new Promise((res) => ps.pen.run(() => res(send(upTo, why, true))));
+    if (!now && (!upTo || TOP.includes(upTo)) && topWaits()) return new Promise((res) => ps.pen.run(() => res(send(upTo, why, true))));
     if (!upTo || upTo === LIGHT) lightNow();
     const go = outgoing(upTo);
     if (!go.length || !ps.gartic.book()) return Promise.resolve(0);
+    const flipNow = go.some((l) => l.id === FLIP);
+    if (flipNow) ps.flipnote.flush();
     const left = secondsLeft();
     const takes = seconds(go.map((l) => l.id));
     if (left !== null && takes > left) ps.log.warn('layers', 'The waiting layers need about ' + Math.ceil(takes) + ' s to go out and ' + Math.floor(left) + ' s are left: the last pieces may not make it');
@@ -796,6 +823,8 @@
     }
     const ids = new Set(go.map((l) => l.id));
     if (ids.has(LIGHT)) lightGone = true;
+    // what's drawn while it goes is live, over it
+    if (flipNow) { flipGone = true; s.set('layer', DRAWING); }
     if (sel && ids.has(sel.id)) deselect();
     steps = steps.filter((st) => !ids.has(st.id));
     redo = redo.filter((r) => !ids.has(r.id));
@@ -804,13 +833,16 @@
     going.add(me);
     ps.emit('layers');
     let i = 0;
+    // a flip note's frames and card each an undo of their own: one Z doesn't take the whole film
+    const cuts = flipNow ? owner.flatMap((id, k) => (id === FLIP && ps.flipnoteMath.isSheet(pieces[k]) ? [k] : [])) : [];
     return ps.pen.sendPieces(pieces, () => {
       const id = owner[i++];
       data(id).outgoing.shift();
       render(id);
-    }).then((n) => {
+    }, cuts).then((n) => {
       for (const id of ids) { data(id).outgoing = []; render(id); }
       if (ids.has(LIGHT) && byId(LIGHT)) remove(LIGHT);
+      if (flipNow) removeFlip();
       going.delete(me);
       ps.emit('layers');
       return n;
@@ -856,14 +888,16 @@
     if (!canSend()) { if (told && told.kind === 'ask') tell(null); return; }
     const left = secondsLeft();
     if (left === null) return;
-    if (lateClock()) { goNow('the clock started'); return; }
+    if (lateClock() && !flipWaits()) { goNow('the clock started'); return; }
     const need = due();
     if (left <= need) { goNow(Math.round(left) + ' s left'); return; }
     if (asking() && !notYet && left <= need + ASK_S) tell({ kind: 'ask', in: Math.max(1, Math.ceil(left - need)) });
     else if (told && told.kind === 'ask') tell(null);
   }
 
-  const hurry = (why) => { if (canSend() && lateClock()) goNow(why); };
+  // a flip note in Masterpiece: someone done leaves ~37 s, and it waits for the last moment it makes it
+  const flipWaits = () => { const l = byId(FLIP); return !!l && count(l) > 0; };
+  const hurry = (why) => { if (canSend() && lateClock() && !flipWaits()) goNow(why); };
   ps.on('clock', () => hurry('the clock started'));
   ps.on('ready', (n) => { if (n > 0) hurry('someone finished'); });
   setInterval(ps.safe('layers', check), 1000);
@@ -930,7 +964,7 @@
   // Gartic's own button too (Classic): features/confirm-done.js
   ps.controls.done = () => {
     const go = (now) => { lightNow(); if (waitingPieces()) send(null, 'Done', now); tell(null); done(); };
-    if (lightWaits()) ps.pen.run(() => go(true)); else go(false);
+    if (topWaits()) ps.pen.run(() => go(true)); else go(false);
   };
 
   // the eraser works on Drawing, and Gartic's own bucket (ours, features/fill.js, fills waiting layers too)
@@ -940,20 +974,21 @@
   }
   ps.on('gartic-changed', () => {
     const tool = ps.gartic.selectedTool();
-    if (active() && (tool === 'ers' || (tool === 'fil' && s.get('fillGaps') === 'off'))) toDrawing();
+    if (active() && active().id !== FLIP && (tool === 'ers' || (tool === 'fil' && s.get('fillGaps') === 'off'))) toDrawing();
   });
 
-  const dropLight = () => {
-    if (list().some((l) => l.id === LIGHT)) s.set('layers', list().filter((l) => l.id !== LIGHT));
-    if (s.get('layer') === LIGHT) s.set('layer', DRAWING);
+  // neither outlives the turn, nor a reload
+  const dropTops = () => {
+    if (list().some((l) => TOP.includes(l.id))) s.set('layers', list().filter((l) => !TOP.includes(l.id)));
+    if (TOP.includes(s.get('layer'))) s.set('layer', DRAWING);
   };
-  dropLight();
+  dropTops();
 
   ps.on('turn', () => {
     turnNo++;
     notYet = false;
-    lightGone = false;
-    dropLight();
+    lightGone = flipGone = false;
+    dropTops();
     tell(null);
     sel = grab = null;
     showSelection();
@@ -973,6 +1008,7 @@
       if (s.get('layer') !== DRAWING) s.set('layer', DRAWING);
     }
     if (k === 'layer' && s.get('layer') === LIGHT) s.set('layer', DRAWING);
+    if (k === 'layer' && byId(FLIP) && !flipGone && !ps.classic() && s.get('layer') !== FLIP) s.set('layer', FLIP);
     if (k === 'layer' && sel && sel.id !== s.get('layer')) deselect();
     if (k === 'layers' || k === 'drawingAt' || k === '*') { renderAll(); ps.emit('layers'); }
     if (k === '*') settle();
@@ -981,9 +1017,55 @@
   function addLight() {
     if (byId(LIGHT)) return LIGHT;
     // made of buckets: not in Animation games, which have none
-    if (lightGone || ps.classic() || !ps.gartic.book() || (ps.gartic.toolButton('note') && !ps.gartic.toolButton('fil'))) return null;
+    if (lightGone || byId(FLIP) || ps.classic() || !ps.gartic.book() || !buckets()) return null;
     setStack([...stack(), { id: LIGHT, name: ps.t('light.layer'), shown: true, light: true }]);
     return LIGHT;
+  }
+  const buckets = () => !(ps.gartic.toolButton('note') && !ps.gartic.toolButton('fil'));
+
+  // made of buckets too; the Light goes
+  const flipOk = () => !flipGone && !ps.classic() && !!ps.gartic.book() && buckets();
+  function addFlip() {
+    if (byId(FLIP)) return FLIP;
+    if (!flipOk()) return null;
+    if (byId(LIGHT)) remove(LIGHT);
+    setStack([...stack(), { id: FLIP, name: ps.t('tool.flipnote'), shown: true, flip: true }]);
+    s.set('layer', FLIP);
+    return FLIP;
+  }
+  const removeFlip = () => { if (byId(FLIP)) remove(FLIP); };
+
+  // all that waits, shown layers and Drawing's part, bottom first, the Light left out; they're emptied
+  function takeAll() {
+    const out = [], ids = new Set();
+    for (const l of stack()) {
+      const d = data(l.id);
+      if (TOP.includes(l.id) || !l.shown || !d.pieces.length) continue;
+      out.push(...d.pieces.map((x) => x.piece));
+      d.pieces = [];
+      changed(l.id);
+      ids.add(l.id);
+    }
+    if (sel && ids.has(sel.id)) deselect();
+    steps = steps.filter((st) => !ids.has(st.id));
+    redo = redo.filter((r) => !ids.has(r.id));
+    renderAll();
+    ps.emit('layers');
+    return out;
+  }
+
+  // a layer's pieces and its undo and redo, put in place of the ones it has, which come back
+  function swap(id, pieces, history = null) {
+    const d = data(id);
+    if (sel && sel.id === id) deselect();
+    const old = { pieces: d.pieces.map((x) => x.piece), history: { steps: steps.filter((st) => st.id === id), redo: redo.filter((r) => r.id === id) } };
+    steps = steps.filter((st) => st.id !== id).concat(history ? history.steps : []);
+    redo = redo.filter((r) => r.id !== id).concat(history ? history.redo : []);
+    d.pieces = pieces.map((piece) => ({ piece }));
+    changed(id);
+    render(id);
+    ps.emit('layers');
+    return old;
   }
 
   // what waits on a layer, replaced as a whole: no undo step. Not while it goes
@@ -997,7 +1079,9 @@
 
   ps.layers = {
     list, stack, add, remove, move, send, sendAsked, holds, flip, canFlip, addLight, setPieces,
-    LIGHT,
+    addFlip, removeFlip, flipOk, takeAll, swap,
+    LIGHT, FLIP,
+    flipGone: () => flipGone,
     light: () => list().find((l) => l.id === LIGHT) || null,
     lightGone: () => lightGone,
     version: (id) => data(id).version,

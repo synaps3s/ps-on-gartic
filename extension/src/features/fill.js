@@ -12,12 +12,15 @@
 
   // ----- the paper as it looks: Gartic's canvas, then the shown waiting layers -----
 
+  const flipping = () => !!ps.flipnote && ps.flipnote.on();
   function paperPixels() {
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const ctx = c.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, W, H);
+    // a flip note's frame is on white, on its own
+    if (flipping()) { ps.render.draw(ctx, ps.layers.piecesOf(ps.layers.FLIP)); return ctx.getImageData(0, 0, W, H).data; }
     const gartic = ps.gartic.canvas();
     try { if (gartic) ctx.drawImage(gartic, 0, 0, W, H); } catch (_) { /* nothing to draw */ }
     if (ps.layers) ps.render.draw(ctx, ps.layers.held());
@@ -221,7 +224,8 @@
 
   // ----- the click -----
 
-  const wants = (e) => e.button === 0 && !e.altKey && e.pointerType !== 'touch' && s.get('fillGaps') !== 'off' && !ps.classic() && !ps.gartic.handedIn()
+  // a finger is Gartic's, but not on a flip note's frame
+  const wants = (e) => e.button === 0 && !e.altKey && (e.pointerType !== 'touch' || flipping()) && (s.get('fillGaps') !== 'off' || flipping()) && !ps.classic() && !ps.gartic.handedIn()
     && ps.gartic.book() && ps.gartic.selectedTool() === 'fil' && ps.pen && ps.pen.mode() === 'draw' && !ps.pen.panning()
     && ps.gartic.onPaper(e.target) && ps.inject.ready();
 

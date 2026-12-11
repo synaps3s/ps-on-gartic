@@ -205,6 +205,17 @@
   .gk-levels.on { color: #ffffff; }
   .gk-levels:hover { background: rgba(216, 216, 216, .1); color: #ffffff; }
   .gk-extras { display: flex; flex-direction: column; gap: calc(var(--k) * 11px); padding: calc(var(--k) * 11px); }
+  /* Flip note's frames, in place of Layers (interface/flipnote-panel.js) */
+  .gk-flip { padding: calc(var(--k) * 8px); }
+  .gk-flip .flip-box { display: flex; flex-direction: column; gap: calc(var(--k) * 6px); }
+  .gk-flip .flip-title { font-family: var(--gk-black); font-size: calc(var(--k) * 12px); letter-spacing: .06em; text-transform: uppercase; text-align: center; color: var(--faint); }
+  .gk-flip .flip-nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: calc(var(--k) * 4px); }
+  .gk-flip .flip-edit, .gk-flip .flip-onion { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--k) * 4px); }
+  .gk-flip .flip-nav .gk-tool, .gk-flip .flip-edit .gk-tool, .gk-flip .flip-onion .gk-tool { width: auto; min-width: 0; height: calc(var(--k) * 30px); }
+  .gk-flip .flip-onion .gk-tool { height: calc(var(--k) * 24px); font-size: calc(var(--k) * 11px); color: #ffffff; }
+  .gk-flip .flip-play-button { height: calc(var(--k) * 32px); }
+  .gk-flip .flip-count { width: 3.8em; color: #ffffff; font-family: var(--gk-black); font-size: calc(var(--k) * 14px); }
+  .gk-flip .flip-small, .gk-flip .flip-each, .gk-flip .flip-sending { font-size: calc(var(--k) * 11px); line-height: 1.25; color: rgba(255, 255, 255, .8); text-align: center; }
   .gk-wide {
     display: flex; align-items: center; gap: calc(var(--k) * 6px); height: calc(var(--k) * 38px); padding: 0 calc(var(--k) * 7px);
     border: calc(var(--k) * 2px) solid var(--gk-tool-edge); box-shadow: 0 0 0 calc(var(--k) * 2px) var(--gk-tool-ring); border-radius: calc(var(--k) * 7px);

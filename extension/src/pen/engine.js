@@ -386,7 +386,7 @@
   // pieces stay there instead of going to Gartic. toLive(): the eraser or Gartic's bucket is about to work
   // on Gartic's paper.
   // capture: { target(), piece(layer, p, seq), preview(layer, p), group(layer, fromSeq, mark), drop(layer, n),
-  //            last(), undo(), redo(mark), forgetRedo(), toLive() }
+  //            last(), undo(), redo(mark), forgetRedo(), keepsEraser(layer), toLive(), sealed() }
   let capture = null;
   let into = null;      // waiting layer of the task running now
   let held = null;      // piece being kept: { tool, info, mods, look, pts }
@@ -394,6 +394,8 @@
   let usingTool = null; // borrowing()'s tool, ahead of Gartic's buttons
   const KEEPS = ['pen', 'lin', 'reb', 'ellb', 'rec', 'ell'];
   const wanted = () => (capture ? capture.target() : null);
+  // a flip note's frame keeps the eraser too
+  const keeps = (tool, layer) => KEEPS.includes(tool) || (tool === 'ers' && !!layer && capture.keepsEraser(layer));
 
   // Gartic's rounding and Shift (pages/_app module 953: G1, Q5)
   const onPaper = (info, [x, y]) => [Math.round((x - info.rect.left) / info.unit), Math.round((y - info.rect.top) / info.unit)];
@@ -418,15 +420,17 @@
   }
   function moveHeld(x, y) {
     let at = onPaper(held.info, [x, y]);
-    if (held.tool === 'pen') held.pts.push(at);
+    if (held.tool === 'pen' || held.tool === 'ers') held.pts.push(at);
     else held.pts[1] = held.mods && held.mods.shiftKey ? straight(held.tool, at, held.pts[0]) : at;
     capture.preview(into, heldPiece(held));
   }
-  // in Gartic's format: pen = first point then steps, shapes = two corners
+  // in Gartic's format: pen and eraser = first point then steps, shapes = two corners; the
+  // eraser's look is its width
   function heldPiece(h) {
     const id = G.TOOLS[h.tool].id;
-    if (h.tool !== 'pen') return [id, 0, h.look, ...h.pts[0], ...(h.pts[1] || [])];
-    const piece = [id, 0, h.look, ...h.pts[0]];
+    const line = h.tool === 'pen' || h.tool === 'ers';
+    if (!line) return [id, 0, h.look, ...h.pts[0], ...(h.pts[1] || [])];
+    const piece = [id, 0, h.tool === 'ers' ? h.look[1] * 2 : h.look, ...h.pts[0]];
     for (let i = 1; i < h.pts.length; i++) piece.push(h.pts[i][0] - h.pts[i - 1][0], h.pts[i][1] - h.pts[i - 1][1]);
     return piece;
   }
@@ -462,7 +466,7 @@
     tried = true;
     catchUpTurn();
     if (!live()) return false;
-    if (into && KEEPS.includes(usingTool || G.toolClass(G.selectedTool()) || 'pen')) return holdPiece(size, x, y, mods, ref);
+    if (into && keeps(usingTool || G.toolClass(G.selectedTool()) || 'pen', into)) return holdPiece(size, x, y, mods, ref);
     // trust the buttons over curSize
     const shown = garticSize();
     if (shown !== null) curSize = shown;
@@ -2457,7 +2461,7 @@
     const real = G.toolClass(G.selectedTool());
     if (wanted() && !borrowedTool && (real === 'ers' || real === 'fil')) capture.toLive();
     const to = wanted();
-    const keeping = !!to && (borrowedTool || KEEPS.includes(real));
+    const keeping = !!to && (borrowedTool || keeps(real, to));
 
     // plain lines (other tool, Alt, right button) queue behind ours while busy, and go to a waiting layer
     const plainLine = () => {
@@ -2821,6 +2825,7 @@
 
   function onRedo() {
     queueTask(async () => {
+      if (capture && capture.sealed && capture.sealed()) { capture.redo(drawnSeq); return; }
       if (redoOrder.pop() === 'wait') { capture.redo(drawnSeq); return; }
       // redo brings back the last undone piece first
       const want = redoGroups.length ? redoGroups.pop().reverse() : [null];
@@ -3135,19 +3140,20 @@
         } finally { resolve(n); }
       }, null, () => resolve(0)));
     },
-    // Gartic pieces [tool, id, look, ...] in paper units, sent in order as one undo; each() after every
-    // piece; resolves to the count sent (0 if the turn moved on first)
-    sendPieces(pieces, each = () => {}) {
+    // Gartic pieces [tool, id, look, ...] in paper units, sent in order as one undo, or a new one from
+    // each index in cuts; each() after every piece; resolves to the count sent (0 if the turn moved on first)
+    sendPieces(pieces, each = () => {}, cuts = []) {
       return new Promise((resolve) => queueLine(async () => {
-        let n = 0;
+        let n = 0, mark = 0, from = 0;
         try {
           if (curSize === null) curSize = sizeFromButtons() || 12;
           newAction();
-          const mark = sentMark();
+          mark = sentMark();
           await borrowing(async (use) => {
-            for (const pc of pieces) {
+            for (const [i, pc] of pieces.entries()) {
               const info = canvasInfo();
               if (!live() || !info) break;
+              if (cuts.includes(i) && n > from) { await recordGroup(mark, n - from); mark = sentMark(); from = n; }
               if (pc[0] === G.TOOLS.fil.id) {
                 if (injectPiece(pc) !== null) n++;
               } else {
@@ -3160,7 +3166,7 @@
               each();
             }
           });
-          await recordGroup(mark, n);
+          await recordGroup(mark, n - from);
         } finally { resolve(n); }
       }, null, () => resolve(0)));
     },

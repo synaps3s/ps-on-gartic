@@ -315,3 +315,23 @@ module.exports['undone before it went out: the piece and its undo both stay home
   t.eq(r.pieces, Array.from({ length: r.sentBefore }, (_, i) => i + 1), 'no piece goes out after its undo');
   t.eq(r.undos, Array.from({ length: r.sentBefore }, (_, i) => r.sentBefore - i), 'the undos go only for the pieces Gartic got');
 };
+
+// a line's start (d:1) and its whole (d:3) share an id: Play and the Flip note's timing count it once
+module.exports['this turn\'s pieces, sent and on their way, each once'] = async (t) => {
+  const g = t.page(await page());
+  const r = await g.ps(async () => {
+    const ws = mk('ws');
+    ws.send('40');
+    ws.hear('42[2,11,{"turnNum":0,"screen":5,"previous":null}]');
+    for (let i = 1; i <= 20; i++) ws.send(piece(0, i));
+    await sleep(100);
+    const gone = PsOnGartic.socket.mine(0).map((p) => p[1]);
+    ws.send(piece(0, gone[0], 3));
+    ws.send(piece(0, 30));
+    ws.send(piece(0, 30, 3));
+    const list = PsOnGartic.socket.ahead().map((p) => p[1]);
+    return { gone: gone.length, list };
+  });
+  t.ok(r.gone > 0 && r.gone < 20, 'some gone, some waiting: ' + r.gone);
+  t.eq(r.list, [...Array.from({ length: 20 }, (_, i) => i + 1), 30], 'each id once, in order');
+};

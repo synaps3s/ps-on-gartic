@@ -108,13 +108,14 @@
 
   // a drawing, replayed as in Gartic (component 6465): 1200 ms / speed for the whole
   // drawing; a pen, eraser or note line goes point by point, one unit each, any other piece
-  // appears at once and counts 100. Pieces before the last "clear" are there from the start.
+  // appears at once and counts 100. Pieces before the last 11 (where the new part of a drawing
+  // starts) are there from the start; a 12 is a white page like any other piece.
+  const units = (pc) => ([PEN, ERASER, NOTE].includes(pc[0]) ? Math.max(1, (pc.length - 3) / 2) : 100);
 
   function player(canvas, data, { width = 1516, background = null, speed = () => 1, onFrame = () => {}, onEnd = () => {} } = {}) {
-    const pieces = (data || []).filter((pc) => pc[0] !== 10);
+    const pieces = (data || []).filter((pc) => pc[0] !== NOTE);
     let from = 0;
-    for (let i = pieces.length - 1; i >= 0; i--) if (pieces[i][0] === 12) { from = i + 1; break; }
-    const units = (pc) => ([1, 2, 10].includes(pc[0]) ? Math.max(1, (pc.length - 3) / 2) : 100);
+    for (let i = pieces.length - 1; i >= 0; i--) if (pieces[i][0] === DOT_LESS) { from = i + 1; break; }
     const total = pieces.slice(from).reduce((n, pc) => n + units(pc), 0) || 1;
     const ctx = canvas.getContext('2d');
     const scale = canvas.width / width;
@@ -176,5 +177,5 @@
   }
 
 
-  ps.render = { draw, picture, isDrawing, player };
+  ps.render = { draw, picture, isDrawing, player, units };
 })();

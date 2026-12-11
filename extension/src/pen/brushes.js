@@ -79,6 +79,13 @@
     const core = ps.gartic.core();
     if (!c || !core || c.parentNode !== core) return;
     const under = !!ps.settings.get('sketchUnder') && !opaqueUnder();
+    // a flip note's frame is on a white sheet (features/flipnote.js): under it is over the sheet
+    const sheet = under && ps.flipnote && ps.flipnote.on() && document.getElementById('ps-flip-onion');
+    if (sheet && sheet.parentNode === core) {
+      c.style.zIndex = '2';
+      if (sheet.nextSibling !== c) core.insertBefore(c, sheet.nextSibling);
+      return;
+    }
     c.style.zIndex = under ? '0' : '';
     if (under && core.firstChild !== c) core.insertBefore(c, core.firstChild);
     else if (!under && core.firstChild === c) core.appendChild(c);
@@ -789,6 +796,7 @@
   // wiped by hand: one undo brings it back; at a new turn it's gone for good
   const wipe = () => { const before = sketch; if (!before.length) return; sketch = []; showSketch(true); ps.emit('sketch', { before }); };
   ps.on('settings', (k) => { if (['sketchShown', 'sketchOpacity', 'sketchColour', 'sketchUnder', '*'].includes(k)) showSketch(true); });
+  ps.on('flipnote', () => showSketch(true));
   ps.on('turn', () => { sketch = []; sketchLine = null; showSketch(true); ps.emit('sketch'); });
 
   // a stroke of any brush on a canvas of its own (the brush window's pad), w x h paper units
