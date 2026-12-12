@@ -480,27 +480,30 @@
     p.tools.replaceChildren(...list.filter(Boolean));
   }
 
-  // the whole palette in its box, no scrolling: as many columns as it takes, small swatches close together
+  // the whole palette in its box, no scrolling: as many columns as it takes, small swatches close
+  // together. The drawing's own colours over it take the same columns and count in the height
   function fitSwatches() {
-    const n = p.swatches.children.length;
+    const n = p.swatches.children.length, m = p.marks.classList.contains('hidden') ? 0 : p.marks.children.length;
     if (!n || !on() || !p.left.clientHeight) return;
-    const gap = Math.max(2, Math.round(3 * k)), pad = 3 * k;
+    const gap = Math.max(1, Math.round(1.5 * k)), pad = 3 * k;
     const w = p.swatches.clientWidth - pad * 2;
-    // the column's height, less the view box under it and the rest of this box
-    const other = p.colours.offsetHeight - p.swatches.offsetHeight;
-    const room = p.left.clientHeight - p.view.offsetHeight - 22 * k - other - pad * 2;
+    // the column's height, less the view box under it and the rest of this box (the grids' padding
+    // is taken back by their margins)
+    const other = p.colours.offsetHeight - p.swatches.offsetHeight - (m ? p.marks.offsetHeight : 0);
+    const room = p.left.clientHeight - p.view.offsetHeight - 22 * k - other - pad * 2 - (m ? pad * 2 : 0);
+    const tall = (rows, size) => (rows ? rows * size + (rows - 1) * gap : 0);
     let cols = 5, size = 0;
     for (; cols <= 12; cols++) {
       size = Math.floor((w - gap * (cols - 1)) / cols);
-      const rows = Math.ceil(n / cols);
-      if (rows * size + (rows - 1) * gap <= room) break;
+      if (tall(Math.ceil(n / cols), size) + tall(Math.ceil(m / cols), size) <= room) break;
     }
     cols = Math.min(cols, 12);
     const st = p.colours.style;
     st.setProperty('--sw-cols', cols);
     st.setProperty('--sw', size + 'px');
     st.setProperty('--sw-gap', gap + 'px');
-    st.setProperty('--sw-room', Math.max(size, room) + 'px');
+    // border-box: the room plus the grid's own padding
+    st.setProperty('--sw-room', (Math.max(size, room - tall(Math.ceil(m / cols), size)) + pad * 2) + 'px');
   }
 
   function update() {

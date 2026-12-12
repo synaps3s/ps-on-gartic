@@ -44,6 +44,25 @@ module.exports = {
     t.eq([l.tools, l.colours], ['left', 'right'], 'the other way round');
   },
 
+  'Compact: a big palette fits the column, swatches close together, the panel\'s button still in sight': async (t) => {
+    for (const [width, height] of [[1600, 900], [1280, 720]]) {
+      const g = t.page(await open({ width, height, storage: settings({ compact: true, panelsOpen: false }) }));
+      for (const c of ['#112233', '#445566', '#778899', '#AA0000']) { await g.ps((x) => PsOnGartic.controls.setColour(x), c); await g.page.waitForTimeout(80); }
+      await g.ps(() => PsOnGartic.palettes.create(null, { c: Array.from({ length: PsOnGartic.palettes.MAX }, (_, i) => '#' + (0x101010 + i * 0x030507).toString(16).slice(-6)) }));
+      await g.page.waitForTimeout(600);
+      const r = await g.ps(() => {
+        const col = document.querySelector('ps-on-gartic').shadowRoot.querySelector('aside.colours');
+        const box = col.querySelector('.cc-swatches:not(.recent)'), more = col.querySelector('.cc-more').getBoundingClientRect();
+        const sw = [...col.querySelectorAll('.swatch')].map((x) => x.getBoundingClientRect());
+        return { n: box.children.length, scroll: box.scrollHeight - box.clientHeight, low: Math.round(Math.max(...sw.map((x) => x.bottom))), more: Math.round(more.top), moreEnd: Math.round(more.bottom), H: innerHeight,
+          gap: Math.round(sw[1].left - sw[0].right) };
+      });
+      t.ok(r.n === 64 && r.scroll <= 1, width + 'x' + height + ': all ' + r.n + ' without scrolling (' + r.scroll + ')');
+      t.ok(r.low < r.more && r.moreEnd <= r.H, 'every swatch over the panel\'s button, the button on screen ' + JSON.stringify(r));
+      t.ok(r.gap <= 3, 'close together: ' + r.gap + 'px apart');
+    }
+  },
+
   'Settings › Layout: Normal and Compact cards': async (t) => {
     const g = t.page(await open({ storage: settings({ language: 'en' }) }));
     await g.ps(() => PsOnGartic.settingsWindow.open('layout'));

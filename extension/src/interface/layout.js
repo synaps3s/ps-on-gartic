@@ -117,6 +117,7 @@
     // Compact: the colour column stands in for the closed side panel
     show(parts.colours, compact && !s.get('panelsOpen'));
     show(parts.sideTab, !compact && !s.get('panelsOpen'));
+    ps.colourColumn.fit();
 
     if (s.get('toolsOpen')) ps.toolsPanel.fit();
     const toolsW = s.get('toolsOpen') ? parts.tools.offsetWidth : TAB;

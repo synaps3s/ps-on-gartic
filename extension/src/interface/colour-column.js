@@ -29,6 +29,28 @@
     return column;
   }
 
+  // the whole palette in sight, the recent ones under it: as many columns as it takes, swatches
+  // close together. The palette's box takes the column's height that's left (styles.js)
+  function fit() {
+    if (!column || column.classList.contains('hidden')) return;
+    const n = swatches.children.length, r = recent.classList.contains('hidden') ? 0 : recent.children.length;
+    if (!n || !swatches.clientHeight) return;
+    const gap = 2, pad = 3;
+    const big = Math.round(32 * (parseFloat(getComputedStyle(column).getPropertyValue('--s')) || 1));
+    const w = swatches.clientWidth - pad * 2;
+    const room = swatches.clientHeight - pad * 2 + (r ? recent.offsetHeight - pad * 2 : 0);
+    const tall = (rows, size) => (rows ? rows * size + (rows - 1) * gap : 0);
+    let cols = 2, size = 0;
+    for (; cols <= 6; cols++) {
+      size = Math.min(big, Math.floor((w - gap * (cols - 1)) / cols));
+      if (tall(Math.ceil(n / cols), size) + tall(Math.ceil(r / cols), size) <= room) break;
+    }
+    cols = Math.min(cols, 6);
+    column.style.setProperty('--cc-cols', cols);
+    column.style.setProperty('--cc-sw', size + 'px');
+    column.style.setProperty('--cc-gap', gap + 'px');
+  }
+
   function update() {
     if (!column) return;
     const side = ps.sides().side;
@@ -38,16 +60,18 @@
     chip.style.background = colour;
     custom.value = /^#[0-9a-f]{6}$/i.test(colour) ? colour.toLowerCase() : '#000000';
     const list = ps.palettes.current(ps.sidePanel.FALLBACK).c;
-    if (list.join() !== paletteKey) { paletteKey = list.join(); swatches.replaceChildren(...list.map(swatch)); }
     const last = s.get('recentColours').slice(0, 6);
+    const changed = list.join() !== paletteKey || last.join() !== recentKey;
+    if (list.join() !== paletteKey) { paletteKey = list.join(); swatches.replaceChildren(...list.map(swatch)); }
     if (last.join() !== recentKey) { recentKey = last.join(); recent.replaceChildren(...last.map(swatch)); }
     recent.classList.toggle('hidden', !last.length);
     recent.previousElementSibling.classList.toggle('hidden', !last.length);
+    if (changed) fit();
     for (const b of column.querySelectorAll('.swatch')) b.classList.toggle('on', b.dataset.colour.toLowerCase() === colour.toLowerCase());
   }
 
   ps.on('gartic-changed', update);
   ps.on('settings', (k) => { if (['recentColours', 'layout', 'compact', 'palette', 'customPalettes', 'theme', 'size', '*'].includes(k)) update(); });
 
-  ps.colourColumn = { build, update, width: () => (column ? column.offsetWidth : 0) };
+  ps.colourColumn = { build, update, fit, width: () => (column ? column.offsetWidth : 0) };
 })();

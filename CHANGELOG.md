@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1 (2026-12-12)
+
+- X swaps your colour with the one before, as in Photoshop, in Studio and in the Gartic look; again, and you're back. Q still does the same. Redo is Ctrl + Shift + Z and the arrow under the paper; with Keys for colours off, X is Gartic's redo again. A colour Gartic set by itself, at a new turn, is the one X comes back to
+- Big palettes stay in sight. In the Gartic look the swatches sit closer together and the drawing's own colours count in the room, so the palette no longer runs down over the view's buttons. In Compact the colour column fits every swatch, in more columns when there are many, with the recent ones under them and the panel's button at the bottom: a big palette used to run off the screen
+
 ## 1.5.0 (2026-12-11)
 
 - Flip note, a new tool (K), for a little film in Masterpiece: you draw frames on your screen, with the one before faint under the one you're on (off, 25% or 50%), and move between them with the buttons or , and . (as printed on the key). New, Copy and Delete, which asks first when the frame has something drawn. Play shows the film on your screen as it will look at 0.1

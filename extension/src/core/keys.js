@@ -7,7 +7,7 @@
   const s = ps.settings;
 
   const DEFAULTS = { pen: 'B', ers: 'E', lin: 'L', curve: 'P', rect: 'R', ellipse: 'O', fil: 'F', lasso: 'A', gradient: 'D', shapes: 'T', dropper: 'I', shift: 'V', select: 'M', symmetry: 'S', light: 'G', flipnote: 'K' };
-  // undo and redo, for Gartic and for the pen; Q swaps colours
+  // Z undo, for Gartic and for the pen; X (as in Photoshop) and Q swap colours
   const RESERVED = ['Z', 'X', 'Q'];
 
   let capture = null;
@@ -94,13 +94,17 @@
     if (!e.repeat) ps.toolsPanel.run(id);
   }, true);
 
-  // colours: Q the one before (again: back), Shift + 1-8 the recent ones, [ and ] along the palette
+  // colours: X or Q the one before (again: back), Shift + 1-8 the recent ones, [ and ] along the
+  // palette. Off in the settings, X is Gartic's redo again (Ctrl + Shift + Z is, either way)
   function colourKey(e) {
     const now = ps.controls.colour().toUpperCase();
     const recent = s.get('recentColours') || [];
     let to = null;
-    if (e.code === 'KeyQ' && !e.shiftKey) to = recent.find((c) => c !== now) || null;
-    else if (e.shiftKey && /^Digit[1-8]$/.test(e.code)) to = recent[+e.code.slice(5) - 1] || null;
+    if (e.code === 'KeyX' || (e.code === 'KeyQ' && !e.shiftKey)) {
+      to = recent.find((c) => c !== now) || null;
+      // a colour that came from Gartic (a new turn, its dropper) is the one to come back to
+      if (to && !e.repeat && recent[0] !== now) s.set('recentColours', [now, ...recent.filter((c) => c !== now)].slice(0, 8));
+    } else if (e.shiftKey && /^Digit[1-8]$/.test(e.code)) to = recent[+e.code.slice(5) - 1] || null;
     else if (!e.shiftKey && (e.code === 'BracketLeft' || e.code === 'BracketRight')) {
       const list = ps.palettes.current(ps.sidePanel ? ps.sidePanel.FALLBACK : []).c.map((c) => c.toUpperCase());
       if (!list.length) return true;

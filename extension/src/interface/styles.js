@@ -487,7 +487,10 @@ window.PsOnGartic.styles = {
     .colours.at-right { right: var(--room-r, 0px); border-left: 1px solid var(--line); }
     .cc-head { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
     .cc-now { width: calc(var(--s) * 68px); height: calc(var(--s) * 30px); border: 0; padding: 0; border-radius: var(--r-tool, 6px); box-shadow: 0 0 0 1px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.18); }
-    .cc-swatches { display: grid; grid-template-columns: repeat(2, calc(var(--s) * 32px)); gap: 4px; flex: none; padding: 3px; }
+    .cc-swatches { display: grid; grid-template-columns: repeat(var(--cc-cols, 2), var(--cc-sw, calc(var(--s) * 32px))); gap: var(--cc-gap, 4px);
+      justify-content: center; align-content: start; width: calc(100% - 12px); flex: none; padding: 3px; }
+    /* the palette takes the height that's left: colour-column.js fits every swatch in it */
+    .cc-swatches:not(.recent) { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--soft) transparent; }
     .cc-swatches .swatch { width: 100%; }
     .colours hr { width: calc(var(--s) * 60px); border: 0; height: 1px; background: var(--soft); margin: 2px 0; flex: none; }
     .cc-more { margin-top: auto; flex: none; }
