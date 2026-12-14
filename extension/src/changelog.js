@@ -2,6 +2,19 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.5.2',
+    date: '2026-12-14',
+    changes: [
+      'In the Gartic look, Save the album is in the bar under Gartic\'s own album, next to This game: the video and the GIF of the album were only in the Studio album',
+      'Exquisite corpse: Save the album has the joined drawings too, one tall PNG with each drawing under the one before, as Gartic joins them; someone who drew nothing keeps a blank band. In the Studio album the joined drawings can be saved and copied like a page',
+      'This game keeps your drawing whole in the games where you go on from the drawing before (Co-op, Missing piece, Exquisite corpse): the part you got was missing and only your lines were there. In the games on a background, the background is under it',
+      'Masterpiece: waiting layers no longer go out when another player is done. Only the host\'s Done starts the clock, 37.5 seconds, and that\'s when they go',
+      'The Studio album\'s replay, its video and its GIF go as Gartic\'s: a shape or a bucket shows as soon as the piece before is done, notes in Animation games are there in red over everything, and on a background the eraser uncovers it',
+      'The Studio lobby no longer writes the length of the game in Gartic\'s words ("about NON DEFINITA" in Italian) with the speeds that have none: Dynamic, Infinite and Host\'s decision',
+      'Save the album\'s window no longer shows a stray "null" under the choices',
+    ],
+  },
+  {
     version: '1.5.1',
     date: '2026-12-12',
     changes: [

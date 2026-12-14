@@ -391,7 +391,7 @@ module.exports['the strip\'s pictures are made once per page, not again when the
 };
 
 // gartic/render.js player as Gartic's (book page, component 6465): it starts after the last 11
-module.exports['the replay as Gartic\'s: what comes before the last 11 is there at once, a 12 is a white page that takes its turn'] = async (t) => {
+module.exports['the replay as Gartic\'s: what comes before the last 11 is there at once, a 12 is a white page that comes once the piece before is done'] = async (t) => {
   const g = t.page(await open());
   const r = await g.ps(() => {
     const line = (y) => { const p = [1, 0, ['#000000', 12, 10], 100, y]; for (let i = 0; i < 20; i++) p.push(20, 0); return p; };
@@ -400,7 +400,8 @@ module.exports['the replay as Gartic\'s: what comes before the last 11 is there 
     const c1 = document.createElement('canvas'); c1.width = 1516; c1.height = 848;
     PsOnGartic.render.player(c1, [A, [11, 0], B]);
     const c2 = document.createElement('canvas'); c2.width = 1516; c2.height = 848;
-    // 142 units in 1.2 s: A is drawn by 180 ms, the white page comes at 1020 ms
+    // 142 units in 1.2 s, a step more for each line: A is drawn by about 190 ms, then the white
+    // page comes at once and stays its 100 units, to about 1030 ms
     PsOnGartic.render.player(c2, [A, [12, 0], B]).play();
     window.__c2 = c2;
     const units = PsOnGartic.render.units;
@@ -410,7 +411,7 @@ module.exports['the replay as Gartic\'s: what comes before the last 11 is there 
   r.clear = await g.ps(() => window.__c2.getContext('2d').getImageData(150, 100, 1, 1).data[0]);
   t.eq(r.before, 0, 'before the 11: there at once');
   t.eq(r.after, 255, 'after it: still to come');
-  t.eq(r.clear, 0, 'a 12 is no marker: halfway, the line before it drawn and the page still to come');
+  t.eq(r.clear, 255, 'a 12 is no marker: halfway, the white page is on the line before it');
   t.eq([r.u12, r.uA], [100, 21], 'units: 100 for a white page, a point a step for a line');
 };
 
@@ -443,4 +444,46 @@ module.exports['a flip note page plays at 0.1 by itself; the next drawing at the
   await g.page.click('.al-strip button.al-tile >> nth=0');
   await g.page.waitForTimeout(400);
   t.eq(await on(), '1', 'picked on its page: yours');
+};
+
+// Exquisite corpse on our album: the joined drawings saved and copied like a page
+module.exports['joined drawings on our album: Save takes the tall picture'] = async (t) => {
+  const g = t.page(await open());
+  await book(g, { configs: { first: 3, keep: 4 } });
+  await g.ps((line) => {
+    Object.assign(__data, { bookNum: 0, bookAutomatic: true, bookAuthor: { id: 1, nick: 'sad' } });
+    [0, 1, 2].forEach((id) => __page({ id, user: { id: id + 1, nick: 'p' + id, avatar: 3 }, type: 1, active: true, data: [line] }));
+    __page({ id: 3, type: 10, active: true, data: [] });
+    __page({});
+  }, LINE);
+  await g.page.waitForTimeout(900);
+  await g.page.click('.al-strip .al-tile.extra:has-text("Joined")');
+  await g.page.waitForTimeout(500);
+  t.ok(await g.page.locator('.al-joined img').isVisible(), 'the joined drawings on the desk');
+  t.ok(await g.page.locator('.al-opts .btn:has-text("Save")').first().isEnabled(), 'Save is on');
+  const [download] = await Promise.all([g.page.waitForEvent('download'), g.page.locator('.al-opts .btn:has-text("Save")').first().click()]);
+  t.ok(/album-joined\.png$/.test(download.suggestedFilename()), 'saved as ' + download.suggestedFilename());
+  const png = require('fs').readFileSync(await download.path());
+  t.eq([png.readUInt32BE(16), png.readUInt32BE(20)], [1516, 64 + 3 * 784], 'the tall picture');
+};
+
+// notes (Animation games) are in Gartic's album replay, red and over everything; on a background
+// the eraser uncovers it (book page, eraserAlpha)
+module.exports['the replay as Gartic\'s: notes in red on top, the eraser shows the background'] = async (t) => {
+  const g = t.page(await open());
+  const r = await g.ps(() => {
+    const line = (tool, style, y, n = 20) => { const p = [tool, 0, style, 100, y]; for (let i = 0; i < n; i++) p.push(20, 0); return p; };
+    const at = (c, x, y) => [...c.getContext('2d').getImageData(x, y, 1, 1).data].slice(0, 3);
+    const c1 = document.createElement('canvas'); c1.width = 1516; c1.height = 848;
+    // the note first, a black block over it after
+    PsOnGartic.render.player(c1, [line(10, null, 300), [6, 1, ['#000000', 4, 10], 0, 200, 1516, 400]]).end();
+    const c2 = document.createElement('canvas'); c2.width = 1516; c2.height = 848;
+    const green = [[8, 1, ['#11B03C', 10], 0, 0, 1516, 848, 0]];
+    PsOnGartic.render.player(c2, [[6, 1, ['#0050CD', 4, 10], 0, 0, 1516, 848], line(2, 60, 500)], { background: green }).end();
+    return { note: at(c1, 200, 300), block: at(c1, 200, 250), erased: at(c2, 200, 500), kept: at(c2, 200, 200) };
+  });
+  t.eq(r.note, [204, 0, 83], 'the note, red, over the block drawn after it');
+  t.eq(r.block, [0, 0, 0], 'the block');
+  t.eq(r.erased, [17, 176, 60], 'erased: the background shows');
+  t.eq(r.kept, [0, 80, 205], 'the drawing elsewhere');
 };

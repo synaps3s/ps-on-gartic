@@ -85,20 +85,26 @@
     const screen = ps.gartic.screen();
     const all = ps.keep.all();
     const now = screen === 'write' ? ps.keep.now() : null;
-    const show = (screen === 'write' && !!now && !(ps.turnScreen && ps.turnScreen.on())) || (screen === 'book' && all.length > 0 && !(ps.albumScreen && ps.albumScreen.on()));
+    // Gartic's own album (the Gartic look): video, GIF, joined drawings from here
+    const book = screen === 'book' && !(ps.albumScreen && ps.albumScreen.on());
+    const show = (screen === 'write' && !!now && !(ps.turnScreen && ps.turnScreen.on())) || book;
     bar.classList.toggle('hidden', !show);
     if (!show) return;
+    const album = book && ps.albumMovie ? ps.albumMovie.album() : null;
     const copied = el('span', { class: 'muted' });
     // replaceChildren writes a null as the word "null"
     bar.replaceChildren(...[
+      book ? el('button', { class: 'btn', disabled: !(album && album.pages.length), title: ps.t('album.saveAlbum.note'), onclick: () => ps.albumMovie.open() }, icon('save'), ps.t('album.saveAlbum')) : null,
       now ? el('button', { class: 'btn', onclick: () => ps.keep.save(now) }, icon('save'), ps.t('keep.saveThis')) : null,
       now ? el('button', { class: 'btn', onclick: async () => { copied.textContent = (await ps.keep.copy(now)) ? ps.t('keep.copied') : ''; } }, icon('copy'), ps.t('keep.copy')) : null,
       now ? copied : null,
-      el('button', { class: 'btn', onclick: open }, icon('album'), ps.t('keep.button', { n: all.length }))].filter(Boolean));
+      all.length || !book ? el('button', { class: 'btn', onclick: open }, icon('album'), ps.t('keep.button', { n: all.length })) : null].filter(Boolean));
   }
 
   ps.on('kept', update);
   ps.on('screen', update);
+  // text pages too: Save the album is on as soon as there's a page
+  ps.on('album-page', () => setTimeout(update, 400));
 
   // This game as a panel section (album, sentence, describe, scores): thumbnails, save, copy, save all
   // filter: which kept drawings to show (streamer mode hides album pages not on stream yet)

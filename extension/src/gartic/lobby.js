@@ -283,8 +283,13 @@
     },
 
     // "Estimated duration: 8 minutes" -> "8 minutes" (Custom tab only)
-    // Gartic writes "undefined" when the time is Infinite
-    time: () => { const t = text($('.lobby .estimatedTime p')); const v = t.includes(':') ? t.split(':').pop().trim() : t; return /undefined|nan/i.test(v) ? '' : v; },
+    // speeds 4, 6 and 7 have none: Gartic writes its "undefined" there, "NON DEFINITA" in Italian
+    time: () => {
+      const c = config();
+      if (c && [4, 6, 7].includes(+c.speed)) return '';
+      const t = text($('.lobby .estimatedTime p')); const v = t.includes(':') ? t.split(':').pop().trim() : t;
+      return /undefined|nan/i.test(v) ? '' : v;
+    },
     waiting: () => text($('.lobby .waiting')),
 
     // .actions: Invite, QR (not always there), Start

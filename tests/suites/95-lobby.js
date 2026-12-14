@@ -28,7 +28,7 @@ const fakeLobby = (o = {}) => {
       [13, '6 TURNS'], [14, '7 TURNS'], [15, '8 TURNS'], [16, '9 TURNS'], [8, '10 TURNS'], [18, '15 TURNS'], [9, '20 TURNS'], [19, '30 TURNS']],
     keep: [[1, 'ALL DRAWINGS'], [2, 'DISABLED'], [3, 'ONLY THE PREVIOUS DRAWING'], [4, 'CONNECTED BY THE TOP']],
     score: [[1, 'ON'], [2, 'OFF']], visible: [[1, 'OFF'], [2, 'ON']], animate: [[1, 'ON'], [2, 'OFF']],
-    shape: [[1, 'NORMAL'], [2, 'WIDE'], [3, 'SQUARE']], mod: [[1, 'ON'], [2, 'OFF']],
+    shape: [[1, 'STANDARD'], [2, 'SQUARE'], [3, 'PHOTO']], mod: [[1, 'ON'], [2, 'OFF']],
   };
   const RADIO = { score: 'score', visible: 'visibility', animate: 'animate', mod: 'moderation' };
   const optionsOf = (key, n) => (o.real ? REAL[key] : Array.from({ length: n }, (_, k) => [k + 1, 'CHOICE ' + (k + 1)]));
@@ -374,6 +374,22 @@ module.exports = {
       return [none, PsOnGartic.lobby.time()];
     });
     t.eq(res, ['', '12 minutes'], 'nothing for Infinite, the minutes otherwise');
+  },
+
+  'the length of the game: none with speeds 4, 6 and 7, in any language': async (t) => {
+    const g = t.page(await open());
+    await g.ps((s) => new Function('return ' + s)()({ real: true }), fakeLobby.toString());
+    const res = await g.ps(() => {
+      const store = () => PsOnGartic.lobby.propsOf(document.querySelector('.lobby'), (x) => x.value && x.value.data && x.value.data.configs, 80).value;
+      const say = (s) => { document.querySelector('.lobby .estimatedTime p').textContent = s; };
+      const out = [];
+      for (const speed of [4, 6, 7]) { store().setConfig({ tab: 2, speed }); say('DURATA STIMATA: NON DEFINITA'); out.push(PsOnGartic.lobby.time()); }
+      store().setConfig({ speed: 2 });
+      say('DURATA STIMATA: 12 MINUTI');
+      out.push(PsOnGartic.lobby.time());
+      return out;
+    });
+    t.eq(res, ['', '', '', '12 minuti'], 'nothing for Dynamic, Infinite and Host decides, the minutes otherwise');
   },
 };
 

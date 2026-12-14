@@ -103,3 +103,55 @@ module.exports['a GIF is made a frame at a time: the frames aren\'t all held in 
   t.ok(r.alive <= 4, 'only the frames being compared are still held: ' + r.alive);
   t.ok(await g.ps(() => __done > 1000), 'and the GIF is made');
 };
+
+// the Gartic look keeps Gartic's own album: Save the album sits in the bar under it
+module.exports['the Gartic look: Save the album under Gartic\'s own album'] = async (t) => {
+  const g = t.page(await open({ storage: { 'ps-on-gartic:settings': JSON.stringify({ look: 'gartic', lookChosen: true }) } }));
+  await album(g, true);
+  await g.ps(() => { PsOnGartic.gartic.screen = () => 'book'; PsOnGartic.gallery.update(); });
+  await g.page.waitForTimeout(300);
+  t.eq(await g.ps(() => PsOnGartic.albumScreen.on()), false, 'Gartic\'s album, not ours');
+  await g.page.click('.keeper button:has-text("Save the album")');
+  await g.page.waitForTimeout(300);
+  t.eq(await g.page.locator('.window .movie-choice').count(), 3, 'video, GIF and Gartic\'s file');
+  t.ok(!/\bnull\b/.test(await g.page.locator('.window').innerText()), 'no stray "null" in the window');
+};
+
+// Exquisite corpse: the drawings joined in one tall picture, whatever Gartic's own button does
+const JOINED = [
+  [[8, 1, ['#FF0013', 10], 0, 0, 1516, 848, 0]],
+  [[1, 1, ['#0050CD', 20, 10], 300, 400, 400, 0]],
+  [[1, 1, ['#11B03C', 20, 10], 300, 400, 400, 0]],
+];
+module.exports['joined drawings: Save the album makes the tall picture, each over the strip of the one before'] = async (t) => {
+  const g = t.page(await open());
+  await g.ps((a) => new Function('return ' + a[0])()(a[1]), [require('./97-album').fakeBook.toString(), { configs: { first: 3, keep: 4 } }]);
+  await g.page.waitForTimeout(700);
+  await g.ps((pages) => {
+    Object.assign(__data, { bookNum: 0, bookAutomatic: true, bookAuthor: { id: 1, nick: 'sad' } });
+    pages.forEach((data, id) => __page({ id, user: { id: id + 1, nick: 'p' + id, avatar: 3 }, type: 1, active: true, data }));
+    // someone who drew nothing: a blank band, the others where they belong
+    __page({ id: 3, user: { id: 4, nick: 'p3', avatar: 3 }, type: 1, active: true, data: [] });
+    __page({ id: 4, type: 10, active: true, data: [] });
+    __page({});
+  }, JOINED);
+  await g.page.waitForTimeout(800);
+  const r = await g.ps(() => {
+    const a = PsOnGartic.albumMovie.album();
+    const c = PsOnGartic.render.joined(a.joined, { width: a.width });
+    const at = (x, y) => [...c.getContext('2d').getImageData(x, y, 1, 1).data].slice(0, 3);
+    return { n: a.joined.length, w: c.width, h: c.height, strip: at(100, 784 + 30), second: at(500, 784 + 400), third: at(500, 2 * 784 + 400), blank: at(1400, 784 + 300) };
+  });
+  t.eq([r.n, r.w, r.h], [4, 1516, 64 + 4 * 784], 'four drawings, the last one blank, 1516 x 3200');
+  t.eq(r.strip, [255, 0, 19], 'the first one\'s bottom strip shows through the second\'s top');
+  t.eq(r.second, [0, 80, 205], 'the second in its place');
+  t.eq(r.third, [17, 176, 60], 'the third in its place');
+  t.eq(r.blank, [255, 255, 255], 'white where nobody drew');
+  await g.page.click('.al-opts .btn:has-text("Save the album")');
+  await g.page.waitForTimeout(300);
+  t.eq(await g.page.locator('.window .movie-choice').count(), 4, 'video, GIF, joined drawings, Gartic\'s file');
+  const [download] = await Promise.all([g.page.waitForEvent('download'), g.page.click('.window .movie-choice:has-text("Joined drawings")')]);
+  t.ok(/^gartic-album-1-\d+-joined\.png$/.test(download.suggestedFilename()), 'saved as ' + download.suggestedFilename());
+  const png = require('fs').readFileSync(await download.path());
+  t.eq([png.readUInt32BE(16), png.readUInt32BE(20)], [1516, 3200], 'the PNG, full size');
+};

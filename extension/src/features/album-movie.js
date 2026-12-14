@@ -21,12 +21,15 @@
       .map((x) => ({
         text: x.type === T.text ? ps.words.cover(x.data).text : null,
         pieces: x.type === T.drawing ? x.data : null,
+        bg: x.type === T.drawing ? (Array.isArray(x.bg) ? x.bg : st.onBackground && ps.render.isDrawing(st.background) ? st.background : null) : null,
         nick: ps.words.nick((x.user && x.user.nick) || ''),
         avatar: avatar(x.user),
       }));
     // a drawing says what it had to be: the sentence before it
     pages.forEach((p, i) => { if (p.pieces && i > 0 && pages[i - 1].text) p.prompt = pages[i - 1].text; });
-    return { pages, width: st.width || 1516, ended: st.ended, book: st.bookNum };
+    // Exquisite corpse: the drawings joined, as on Gartic's last page; an empty one keeps its place
+    const joined = st.joined ? st.pages.filter((x) => x.type === T.drawing && x.active !== false && !x.block && Array.isArray(x.data)).slice(st.onBackground ? 1 : 0).map((x) => x.data) : null;
+    return { pages, joined, width: st.width || 1516, ended: st.ended, book: st.bookNum };
   }
 
   // seconds each page takes, and where it starts
@@ -46,43 +49,13 @@
     img.src = src;
   });
 
-  // a drawing replayed up to t (0-1), as Gartic's album does: pen lines grow, other pieces appear
-  function replayer(pieces, width, scale) {
-    const list = pieces.filter((pc) => pc[0] !== 10);
-    let from = 0;
-    for (let i = list.length - 1; i >= 0; i--) if (list[i][0] === 11) { from = i + 1; break; }
-    const units = ps.render.units;
-    const total = list.slice(from).reduce((n, pc) => n + units(pc), 0) || 1;
-    const done = document.createElement('canvas');
-    done.width = Math.round(width * scale);
-    done.height = Math.round(848 * scale);
-    const dctx = done.getContext('2d');
-    let drawn = -1;
+  // a drawing replayed up to t (0-1), as Gartic's album does (gartic/render.js)
+  function replayer(pieces, width, scale, background) {
     const view = document.createElement('canvas');
-    view.width = done.width; view.height = done.height;
-    const vctx = view.getContext('2d');
-    function reset() {
-      dctx.setTransform(1, 0, 0, 1, 0, 0);
-      dctx.fillStyle = '#fff';
-      dctx.fillRect(0, 0, done.width, done.height);
-      ps.render.draw(dctx, list.slice(0, from), scale, { width });
-      drawn = from;
-    }
-    return (t) => {
-      if (drawn < 0) reset();
-      let left = Math.max(0, Math.min(1, t)) * total, j = from, partial = null;
-      for (; j < list.length; j++) {
-        const u = units(list[j]);
-        if (left < u) { if ([1, 2].includes(list[j][0])) partial = list[j].slice(0, 3 + (Math.floor(left) + 1) * 2); break; }
-        left -= u;
-      }
-      if (j < drawn) reset();
-      if (j > drawn) { ps.render.draw(dctx, list.slice(drawn, j), scale, { width }); drawn = j; }
-      vctx.setTransform(1, 0, 0, 1, 0, 0);
-      vctx.drawImage(done, 0, 0);
-      if (partial) ps.render.draw(vctx, [partial], scale, { width });
-      return view;
-    };
+    view.width = Math.round(width * scale);
+    view.height = Math.round(848 * scale);
+    const r = ps.render.replayer(view, pieces, { width, background });
+    return (t) => { r.paint(t); return view; };
   }
 
   function rounded(ctx, x, y, w, h, r) {
@@ -177,7 +150,7 @@
         const pad = 14 * k;
         const fit = Math.min((card.w - pad * 2) / data.width, (card.h - pad * 2) / 848);
         // pages come in order: only the one on show keeps its canvases
-        if (!players.has(p)) { players.clear(); players.set(p, replayer(p.pieces, data.width, fit)); }
+        if (!players.has(p)) { players.clear(); players.set(p, replayer(p.pieces, data.width, fit, p.bg)); }
         const view = players.get(p)(t / DRAW_S);
         ctx.drawImage(view, card.x + (card.w - view.width) / 2, card.y + (card.h - view.height) / 2);
       } else {
@@ -468,6 +441,13 @@
       busy = false;
       ps.windows.refresh();
     };
+    const saveJoined = () => ps.render.joined(data.joined, { width: data.width }).toBlob((blob) => {
+      if (!blob) { state = { text: ps.t('movie.failed'), pct: 0 }; ps.windows.refresh(); return; }
+      download(blob, name + '-joined.png');
+      state = { text: ps.t('movie.saved', { size: (blob.size / 1048576).toFixed(1) }), pct: 1 };
+      ps.log.info('movie', 'Joined drawings saved, ' + data.joined.length + ' drawings');
+      ps.windows.refresh();
+    }, 'image/png');
     let bar = null;
     ps.windows.show({
       title: ps.t('movie.title'), iconName: 'album', onClose: () => {},
@@ -478,6 +458,8 @@
           el('div', { class: 'movie-choices' },
             el('button', { class: 'theme-card movie-choice', disabled: busy, onclick: make('video') }, icon('play'), el('span', null, ps.t('movie.video'), el('small', null, ps.t('movie.video.note')))),
             el('button', { class: 'theme-card movie-choice', disabled: busy, onclick: make('gif') }, icon('picture'), el('span', null, ps.t('movie.gif'), el('small', null, ps.t('movie.gif.note')))),
+            data.joined && data.joined.some(ps.render.isDrawing) ? el('button', { class: 'theme-card movie-choice', disabled: busy, onclick: saveJoined }, icon('album'),
+              el('span', null, ps.t('movie.joined'), el('small', null, ps.t('movie.joined.note')))) : null,
             el('button', { class: 'theme-card movie-choice', disabled: busy || !data.ended, onclick: () => { ps.windows.close(); ps.book.download(); } }, icon('save'),
               el('span', null, ps.t('movie.gartic'), el('small', null, ps.t(data.ended ? 'movie.gartic.note' : 'movie.gartic.end'))))),
           state.text ? el('div', { class: 'movie-state' }, el('span', { class: 'al-progress' }, bar), el('small', null, state.text)) : null,

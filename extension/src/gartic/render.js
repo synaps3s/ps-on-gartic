@@ -92,67 +92,122 @@
     ctx.restore();
   }
 
-  function picture(pieces, { width = 1516, height = 848, scale = 1 } = {}) {
+  // under: a background, as on Gartic's paper: the eraser and a 12 on the drawing let it show
+  function picture(pieces, { width = 1516, height = 848, scale = 1, under = null } = {}) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    draw(ctx, pieces, scale, { width });
+    if (!under) { draw(ctx, pieces, scale, { width }); return canvas; }
+    draw(ctx, under, scale, { width });
+    const top = document.createElement('canvas');
+    top.width = canvas.width; top.height = canvas.height;
+    draw(top.getContext('2d'), pieces, scale, { width, clear: true });
+    ctx.drawImage(top, 0, 0);
+    return canvas;
+  }
+
+  // Exquisite corpse's joined drawings (pages/book, its PNG): each drawing under the one before,
+  // over its last 64 units; a page is clear where nothing's drawn, so the strip above shows through
+  function joined(drawings, { width = 1516, scale = 1 } = {}) {
+    const step = 848 - 64;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round((64 + Math.max(1, drawings.length) * step) * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    drawings.forEach((pieces, i) => {
+      const page = document.createElement('canvas');
+      page.width = canvas.width;
+      page.height = Math.round(848 * scale);
+      draw(page.getContext('2d'), pieces, scale, { width });
+      ctx.drawImage(page, 0, Math.round(i * step * scale));
+    });
     return canvas;
   }
 
   // a turn's "previous" can also be text
   const isDrawing = (data) => Array.isArray(data) && data.length > 0 && data.every((p) => Array.isArray(p) && typeof p[0] === 'number');
 
-  // a drawing, replayed as in Gartic (component 6465): 1200 ms / speed for the whole
-  // drawing; a pen, eraser or note line goes point by point, one unit each, any other piece
-  // appears at once and counts 100. Pieces before the last 11 (where the new part of a drawing
-  // starts) are there from the start; a 12 is a white page like any other piece.
+  // a drawing, replayed as in Gartic (component 6465): 1200 ms / speed for what comes after the
+  // last 11 (what's before is there from the start), shared out in units: a pen, eraser or note line
+  // one a point, any other piece 100. A line shows point by point and takes a step more than its
+  // points; any other piece shows whole as soon as the one before is done (the first one, when its
+  // own time is up). Notes are red, over everything; on a background the eraser and a 12 uncover it.
   const units = (pc) => ([PEN, ERASER, NOTE].includes(pc[0]) ? Math.max(1, (pc.length - 3) / 2) : 100);
+  const lineLike = (pc) => [PEN, ERASER, NOTE].includes(pc[0]);
+  const steps = (pc) => (lineLike(pc) ? units(pc) + 1 : 100);
 
-  function player(canvas, data, { width = 1516, background = null, speed = () => 1, onFrame = () => {}, onEnd = () => {} } = {}) {
-    const pieces = (data || []).filter((pc) => pc[0] !== NOTE);
+  // paint(t) draws on canvas what the replay shows at t, 0 to 1 of its whole length; length: how
+  // much longer than 1200 ms / speed it really lasts
+  function replayer(canvas, data, { width = 1516, background = null } = {}) {
+    const pieces = (data || []).filter((pc) => Array.isArray(pc));
     let from = 0;
     for (let i = pieces.length - 1; i >= 0; i--) if (pieces[i][0] === DOT_LESS) { from = i + 1; break; }
-    const total = pieces.slice(from).reduce((n, pc) => n + units(pc), 0) || 1;
+    const nominal = pieces.slice(from).reduce((n, pc) => n + units(pc), 0) || 1;
+    const real = pieces.slice(from).reduce((n, pc) => n + steps(pc), 0) || 1;
     const ctx = canvas.getContext('2d');
     const scale = canvas.width / width;
-    const done = document.createElement('canvas');
-    done.width = canvas.width;
-    done.height = canvas.height;
-    const dctx = done.getContext('2d');
-    let t = 0, playing = false, at = 0, raf = 0, drawn = 0;
+    const layer = () => { const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; return c; };
+    const own = (list) => list.filter((pc) => pc[0] !== NOTE);
+    // the drawing on its own layer, clear where nothing's drawn, as Gartic's canvas
+    const done = layer(), dctx = done.getContext('2d');
+    let under = null, scratch = null, drawn = -1;
+    if (background) { under = layer(); draw(under.getContext('2d'), background, scale, { width }); }
 
     function reset() {
-      dctx.fillStyle = '#fff';
-      dctx.fillRect(0, 0, done.width, done.height);
-      if (background) draw(dctx, background, scale, { width });
-      draw(dctx, pieces.slice(0, from), scale, { width });
+      dctx.clearRect(0, 0, done.width, done.height);
+      draw(dctx, own(pieces.slice(0, from)), scale, { width, clear: true });
       drawn = from;
     }
 
-    function paint() {
-      let left = t * total, j = from, partial = null;
+    function paint(t) {
+      if (drawn < 0) reset();
+      let left = Math.max(0, Math.min(1, t)) * real, j = from, partial = null;
       for (; j < pieces.length; j++) {
-        const u = units(pieces[j]);
-        if (left < u) {
-          if ([1, 2, 10].includes(pieces[j][0])) partial = pieces[j].slice(0, 3 + (Math.floor(left) + 1) * 2);
-          break;
-        }
-        left -= u;
+        const pc = pieces[j], s = steps(pc);
+        if (left >= s) { left -= s; continue; }
+        if (lineLike(pc)) { if (j > from || left >= 1) partial = pc.slice(0, 3 + (Math.floor(left) + 1) * 2); }
+        else if (j > from) j++;
+        break;
       }
       if (j < drawn) reset();
-      if (j > drawn) { draw(dctx, pieces.slice(drawn, j), scale, { width }); drawn = j; }
+      if (j > drawn) { draw(dctx, own(pieces.slice(drawn, j)), scale, { width, clear: true }); drawn = j; }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(done, 0, 0);
-      if (partial) draw(ctx, [partial], scale, { width });
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (under) ctx.drawImage(under, 0, 0);
+      let top = done;
+      if (partial && partial[0] === ERASER) {
+        scratch = scratch || layer();
+        const sx = scratch.getContext('2d');
+        sx.clearRect(0, 0, scratch.width, scratch.height);
+        sx.drawImage(done, 0, 0);
+        draw(sx, [partial], scale, { width, clear: true });
+        top = scratch;
+      }
+      ctx.drawImage(top, 0, 0);
+      if (partial && partial[0] === PEN) draw(ctx, [partial], scale, { width });
+      const notes = pieces.slice(0, j).filter((pc) => pc[0] === NOTE);
+      if (partial && partial[0] === NOTE) notes.push(partial);
+      if (notes.length) draw(ctx, notes, scale, { width, notes: true });
     }
+
+    return { paint, length: real / nominal };
+  }
+
+  function player(canvas, data, { width = 1516, background = null, speed = () => 1, onFrame = () => {}, onEnd = () => {} } = {}) {
+    const r = replayer(canvas, data, { width, background });
+    let t = 0, playing = false, at = 0, raf = 0;
+    const reset = () => {};
+    const paint = () => r.paint(t);
 
     function frame(now) {
       if (!playing) return;
-      t = Math.min(1, t + (now - at) / (1200 / speed()));
+      t = Math.min(1, t + (now - at) / (1200 / speed() * r.length));
       at = now;
       paint();
       onFrame(t);
@@ -177,5 +232,5 @@
   }
 
 
-  ps.render = { draw, picture, isDrawing, player, units };
+  ps.render = { draw, picture, joined, isDrawing, player, replayer, units };
 })();

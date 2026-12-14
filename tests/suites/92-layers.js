@@ -239,6 +239,22 @@ module.exports = {
     t.ok((await fillsSent(g)).length >= 1, 'sent as soon as another player is done');
   },
 
+  // Masterpiece: only the host's Done starts the clock (Gartic's event 25), anyone else's nothing
+  'Masterpiece: another player done sends nothing, the host\'s Done (event 25) does': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    await g.ps((s) => new Function('return ' + s)()(0), fakeCanvas.toString());
+    await newLayer(g);
+    await keepFills(g, 20, 1);
+    await clock(g, { speed: 7, reduced: true, timeStarted: false, value: 150000 });
+    await g.ps(() => __ws.dispatchEvent(new MessageEvent('message', { data: '42[2,15,{"user":9,"ready":true}]' })));
+    await g.page.waitForTimeout(1500);
+    t.eq((await fillsSent(g)).length, 0, 'someone else done: still waiting');
+    await clock(g, { speed: 7, reduced: true, timeStarted: true, value: 150000 });
+    await g.ps(() => __ws.dispatchEvent(new MessageEvent('message', { data: '42[2,25]' })));
+    await g.page.waitForTimeout(400);
+    t.ok((await fillsSent(g)).length >= 1, 'the host done: sent at once');
+  },
+
   'speeds whose clock starts late: as soon as it starts, with a warning when a quarter of the time is too short': async (t) => {
     const g = t.page(await open({ storage: settings() }));
     await g.ps((s) => new Function('return ' + s)()(0), fakeCanvas.toString());

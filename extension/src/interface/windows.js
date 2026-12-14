@@ -23,7 +23,8 @@
         .map((e) => [e === content ? null : '.' + e.classList[0], e.scrollTop]);
       const root = content.getRootNode();
       const had = !!(root.activeElement && content.contains(root.activeElement));
-      content.replaceChildren(...[].concat(body(refresh)));
+      // replaceChildren writes a null as the word "null"
+      content.replaceChildren(...[].concat(body(refresh)).filter((x) => x != null && x !== false));
       // the button that had the focus is gone: the window keeps it, so Esc still closes it
       if (had && !content.contains(root.activeElement) && content.parentNode) content.parentNode.focus({ preventScroll: true });
       for (const [sel, top] of scrolled) {

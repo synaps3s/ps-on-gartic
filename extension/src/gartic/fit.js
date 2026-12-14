@@ -1,4 +1,5 @@
-// Gartic's scale ~ min((innerWidth - 180) / 1150, innerHeight / 766), also used to map the mouse,
+// Gartic's scale ~ min((innerWidth - m) / 1150, innerHeight / 766), m 180 below 1920 px wide and 320
+// from there up, also used to map the mouse,
 // so CSS scaling would misplace lines: fake innerWidth/innerHeight during a resize event instead,
 // then translate .screen to centre the paper (the notebook frame goes under our panels).
 

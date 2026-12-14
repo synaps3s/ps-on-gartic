@@ -1,7 +1,8 @@
 // Flip note sums: a frame to buckets, the lines that hold it, the card, and the whole sequence
 // with its timing. Gartic's replay (gartic/render.js player) gives each bucket 100 units and shows
-// it at the end of them, so a frame is a white sheet, its buckets, then invisible pen lines that
-// keep it on screen: every frame the same length, the sheet and buckets a tenth of it at most.
+// it as soon as the piece before is done, so a frame is a white sheet, its buckets, then invisible
+// pen lines that keep it on screen: every frame the same length, the sheet and buckets a tenth of
+// it at most.
 // Unless that's more than goes in time: then shorter frames, and a busy one longer, drawn in.
 
 (() => {

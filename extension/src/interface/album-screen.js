@@ -65,7 +65,7 @@
   // a page's drawing on its background, drawn when asked for and not kept
   function picture(item, scale = 1) {
     const bg = Array.isArray(item.bg) ? item.bg : st.onBackground && st.background ? st.background : null;
-    return ps.render.picture([...(bg || []), ...(item.data || [])], { width: st.width, scale });
+    return ps.render.picture(item.data || [], { width: st.width, scale, under: bg });
   }
 
   // the strip's pictures: made once per page, let go with the album
@@ -131,7 +131,7 @@
     p.progress = el('i');
     p.bar = el('span', { class: 'al-progress' }, p.progress);
     p.speed = el('div', { class: 'seg' }, SPEEDS.map((v) => el('button', { 'data-v': String(v), title: ps.t('album.speed.' + v + '.note'), onclick: () => { speed = v; if (shown && shown.item) picked.set(keyOf(shown.item), v); drawOpts(); } }, ps.t('album.speed.' + v))));
-    p.savePage = el('button', { class: 'btn line', onclick: () => pagePicture((c) => ps.keep.saveCanvas(c, 'album-page')) }, icon('save'), ps.t('keep.save'));
+    p.savePage = el('button', { class: 'btn line', onclick: () => pagePicture((c, joined) => ps.keep.saveCanvas(c, joined ? 'album-joined' : 'album-page')) }, icon('save'), ps.t('keep.save'));
     p.copyPage = el('button', { class: 'btn line', onclick: () => pagePicture(async (c) => flash((await ps.keep.copyCanvas(c)) ? ps.t('keep.copied') : '')) }, icon('copy'), ps.t('keep.copy'));
     // video, GIF, or Gartic's own file (features/album-movie.js)
     p.gif = el('button', { class: 'btn line', onclick: () => ps.albumMovie.open() }, icon('save'), el('span'));
@@ -193,6 +193,7 @@
 
   function pagePicture(fn) {
     const c = current();
+    if (c && c.extra === 'result') { fn(joinedPicture(), true); return; }
     const item = c && c.slot !== undefined ? slots()[c.slot] : null;
     if (item && item.type === B().TYPE.drawing && item.data) fn(picture(item));
   }
@@ -237,7 +238,8 @@
     const drawing = !!(item && item.type === B().TYPE.drawing && item.data && item.active !== false && !item.block);
     const pl = shown && shown.player;
     const running = !!pl && pl.playing() && !intro;
-    for (const b of [p.pause, p.replay, p.savePage, p.copyPage]) b.disabled = !drawing;
+    for (const b of [p.pause, p.replay]) b.disabled = !drawing;
+    for (const b of [p.savePage, p.copyPage]) b.disabled = !drawing && !(c && c.extra === 'result');
     // only when it changes: a button made again under the pointer loses the click
     const pause = running ? 'album.pause' : pl && pl.finished() ? 'album.again' : 'album.goOn';
     if (keys.pause !== pause) {
@@ -670,14 +672,10 @@
   }
 
   // joined drawings: one under the other, 64 px over the one above (pages/book, PNG export)
+  const joinedPicture = () => ps.render.joined(st.pages.filter((x) => x.type === B().TYPE.drawing && x.data && x.active !== false && !x.block).slice(st.onBackground ? 1 : 0).map((x) => x.data), { width: st.width });
+
   function showJoined() {
-    const drawings = st.pages.filter((x) => x.type === B().TYPE.drawing && x.data && x.active !== false && !x.block).slice(st.onBackground ? 1 : 0);
-    const step = 848 - 64;
-    const tall = document.createElement('canvas');
-    tall.width = st.width;
-    tall.height = Math.max(848, 64 + drawings.length * step);
-    const ctx = tall.getContext('2d');
-    drawings.forEach((x, i) => ctx.drawImage(picture(x), 0, i * step));
+    const tall = joinedPicture();
     const box = p.stage.getBoundingClientRect();
     const half = st.resultType === 1;
     const w = Math.min(box.width, st.width * (box.height / 848) * (half ? 0.5 : 1));

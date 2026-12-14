@@ -170,8 +170,8 @@ module.exports['a new game: This game starts empty, and the drawing to describe 
   t.eq(r.down, ['255,255,0'], 'a lower turn number: a new game, the old drawings go');
 };
 
-// Gartic's own album (the Gartic look, or ours off): only the This game button, no stray "null"
-module.exports['Gartic\'s own album: the bar has This game only, nothing else written'] = async (t) => {
+// Gartic's own album (the Gartic look, or ours off): Save the album and This game, no stray "null"
+module.exports['Gartic\'s own album: the bar has Save the album and This game, nothing else written'] = async (t) => {
   const g = t.page(await open());
   await g.ps(async (setup) => {
     new Function('return ' + setup)()();
@@ -185,5 +185,78 @@ module.exports['Gartic\'s own album: the bar has This game only, nothing else wr
     PsOnGartic.gallery.update();
     return document.querySelector('ps-on-gartic').shadowRoot.querySelector('.keeper').innerText;
   });
-  t.eq(text.trim(), 'This game (1)', 'just the button');
+  t.eq(text.replace(/\s+/g, ' ').trim(), 'Save the album This game (1)', 'the two buttons');
+};
+
+// Co-op, Missing piece, Exquisite corpse: the turn starts with the drawing so far (42[2,11] draw,
+// _app event 11), and what you add goes on it
+module.exports['a drawing that goes on from the one before is kept whole, with what it got'] = async (t) => {
+  const g = t.page(await open());
+  const r = await g.ps(async (a) => {
+    new Function('return ' + a[0])()();
+    const at = new Function('return ' + a[1])();
+    const ws = window.__ws;
+    const hear = (m) => ws.dispatchEvent(new MessageEvent('message', { data: m }));
+    const before = [[8, 1, ['#0050cd', 10], 0, 0, 758, 848, 0], [11, 2]];
+    const mine = [1, 3, ['#ff0000', 20, 10], 1000, 400, 200, 0];
+    hear('42[2,11,' + JSON.stringify({ turnNum: 1, screen: 5, previous: { type: 2, data: 'a cat' }, draw: before }) + ']');
+    ws.send('42[2,7,' + JSON.stringify({ t: 1, d: 1, v: mine }) + ']');
+    hear('42[2,11,' + JSON.stringify({ turnNum: 2, screen: 4, previous: null }) + ']');
+    const k = PsOnGartic.keep.all().find((x) => x.key === 'mine-1');
+    const out = { got: at(k, 300, 400), drew: at(k, 1100, 400) };
+    // the album shows the same drawing: no second copy
+    PsOnGartic.emit('album-page', { id: 1, user: { nick: 'me' }, type: 1, data: [...before, mine] });
+    out.keys = PsOnGartic.keep.all().map((x) => x.key);
+    return out;
+  }, [connect.toString(), at.toString()]);
+  t.eq(r.got, [0, 80, 205], 'the part from before is in the picture');
+  t.eq(r.drew, [255, 0, 0], 'and your line on it');
+  t.eq(r.keys, ['mine-1'], 'the album\'s copy is the same drawing');
+};
+
+// Background and Combinations: the turn's background (42[2,11] background) under your drawing
+module.exports['on a background game, your drawing is kept on its background'] = async (t) => {
+  const g = t.page(await open());
+  const r = await g.ps(async (a) => {
+    new Function('return ' + a[0])()();
+    const at = new Function('return ' + a[1])();
+    const ws = window.__ws;
+    const hear = (m) => ws.dispatchEvent(new MessageEvent('message', { data: m }));
+    hear('42[2,11,' + JSON.stringify({ turnNum: 1, screen: 5, previous: null, background: [[8, 1, ['#11b03c', 10], 0, 0, 1516, 848, 0]] }) + ']');
+    ws.send('42[2,7,' + JSON.stringify({ t: 1, d: 1, v: [1, 3, ['#ff0000', 20, 10], 1000, 400, 200, 0] }) + ']');
+    hear('42[2,11,' + JSON.stringify({ turnNum: 2, screen: 5, previous: null }) + ']');
+    const k = PsOnGartic.keep.all().find((x) => x.key === 'mine-1');
+    return { under: at(k, 300, 400), drew: at(k, 1100, 400) };
+  }, [connect.toString(), at.toString()]);
+  t.eq(r.under, [17, 176, 60], 'the background under it');
+  t.eq(r.drew, [255, 0, 0], 'your line on top');
+};
+
+// the background can come on its own too (_app event 23), and stays for the turns after
+module.exports['a background that comes on its own stays under the next drawings, till the next game'] = async (t) => {
+  const g = t.page(await open());
+  const r = await g.ps(async (a) => {
+    new Function('return ' + a[0])()();
+    const at = new Function('return ' + a[1])();
+    const ws = window.__ws;
+    const hear = (m) => ws.dispatchEvent(new MessageEvent('message', { data: m }));
+    const line = (t) => ws.send('42[2,7,' + JSON.stringify({ t, d: 1, v: [1, 3, ['#ff0000', 20, 10], 1000, 400 + t * 20, 200, 0] }) + ']');
+    hear('42[2,11,' + JSON.stringify({ turnNum: 1, screen: 5, previous: null }) + ']');
+    hear('42[2,23,' + JSON.stringify({ background: [[8, 1, ['#11b03c', 10], 0, 0, 1516, 848, 0]] }) + ']');
+    line(1);
+    hear('42[2,11,' + JSON.stringify({ turnNum: 2, screen: 5, previous: null }) + ']');
+    line(2);
+    hear('42[2,11,' + JSON.stringify({ turnNum: 3, screen: 5, previous: null }) + ']');
+    const one = at(PsOnGartic.keep.all().find((x) => x.key === 'mine-1'), 300, 400);
+    const two = at(PsOnGartic.keep.all().find((x) => x.key === 'mine-2'), 300, 400);
+    // the album's settings (also 23) take it away, as in Gartic's store
+    hear('42[2,23,' + JSON.stringify({ bookAutomatic: true }) + ']');
+    line(3);
+    hear('42[2,11,' + JSON.stringify({ turnNum: 4, screen: 5, previous: null }) + ']');
+    const three = at(PsOnGartic.keep.all().find((x) => x.key === 'mine-3'), 300, 400);
+    return { one, two, three };
+  }, [connect.toString(), at.toString()]);
+  t.eq(r.one, [17, 176, 60], 'under the turn it came in');
+  t.eq(r.two, [17, 176, 60], 'and the next one');
+  t.eq(r.three, [255, 255, 255], 'gone when Gartic takes it away');
 };

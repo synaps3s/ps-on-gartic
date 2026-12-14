@@ -8,8 +8,13 @@
   const MOST = 200;
   const THUMB = 0.3;
 
-  let kept = [];  // { key, kind: 'mine' | 'theirs' | 'album', turn, title, by, sign, pieces }
+  let kept = [];  // { key, kind: 'mine' | 'theirs' | 'album', turn, title, by, sign, pieces, under }
   let prompts = new Map(); // turn -> prompt text
+  // turn -> what Gartic's 42[2,11] started it with: the drawing so far (Co-op, Missing piece,
+  // Exquisite corpse) and the background; your pieces go on them
+  let given = new Map();
+  // the store's background (_app: 5 empties it, 23 sets it, 11 may bring it), kept across turns
+  let background = null;
   const thumbs = new Map(); // kept drawing -> { url, waiting }
   let turnNow = null, lastTurn = -1;
   let book = 0, lastId = -1; // which album, and the last page seen in it
@@ -19,7 +24,7 @@
   // with the start of the last piece, so two drawings with as many pieces aren't taken for one
   const signOf = (pieces) => pieces.length + ':' + pieces[0][1] + ':' + pieces[pieces.length - 1][1] + ':' + JSON.stringify(pieces[pieces.length - 1]).slice(0, 80);
 
-  const picture = (k, scale = 1) => ps.render.picture(k.pieces, { scale });
+  const picture = (k, scale = 1) => ps.render.picture(k.pieces, { scale, under: k.under });
 
   function forget(k) {
     const t = thumbs.get(k);
@@ -54,7 +59,9 @@
     for (const t of ps.socket.turnsDrawn()) {
       if (t === except || kept.some((k) => k.key === 'mine-' + t)) continue;
       const pieces = ps.socket.mine(t);
-      if (pieces.length) add({ key: 'mine-' + t, kind: 'mine', turn: t, title: prompts.get(t) || '' }, pieces);
+      if (!pieces.length) continue;
+      const g = given.get(t) || {};
+      add({ key: 'mine-' + t, kind: 'mine', turn: t, title: prompts.get(t) || '', under: g.under || null }, g.draw ? [...g.draw, ...pieces] : pieces);
     }
   }
 
@@ -62,6 +69,8 @@
     for (const k of kept) forget(k);
     kept = [];
     prompts = new Map();
+    given = new Map();
+    background = null;
     book = 0;
     lastId = -1;
     turnNow = null;
@@ -86,12 +95,29 @@
     if (turn.turnNum < lastTurn) reset();
     lastTurn = turn.turnNum;
     turnNow = turn;
+    if ('background' in turn) background = ps.render.isDrawing(turn.background) ? turn.background : null;
+    const draw = ps.render.isDrawing(turn.draw) ? turn.draw : null;
+    if (draw || background) given.set(turn.turnNum, { draw, under: background });
     keepMine(turn.turnNum);
     const prev = turn.previous;
     if (prev && ps.render.isDrawing(prev.data)) {
       add({ key: 'theirs-' + turn.turnNum, kind: 'theirs', turn: turn.turnNum, title: '' }, prev.data);
     }
   });
+
+  ps.on('background', (bg) => {
+    background = ps.render.isDrawing(bg) ? bg : null;
+    if (lastTurn < 0) return;
+    const g = given.get(lastTurn) || { draw: null };
+    given.set(lastTurn, { ...g, under: background });
+  });
+
+  // in the games on a background the album shows it under every drawing but itself
+  function backgroundFor(pieces) {
+    const st = ps.book && ps.book.here() ? ps.book.state() : null;
+    const bg = st && st.onBackground && ps.render.isDrawing(st.background) ? st.background : null;
+    return bg && signOf(bg) !== signOf(pieces) ? bg : null;
+  }
 
   // a page's id starts again from 0 in every album and the event doesn't say which album:
   // a page not after the last one means another album
@@ -101,7 +127,7 @@
     if (page.id != null) { if (page.id <= lastId) book++; lastId = page.id; }
     if (!ps.render.isDrawing(page.data)) return;
     const by = page.user && (page.user.nick || page.user.name) || '';
-    add({ key: 'album-' + book + '-' + (page.id != null ? page.id : kept.length), kind: 'album', turn: null, title: '', by }, page.data);
+    add({ key: 'album-' + book + '-' + (page.id != null ? page.id : kept.length), kind: 'album', turn: null, title: '', by, under: backgroundFor(page.data) }, page.data);
   });
 
   // a small PNG of a kept drawing in img, made the first time it's shown
@@ -164,7 +190,7 @@
     for (const x of st.pages) {
       if (x.type !== ps.book.TYPE.drawing || x.active === false || x.block || !ps.render.isDrawing(x.data)) continue;
       const by = x.user && (x.user.nick || x.user.name) || '';
-      add({ key: 'book-' + st.bookNum + '-' + x.id, kind: 'album', turn: null, title: '', by }, x.data);
+      add({ key: 'book-' + st.bookNum + '-' + x.id, kind: 'album', turn: null, title: '', by, under: backgroundFor(x.data) }, x.data);
     }
   }
   setInterval(fromBook, 2000);

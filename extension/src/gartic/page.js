@@ -84,7 +84,7 @@
     stepText: () => (($('.draw .step > p') || {}).textContent || '').trim(),
     timeText: () => (($('.draw .time p') || {}).textContent || '').trim(),
     // The turn's countdown, from the props of Gartic's clock (chunk 69). Its <p> is not the time
-    // left: it's hours:minutes since the round began, shown when there is no countdown.
+    // left: speeds 4, 6 and 7 only, hours:minutes since the turn began, still from event 25 on.
     // { left, total } in ms, or null when there's no countdown (or no clock).
     time() {
       const e = clockProps((x) => 'timeStarted' in x && 'elapsedTime' in x);
@@ -103,11 +103,11 @@
       }
       return { left: Math.max(0, r - (performance.now() - e.elapsedTime)), total: r };
     },
-    // with no countdown (Masterpiece, no time limit): ms since the round began, as Gartic counts
-    // it (elapsedBase = performance.now() less the server's elapsed time, when it came)
+    // with no countdown (Masterpiece, no time limit): ms since the turn began, as Gartic counts
+    // it (elapsedBase = performance.now() less the server's elapsed time, back to now at event 11)
     elapsed() {
       const e = clockProps((x) => 'elapsedBase' in x && 'timeStarted' in x);
-      // below zero when the round began before this page was opened; 0 is Gartic's 'not yet'
+      // below zero when the turn began before this page was opened; 0 is Gartic's 'not yet'
       if (!e || (e.timeStarted && e.value > 0) || !Number.isFinite(e.elapsedBase) || e.elapsedBase === 0) return null;
       return Math.max(0, performance.now() - e.elapsedBase);
     },

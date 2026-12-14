@@ -286,8 +286,11 @@
       // _app: 5 a new game (turn and album back to 0), 20 lobby, 24 album, 35 scores, 38 moderation
       drop((it) => !!it.kind, 'The turn is over', true);
       if (d.startsWith('42[2,5,')) { newGame(); fresh = true; }
+    } else if (d.startsWith('42[2,23,')) {
+      // _app event 23 sets the store's background, to null when it has none
+      try { const m = JSON.parse(d.slice(2))[2]; ps.emit('background', (m && m.background) || null); } catch (err) { ps.log.error('socket', 'Could not read event 23', err); }
     } else if (d.startsWith('42[2,25')) {
-      // the clock starts now, in the speeds that wait for the first to finish
+      // the clock starts now, in speeds 4, 6 and 7 (7, Masterpiece: the host's Done)
       ps.emit('clock');
     } else if (d.startsWith('42[2,15,')) {
       try {

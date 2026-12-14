@@ -854,14 +854,15 @@
     return t ? t.left / 1000 : null;
   }
 
-  // Speeds 4, 6 and 7 start the clock only when someone finishes (_app: timeStarted false at the
-  // turn's start, event 25 starts it; page.js time() gives a quarter of the time): no countdown
-  // to plan by before that, and little time after: no time to ask either
-  function lateClock() {
+  // Speeds 4, 6 and 7 have no clock till Gartic's event 25 (_app: timeStarted false at the turn's
+  // start; page.js time() gives a quarter of the time then): no countdown to plan by before that,
+  // and little time after: no time to ask either. With 7 (Masterpiece) event 25 is the host's
+  // Done, anyone else's starts nothing; with 4 and 6, by Gartic's words, most or all of them done
+  const clockProps = () => {
     const clock = document.querySelector('.draw .time');
-    const p = clock && ps.lobby && ps.lobby.propsOf(clock, (x) => 'reduced' in x && 'timeStarted' in x, 6);
-    return !!(p && p.reduced);
-  }
+    return clock && ps.lobby ? ps.lobby.propsOf(clock, (x) => 'reduced' in x && 'timeStarted' in x, 6) : null;
+  };
+  const lateClock = () => { const p = clockProps(); return !!(p && p.reduced); };
   const canSend = () => !going.size && ps.gartic.screen() === 'draw' && !!ps.gartic.book() && waitingPieces() > 0;
   // seconds before the end they have to start, with room for what's already queued
   const due = () => seconds(stack().filter((l) => count(l)).map((l) => l.id)) * SLACK + MARGIN_S;
@@ -895,11 +896,12 @@
     else if (told && told.kind === 'ask') tell(null);
   }
 
-  // a flip note in Masterpiece: someone done leaves ~37 s, and it waits for the last moment it makes it
+  // a flip note in Masterpiece: the host's Done leaves 37.5 s, and it waits for the last moment it makes it
   const flipWaits = () => { const l = byId(FLIP); return !!l && count(l) > 0; };
   const hurry = (why) => { if (canSend() && lateClock() && !flipWaits()) goNow(why); };
   ps.on('clock', () => hurry('the clock started'));
-  ps.on('ready', (n) => { if (n > 0) hurry('someone finished'); });
+  // 4 and 6: another one done, a head start; 7: the host's Done comes as event 25 too
+  ps.on('ready', (n) => { const p = clockProps(); if (n > 0 && !(p && +p.speed === 7)) hurry('someone finished'); });
   setInterval(ps.safe('layers', check), 1000);
 
   // the card, bottom right: built once, its words changed in place (a button rebuilt under the
@@ -932,7 +934,7 @@
     const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
     put(card.title, ps.t(sent ? 'layer.auto.sentTitle' : 'layer.auto.title'));
     card.actions.classList.toggle('hidden', sent);
-    if (sent) { put(card.text, ps.t(what.why === 'the clock started' || what.why === 'someone finished' ? 'layer.auto.sentLate' : 'layer.auto.sent')); return; }
+    if (sent) { put(card.text, ps.t({ 'the clock started': 'layer.auto.sentLate', 'someone finished': 'layer.auto.sentDone' }[what.why] || 'layer.auto.sent')); return; }
     const names = stack().filter((l) => count(l)).map((l) => l.name).join(', ');
     put(card.text, ps.t('layer.auto.note', { names, s: Math.ceil(seconds(stack().filter((l) => count(l)).map((l) => l.id))), n: what.in }));
   }
