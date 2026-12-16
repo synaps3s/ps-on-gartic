@@ -49,6 +49,22 @@ module.exports = {
     t.eq(await g.page.locator('.gk-swatch').count(), n, 'the palette\'s colours, all ' + n);
   },
 
+  // the waiting layers' card and the health ones used to sit on Done, bottom right
+  'a card comes up above Done, at the notebook\'s right, not over it': async (t) => {
+    const g = t.page(await open(GARTIC));
+    await g.page.waitForTimeout(500);
+    await g.ps(() => {
+      const c = document.createElement('div');
+      c.className = 'health test-card';
+      c.style.height = '170px';
+      document.querySelector('ps-on-gartic').shadowRoot.querySelector('.ps').append(c);
+    });
+    const card = await box(g, '.test-card'), done = await box(g, '.gk-done'), bottom = await box(g, '.gk-bottom'), tools = await box(g, '.gk-tools');
+    t.ok(card.y + card.height <= done.y && card.y + card.height <= bottom.y, 'above Done and the bottom row');
+    t.ok(Math.abs(card.x + card.width - (bottom.x + bottom.width)) <= 2, 'its right side on the notebook\'s');
+    t.ok(card.x + card.width <= tools.x, 'clear of the tools');
+  },
+
   'a tool\'s button picks it and opens its options next to it; the paper closes them': async (t) => {
     const g = t.page(await open(GARTIC));
     await g.page.click('.gk-tool[data-tool="ers"]');

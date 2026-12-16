@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.3 (2026-12-16)
+
+- Masterpiece: with a lot on the waiting layers, only the bottom ones arrived. Nothing starts the clock till the host's Done, and then the 37.5 seconds it leaves are not enough to send hundreds of pieces. Before the clock starts, what waits now keeps within them: past that, the layers under the Light and the flip note go by themselves, bottom first, and a little before a card says so. The same with the other speeds whose clock starts late (Dynamic, Infinite)
+- A layer just added or picked could disappear, with what was drawn on it, when two settings were saved a moment apart: the copy shared with the moderator's page came back old and undid the newer one
+- In the Gartic look the cards (the waiting layers' and Health's) come up above Done, at the notebook's right: they covered Gartic's Done
+
 ## 1.5.2 (2026-12-14)
 
 - In the Gartic look, Save the album is in the bar under Gartic's own album, next to This game: the video and the GIF of the album were only in the Studio album

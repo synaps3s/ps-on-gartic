@@ -480,6 +480,8 @@
 
   /* Gartic's texture over our boxes too, as through its own: lists, the reference, Health, the Settings button, This game */
   .ps.gk-look .pick-list, .ps.gk-look .float, .ps.gk-look .health { background: ${texture} center / cover no-repeat fixed, var(--panel); }
+  /* over the paper's corner, above Done (gartic-look.js place()) */
+  .ps.gk-on .health { right: var(--gk-card-r, 16px); bottom: var(--gk-card-b, calc(var(--s) * 60px)); }
   .ps.gk-look .float-head, .ps.gk-look .gear-dock:not(.by-corner), .ps.gk-look .keeper { background: ${texture} center / cover no-repeat fixed, var(--bar); }
 
   /* lists opened from it, in its colours */

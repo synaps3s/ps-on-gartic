@@ -259,16 +259,42 @@ module.exports = {
     const g = t.page(await open({ storage: settings() }));
     await g.ps((s) => new Function('return ' + s)()(0), fakeCanvas.toString());
     await newLayer(g);
-    await keepFills(g, 40, 1);
+    await keepFills(g, 20, 1);
     await clock(g, { speed: 4, reduced: true, timeStarted: false, value: 60000 });
     await g.page.waitForTimeout(1500);
     t.eq((await fillsSent(g)).length, 0, 'nothing before the clock');
-    // Gartic's event 25: the clock starts with 60 s / 4 left
-    await clock(g, { speed: 4, reduced: true, timeStarted: true, value: 60000, elapsed: 8000 });
+    // Gartic's event 25: the clock starts with 60 s / 4 (3 s left here)
+    await clock(g, { speed: 4, reduced: true, timeStarted: true, value: 60000, elapsed: 12000 });
     await g.ps(() => __ws.dispatchEvent(new MessageEvent('message', { data: '42[2,25]' })));
     await g.page.waitForTimeout(400);
     t.ok((await fillsSent(g)).length >= 1, 'sent at once');
-    t.ok(await g.ps(() => PsOnGartic.log.entries().some((e) => e.area === 'layers' && e.level === 'warn' && e.message.includes('may not make it'))), 'warned: 40 pieces need longer than the 7 s left');
+    t.ok(await g.ps(() => PsOnGartic.log.entries().some((e) => e.area === 'layers' && e.level === 'warn' && e.message.includes('may not make it'))), 'warned: 20 pieces need longer than the 3 s left');
+  },
+
+  // a Masterpiece's waiting layers all went at the host's Done, with 37.5 s for them: the top ones never arrived
+  'Masterpiece: before the host\'s Done, what waits keeps within the 37 s it will leave; the Light still waits': async (t) => {
+    const g = t.page(await open({ storage: settings() }));
+    await g.ps((s) => new Function('return ' + s)()(0), fakeCanvas.toString());
+    const id = await newLayer(g);
+    await clock(g, { speed: 7, reduced: true, timeStarted: false, value: 150000 });
+    t.eq(await g.ps(() => [PsOnGartic.gartic.time(), PsOnGartic.gartic.lateTime(), PsOnGartic.layers.left()]), [null, 37500, 37.5], 'no countdown yet, 37.5 s once it starts');
+    // 100 pieces: about 22 s to send, 33 with the margins
+    await keepFills(g, 100, 1);
+    await g.ps(() => { PsOnGartic.layers.addLight(); PsOnGartic.layers.setPieces('light', [[8, 0, ['#2E2A6B', 4], 10, 10, 20, 1, 0]]); });
+    await g.page.waitForTimeout(2500);
+    t.eq((await fillsSent(g)).length, 0, 'they fit: still waiting');
+    t.ok(await g.page.locator('.layers-ask').isVisible(), 'the card asks');
+    t.ok((await g.page.locator('.layers-ask').innerText()).includes('37 s'), 'saying what the clock will leave');
+    await g.ps((l) => PsOnGartic.settings.set('layer', l), id);
+    await keepFills(g, 30, 1);
+    let sent = [];
+    for (let i = 0; i < 5 && sent.length < 2; i++) { await g.page.waitForTimeout(1000); sent = await fillsSent(g); }
+    t.ok(sent.length >= 2, 'too much for 37 s: they started going (' + sent.length + ')');
+    t.eq(await g.ps((l) => PsOnGartic.layers.pieces(l), id), 0, 'nothing left on the layer');
+    // it works itself out again from what's under it: what matters is it's still there, not sent
+    t.eq(await g.ps(() => [!!PsOnGartic.layers.light(), PsOnGartic.layers.lightGone()]), [true, false], 'the Light waits for the clock');
+    t.ok(await g.ps(() => __sent.filter(([, d]) => d.startsWith('42[2,7,{"t":0,"d":1,"v":[8,')).every(([, d]) => d.includes('#ff0000'))), 'only the layer\'s fills went');
+    t.ok(await g.ps(() => PsOnGartic.log.entries().some((e) => e.area === 'layers' && e.message.includes('too much for the late clock'))), 'logged why');
   },
 
   'select and move: a line on a waiting layer is moved, undone, and goes out where it ends up': async (t) => {

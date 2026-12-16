@@ -426,6 +426,9 @@
     box(p.rings, x + (w - rw) / 2, y - 20 * k, rw, 59 * k);
     const by = Math.min(g.H - g.pad - g.bottom, y + h + g.under);
     box(p.bottom, x, by, w, g.bottom);
+    // the cards (the waiting layers', the health ones) over the paper's corner, above Done: they covered it
+    const f = ps.ui.frame();
+    if (f) { f.style.setProperty('--gk-card-r', Math.max(16, g.W - x - w) + 'px'); f.style.setProperty('--gk-card-b', (g.H - by + 10 * k) + 'px'); }
     geo.book = { x, y, w, h };
     if (pop) placePop();
   }

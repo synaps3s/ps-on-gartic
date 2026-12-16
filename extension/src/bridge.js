@@ -37,15 +37,25 @@ document.documentElement.dataset.psOnGarticBase = chrome.runtime.getURL('');
   const tell = (msg) => window.postMessage({ psOnGarticBridge: true, ...msg }, '/');
   const local = () => { try { return localStorage.getItem(KEY); } catch (_) { return null; } };
   let ready = false, shared = false;
+  // What this page gave the shared copy just now. Each comes back (storage.onChanged), and an
+  // older one coming back after a newer save undid it: a layer just added, or picked, was gone
+  const gave = new Map(); // value -> when
+  const ECHO_MS = 3000;
+  const mine = (v) => {
+    const now = Date.now();
+    for (const [k, at] of gave) if (now - at > ECHO_MS) gave.delete(k);
+    return gave.has(v);
+  };
 
   function take(v) {
-    if (typeof v !== 'string' || v === local()) return;
+    if (typeof v !== 'string' || v === local() || mine(v)) return;
     try { localStorage.setItem(KEY, v); } catch (_) { return; }
     tell({ psSettings: 'changed' });
   }
   function give() {
     const v = local();
     if (!ready || !v || (mod && !shared)) return;
+    gave.set(v, Date.now());
     store.set({ settings: v }).then(() => { shared = true; }).catch(() => {});
   }
 

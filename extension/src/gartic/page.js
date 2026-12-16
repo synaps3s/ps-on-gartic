@@ -28,6 +28,22 @@
     return null;
   }
 
+  // speeds 11, 9, 10, 5, 8, 3, 1 and screens 5, 11 as in Gartic's code
+  function clockLength(e) {
+    let r = +e.value;
+    const speed = +e.speed, screen = +e.screen, turn = +e.turnNum, turns = +e.turnMax;
+    if (screen !== 11) {
+      if (speed === 11) { if (screen === 5) r *= 0.2; } else if (speed === 9) { if (turn === 0) r *= 0.2; } else if (speed === 10) { if (turn === 0) r *= 2; } else if (speed === 5 || speed === 8) {
+        const t = 0.2 * r, a = Math.pow((2 * r - t) / 100, 1 / turns);
+        r = speed === 5 ? t + 100 * Math.pow(a, turns - turn) : t + 100 * Math.pow(a, turn + 1);
+      } else {
+        r = speed === 3 ? 0.5 * r : speed === 1 ? 2 * r : r;
+        if (e.reduced) r /= 4;
+      }
+    }
+    return r;
+  }
+
   ps.gartic = {
     // Gartic units, whatever the size on screen
     PAPER: { w: 1516, h: 848 },
@@ -89,19 +105,14 @@
     time() {
       const e = clockProps((x) => 'timeStarted' in x && 'elapsedTime' in x);
       if (!e || !e.timeStarted || !(e.value > 0)) return null;
-      // speeds 11, 9, 10, 5, 8, 3, 1 and screens 5, 11 as in Gartic's code
-      let r = +e.value;
-      const speed = +e.speed, screen = +e.screen, turn = +e.turnNum, turns = +e.turnMax;
-      if (screen !== 11) {
-        if (speed === 11) { if (screen === 5) r *= 0.2; } else if (speed === 9) { if (turn === 0) r *= 0.2; } else if (speed === 10) { if (turn === 0) r *= 2; } else if (speed === 5 || speed === 8) {
-          const t = 0.2 * r, a = Math.pow((2 * r - t) / 100, 1 / turns);
-          r = speed === 5 ? t + 100 * Math.pow(a, turns - turn) : t + 100 * Math.pow(a, turn + 1);
-        } else {
-          r = speed === 3 ? 0.5 * r : speed === 1 ? 2 * r : r;
-          if (e.reduced) r /= 4;
-        }
-      }
+      const r = clockLength(e);
       return { left: Math.max(0, r - (performance.now() - e.elapsedTime)), total: r };
+    },
+    // speeds 4, 6 and 7 before event 25: no countdown yet, and the ms it will give once it starts
+    // (37.5 s on a drawing)
+    lateTime() {
+      const e = clockProps((x) => 'timeStarted' in x && 'elapsedTime' in x);
+      return e && e.reduced && !e.timeStarted && e.value > 0 ? clockLength(e) : null;
     },
     // with no countdown (Masterpiece, no time limit): ms since the turn began, as Gartic counts
     // it (elapsedBase = performance.now() less the server's elapsed time, back to now at event 11)

@@ -142,3 +142,38 @@ module.exports['in the Gartic look, Settings on the moderator\'s page are dresse
     t.eq(await look(), { gartic: false, title: '', texture: null, page: null }, 'Studio: ours again, Gartic\'s page as it is');
   } finally { await P.close(); }
 };
+
+// saves a moment apart: an older one's copy coming back must not undo a newer one (a layer added
+// this way disappeared, with what was drawn on it)
+module.exports['the copy of a save coming back from the shared store does not undo a newer one'] = async (t) => {
+  const P = await profile();
+  try {
+    const g = t.page(await P.open(MAIN, { lookChosen: true, langFollows: true }));
+    const seen = await g.ps(async () => {
+      const s = PsOnGartic.settings;
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      // the next task after the bridge has given the save to the shared store, long before it comes back
+      const after = () => new Promise((r) => {
+        const k = Math.random();
+        const f = (e) => { if (e.data && e.data.after === k) { removeEventListener('message', f); r(); } };
+        addEventListener('message', f);
+        postMessage({ after: k }, '*');
+      });
+      const out = [];
+      for (let n = 1; n <= 6; n++) {
+        s.set('layers', [...s.get('layers'), { id: 'w' + n, name: 'Layer ' + n, shown: true }]);
+        await after();
+        s.set('layer', 'w' + n);
+        for (let i = 0; i < 25; i++) { out.push([s.get('layers').length, s.get('layer') === 'w' + n ? 1 : 0]); await sleep(2); }
+      }
+      return out;
+    });
+    const counts = seen.map((x) => x[0]), picked = seen.map((x) => x[1]);
+    t.ok(counts.every((n, i) => i === 0 || n >= counts[i - 1]), 'no layer ever gone (' + counts.join('') + ')');
+    t.ok(picked.every(Boolean), 'the layer picked never went back to the one before (' + picked.join('') + ')');
+    t.eq(counts[counts.length - 1], 6, 'all six there');
+    await g.page.waitForTimeout(300);
+    t.eq(await g.ps(() => [JSON.parse(localStorage.getItem('ps-on-gartic:settings')).layers.length, PsOnGartic.settings.get('layer')]), [6, 'w6'], 'and saved');
+    t.eq(JSON.parse(P.store.settings).layers.length, 6, 'and shared');
+  } finally { await P.close(); }
+};

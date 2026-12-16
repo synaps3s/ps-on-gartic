@@ -853,11 +853,15 @@
     const t = ps.gartic.time();
     return t ? t.left / 1000 : null;
   }
+  // before that clock starts: what it will leave, any moment from now
+  const lateLeft = () => { const ms = ps.gartic.lateTime(); return ms ? ms / 1000 : null; };
 
   // Speeds 4, 6 and 7 have no clock till Gartic's event 25 (_app: timeStarted false at the turn's
-  // start; page.js time() gives a quarter of the time then): no countdown to plan by before that,
-  // and little time after: no time to ask either. With 7 (Masterpiece) event 25 is the host's
-  // Done, anyone else's starts nothing; with 4 and 6, by Gartic's words, most or all of them done
+  // start; page.js time() gives a quarter of the time then), and little time after: no time to
+  // ask, they go at once. Before it, what waits keeps within that quarter, or the top layers
+  // wouldn't make it (a Masterpiece's waiting layers lost all but the bottom one). With 7
+  // (Masterpiece) event 25 is the host's Done, anyone else's starts nothing; with 4 and 6, by
+  // Gartic's words, most or all of them done
   const clockProps = () => {
     const clock = document.querySelector('.draw .time');
     return clock && ps.lobby ? ps.lobby.propsOf(clock, (x) => 'reduced' in x && 'timeStarted' in x, 6) : null;
@@ -877,22 +881,29 @@
   let turnNo = 0;
 
   // not in the middle of a stroke: the next check, a second later
-  function goNow(why) {
+  function goNow(why, upTo = null) {
     if (ps.pen.pressed()) return false;
-    send(null, why);
+    send(upTo, why);
     if (asking()) tell({ kind: 'sent', why, until: performance.now() + SENT_MS });
     return true;
   }
+  const TOO_MUCH = 'too much for the late clock';
+  // the top layer under the Light and the flip note: they wait for the clock, the rest can go before
+  const underTop = () => stack().filter((l) => !TOP.includes(l.id)).pop().id;
 
   function check() {
     if (told && told.kind === 'sent' && performance.now() > told.until) tell(null);
     if (!canSend()) { if (told && told.kind === 'ask') tell(null); return; }
-    const left = secondsLeft();
+    const timed = secondsLeft();
+    if (timed !== null && lateClock() && !flipWaits()) { goNow('the clock started'); return; }
+    const late = timed === null ? lateLeft() : null;
+    const left = timed !== null ? timed : late;
     if (left === null) return;
-    if (lateClock() && !flipWaits()) { goNow('the clock started'); return; }
+    const upTo = late === null ? null : underTop();
+    if (upTo && !outgoing(upTo).length) { if (told && told.kind === 'ask') tell(null); return; }
     const need = due();
-    if (left <= need) { goNow(Math.round(left) + ' s left'); return; }
-    if (asking() && !notYet && left <= need + ASK_S) tell({ kind: 'ask', in: Math.max(1, Math.ceil(left - need)) });
+    if (left <= need) { goNow(late === null ? Math.round(left) + ' s left' : TOO_MUCH, upTo); return; }
+    if (asking() && !notYet && left <= need + ASK_S) tell({ kind: 'ask', in: Math.max(1, Math.ceil(left - need)), late, upTo });
     else if (told && told.kind === 'ask') tell(null);
   }
 
@@ -916,7 +927,7 @@
       card.title = el('b');
       card.text = el('p');
       card.notYet = el('button', { class: 'btn line small', onclick: () => { notYet = true; ps.log.info('layers', 'Not yet: they go by themselves at the last moment'); tell(null); } }, ps.t('layer.auto.notYet'));
-      card.now = el('button', { class: 'btn main small', onclick: () => { tell(null); send(null, 'asked, the time running short'); } }, icon('merge'), el('span', null, ps.t('layer.auto.now')));
+      card.now = el('button', { class: 'btn main small', onclick: () => { const upTo = told && told.upTo; tell(null); send(upTo || null, 'asked, the time running short'); } }, icon('merge'), el('span', null, ps.t('layer.auto.now')));
       card.actions = el('div', { class: 'health-actions' }, card.notYet, card.now);
       card.box = el('div', { class: 'health layers-ask hidden', role: 'alert' },
         el('div', { class: 'health-head' }, card.icon, card.title,
@@ -934,9 +945,10 @@
     const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
     put(card.title, ps.t(sent ? 'layer.auto.sentTitle' : 'layer.auto.title'));
     card.actions.classList.toggle('hidden', sent);
-    if (sent) { put(card.text, ps.t({ 'the clock started': 'layer.auto.sentLate', 'someone finished': 'layer.auto.sentDone' }[what.why] || 'layer.auto.sent')); return; }
-    const names = stack().filter((l) => count(l)).map((l) => l.name).join(', ');
-    put(card.text, ps.t('layer.auto.note', { names, s: Math.ceil(seconds(stack().filter((l) => count(l)).map((l) => l.id))), n: what.in }));
+    if (sent) { put(card.text, ps.t({ 'the clock started': 'layer.auto.sentLate', 'someone finished': 'layer.auto.sentDone', [TOO_MUCH]: 'layer.auto.sentEarly' }[what.why] || 'layer.auto.sent')); return; }
+    const go = what.upTo ? outgoing(what.upTo) : stack().filter((l) => count(l));
+    const names = go.map((l) => l.name).join(', '), secs = Math.ceil(seconds(go.map((l) => l.id)));
+    put(card.text, what.upTo ? ps.t('layer.auto.early', { names, s: secs, t: Math.floor(what.late) }) : ps.t('layer.auto.note', { names, s: secs, n: what.in }));
   }
 
   // ----- by hand -----
@@ -1087,7 +1099,8 @@
     light: () => list().find((l) => l.id === LIGHT) || null,
     lightGone: () => lightGone,
     version: (id) => data(id).version,
-    left: secondsLeft,
+    // seconds they have to go out in: the clock's, or what a late one will leave
+    left: () => { const t = secondsLeft(); return t !== null ? t : lateLeft(); },
     // the picked pieces' box, paper units, or null
     selection: () => (sel ? selBox() : null),
     rename: (id, name) => { const v = String(name || '').trim().slice(0, 40); if (v) setLayer(id, { name: v }); },
