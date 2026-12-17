@@ -494,6 +494,8 @@ window.PsOnGartic.i18n.add('es', 'Español', {
 
   // the Gartic look (interface/gartic-look.js)
   'gk.palettes': 'Paletas',
+  'gk.swatches.bigger': 'Colores más grandes',
+  'gk.swatches.smaller': 'Colores más pequeños',
   'gk.colour': 'Color, tonos y paletas',
   'gk.more': 'Más herramientas',
   'gk.view': 'La vista del papel',

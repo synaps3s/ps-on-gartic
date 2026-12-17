@@ -299,6 +299,7 @@ window.PsOnGartic.icons = {
   soundOff: `<path class="s" d="M3.5 9h3.8L12 5v14l-4.7-4H3.5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"/><path class="ls" stroke-width="2" stroke-linecap="round" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>`,
   sound: `<path class="s" d="M3.5 9h3.8L12 5v14l-4.7-4H3.5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"/><path class="ls" stroke-width="2" stroke-linecap="round" d="M15.2 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8"/>`,
   plus: `<path class="ls" stroke-width="2.6" stroke-linecap="round" d="M12 5v14M5 12h14"/>`,
+  minus: `<path class="ls" stroke-width="2.6" stroke-linecap="round" d="M5 12h14"/>`,
   shift: `<path class="s" d="M3.6 2.4v14.8l3.7-3.6 2.5 5.7 2.5-1.1-2.5-5.6h5.1z"/><path class="lt" stroke-width="1.5" d="M18.6 15v7.2M15 18.6h7.2"/><path class="s" d="M18.6 12.6l1.8 2.1h-3.6zM18.6 24.6l-1.8-2.1h3.6zM12.6 18.6l2.1-1.8v3.6zM24.6 18.6l-2.1 1.8v-3.6z"/>`,
   pause: `<rect class="s" x="6" y="4.6" width="4.2" height="14.8" rx="1.2"/><rect class="s" x="13.8" y="4.6" width="4.2" height="14.8" rx="1.2"/>`,
   replay: `<path class="ls" stroke-width="2.4" stroke-linecap="round" d="M5.4 13.2a6.8 6.8 0 1 0 2.2-6"/><path class="s" d="M4 3.6v6.6h6.6z"/>`,

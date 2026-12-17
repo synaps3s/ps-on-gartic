@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.4 (2026-12-17)
+
+- In the Gartic look, a - and a + over Palettes make the colours smaller or bigger: each + takes a column away, down to Gartic's three, and the size stays for next time. As small as they go, every colour fits in the box; bigger, a big palette scrolls
+
 ## 1.5.3 (2026-12-16)
 
 - Masterpiece: with a lot on the waiting layers, only the bottom ones arrived. Nothing starts the clock till the host's Done, and then the 37.5 seconds it leaves are not enough to send hundreds of pieces. Before the clock starts, what waits now keeps within them: past that, the layers under the Light and the flip note go by themselves, bottom first, and a little before a card says so. The same with the other speeds whose clock starts late (Dynamic, Infinite)

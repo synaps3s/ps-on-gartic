@@ -241,6 +241,47 @@ module.exports = {
     }
   },
 
+  'the colours bigger with + over Palettes, smaller again with -, kept; the buttons stay put': async (t) => {
+    const g = t.page(await open(GARTIC));
+    await g.page.waitForTimeout(500);
+    const look = () => g.page.evaluate(() => {
+      const sr = document.querySelector('ps-on-gartic').shadowRoot;
+      const r = (q) => { const b = sr.querySelector(q).getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width)]; };
+      const sw = [...sr.querySelectorAll('.gk-swatches .gk-swatch')].map((x) => x.getBoundingClientRect());
+      const box = sr.querySelector('.gk-swatches');
+      return { size: Math.round(sw[0].width), cols: sw.filter((x) => Math.round(x.top) === Math.round(sw[0].top)).length,
+        less: r('.gk-sw-less'), more: r('.gk-sw-more'), palettes: r('.gk-palettes'), lessOff: sr.querySelector('.gk-sw-less').disabled,
+        moreOff: sr.querySelector('.gk-sw-more').disabled, scroll: box.scrollHeight - box.clientHeight, step: PsOnGartic.settings.get('gkSwatches') };
+    });
+    const a = await look();
+    t.eq([a.cols, a.lessOff, a.moreOff, a.step], [5, true, false, 0], 'Gartic\'s 18 in 5 columns, - off');
+    t.ok(a.less[1] + 10 < a.palettes[1] && a.more[1] === a.less[1], 'the two over Palettes, side by side');
+    await g.page.click('.gk-sw-more');
+    await g.page.waitForTimeout(200);
+    const b = await look();
+    t.ok(b.size > a.size && b.cols === 4, 'bigger, in 4 columns: ' + a.size + ' > ' + b.size + 'px');
+    t.eq([b.less, b.more, b.palettes], [a.less, a.more, a.palettes], 'nothing over them moved');
+    await g.page.click('.gk-sw-more');
+    await g.page.waitForTimeout(200);
+    const c = await look();
+    t.ok(c.size > b.size && c.cols === 3, 'bigger again, in Gartic\'s 3 columns: ' + c.size + 'px');
+    t.eq([c.moreOff, c.lessOff, c.scroll <= 1], [true, false, true], 'as big as they go, all 18 still in sight');
+    t.eq(await g.page.evaluate(() => JSON.parse(localStorage.getItem('ps-on-gartic:settings')).gkSwatches), 2, 'kept');
+    await g.page.click('.gk-sw-less');
+    await g.page.click('.gk-sw-less');
+    await g.page.waitForTimeout(200);
+    const d = await look();
+    t.eq([d.size, d.cols, d.lessOff, d.step], [a.size, 5, true, 0], 'back to the size that fits them all');
+    // a big palette of yours: + still makes them bigger, the rest scrolls
+    await inPs(g, () => PsOnGartic.palettes.create(null, { c: Array.from({ length: PsOnGartic.palettes.MAX }, (_, i) => '#' + (0x101010 + i * 0x030507).toString(16).slice(-6)) }));
+    await g.page.waitForTimeout(400);
+    const e = await look();
+    await g.page.click('.gk-sw-more');
+    await g.page.waitForTimeout(200);
+    const f = await look();
+    t.ok(f.size > e.size && f.cols === e.cols - 1, '64 colours: ' + e.cols + ' columns, then ' + f.cols + ' of ' + f.size + 'px');
+  },
+
   'Settings\' own button wherever nothing of ours has one: Classic': async (t) => {
     const g = t.page(await open(GARTIC));
     await g.page.waitForTimeout(400);

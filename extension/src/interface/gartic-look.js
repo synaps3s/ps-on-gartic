@@ -41,6 +41,7 @@
   const more = {};    // our tool -> button in the + window
   const viewMore = {}; // the same in the view box's + window
   let swatchKey = '';
+  let swFit = { step: 0, most: 2 }; // the colours' steps bigger, as fitSwatches() left them
   let k = 1;          // scale of everything, from the window's height
   let geo = null;     // where things go: arrange() works it out, place() follows the paper
 
@@ -117,14 +118,18 @@
     p.book = el('div', { class: 'gk-book' }, p.head, el('div', { class: 'gk-pages', 'aria-hidden': 'true' }));
     p.rings = el('div', { class: 'gk-rings', 'aria-hidden': 'true' });
 
-    // left: the palette, then the paper's view
+    // left: the palette, then the paper's view. Over it, the colours bigger or smaller
+    const sizeButton = (cls, ic, label, by) => el('button', { class: 'gk-sw-size ' + cls, title: ps.t(label), 'aria-label': ps.t(label), onclick: () => bigger(by) }, icon(ic));
+    p.swLess = sizeButton('gk-sw-less', 'minus', 'gk.swatches.smaller', -1);
+    p.swMore = sizeButton('gk-sw-more', 'plus', 'gk.swatches.bigger', 1);
+    p.swSizes = el('div', { class: 'gk-sw-sizes' }, p.swLess, p.swMore);
     p.palettes = el('button', { class: 'gk-palettes', title: ps.t('palette.title'), onclick: (e) => { e.stopPropagation(); ps.sidePanel.paletteList(p.palettes); } }, ps.t('gk.palettes'));
     p.swatches = el('div', { class: 'gk-swatches' });
     // the colours of the drawing you go on from, as Gartic shows them over its palette
     p.marks = el('div', { class: 'gk-marks hidden', role: 'group', 'aria-label': ps.t('colour.marks') });
     p.marksLine = el('hr', { class: 'hidden' });
     p.now = el('button', { class: 'gk-now', title: ps.t('gk.colour'), 'aria-label': ps.t('gk.colour'), onclick: () => togglePop('colour', p.now) });
-    p.colours = el('div', { class: 'gk-box gk-colours', role: 'group', 'aria-label': ps.t('colour.title') }, p.palettes, p.marks, p.marksLine, p.swatches, el('hr'), p.now);
+    p.colours = el('div', { class: 'gk-box gk-colours', role: 'group', 'aria-label': ps.t('colour.title') }, p.swSizes, p.palettes, p.marks, p.marksLine, p.swatches, el('hr'), p.now);
 
     const viewButton = (id, ic, label, go) => (p[id] = el('button', { class: 'gk-tool small', title: label, 'aria-label': label, onclick: go }, icon(ic)));
     p.levels = el('button', { class: 'gk-levels', title: ps.t('gk.view.reset'), onclick: () => { ps.zoom.whole(); ps.rotate.reset(); ps.rotate.mirror(false); } });
@@ -486,8 +491,9 @@
   // the whole palette in its box, no scrolling: as many columns as it takes, small swatches close
   // together. The drawing's own colours over it take the same columns and count in the height
   function fitSwatches() {
+    if (!on() || !p.left.clientHeight) return;
     const n = p.swatches.children.length, m = p.marks.classList.contains('hidden') ? 0 : p.marks.children.length;
-    if (!n || !on() || !p.left.clientHeight) return;
+    if (!n) return;
     const gap = Math.max(1, Math.round(1.5 * k)), pad = 3 * k;
     const w = p.swatches.clientWidth - pad * 2;
     // the column's height, less the view box under it and the rest of this box (the grids' padding
@@ -501,6 +507,12 @@
       if (tall(Math.ceil(n / cols), size) + tall(Math.ceil(m / cols), size) <= room) break;
     }
     cols = Math.min(cols, 12);
+    // bigger if you like it: a column less each step, down to Gartic's 3. What doesn't fit scrolls
+    const most = cols - 3, step = Math.max(0, Math.min(most, Math.floor(s.get('gkSwatches'))));
+    if (step) { cols -= step; size = Math.floor((w - gap * (cols - 1)) / cols); }
+    swFit = { step, most };
+    p.swLess.disabled = !step;
+    p.swMore.disabled = step >= most;
     const st = p.colours.style;
     st.setProperty('--sw-cols', cols);
     st.setProperty('--sw', size + 'px');
@@ -508,6 +520,9 @@
     // border-box: the room plus the grid's own padding
     st.setProperty('--sw-room', (Math.max(size, room - tall(Math.ceil(m / cols), size)) + pad * 2) + 'px');
   }
+
+  // from the step in use, not the one saved: one taken with a big palette can be more than a small one has
+  const bigger = (by) => s.set('gkSwatches', Math.max(0, Math.min(swFit.most, swFit.step + by)));
 
   function update() {
     if (!on()) return;
@@ -792,6 +807,7 @@
   ps.on('settings', (k2) => {
     if (['theme', 'customThemes', 'extGarticverseSkin', '*'].includes(k2)) colours();
     if (['toolKeysShown', 'keys', '*'].includes(k2)) keyBadges();
+    if (['gkSwatches', '*'].includes(k2)) fitSwatches();
     if (pop && pop.kind === 'more' && ['toolsHidden', 'perfectShapes', '*'].includes(k2)) fillPop();
     update();
   });

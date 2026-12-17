@@ -8,6 +8,7 @@
     mode: 'ps',                 // 'ps' or 'classic' (Gartic's own UI)
     look: 'gartic',             // 'gartic': our drawing screen dressed as Gartic's, the rest Gartic's (and other extensions'); 'studio': all ours
     lookChosen: false,          // asked once on Gartic's home page (interface/look-choice.js)
+    gkSwatches: 0,              // the Gartic look's colours: steps bigger than the size that fits them all (+ and - over Palettes)
     theme: 'dark',              // 'dark', 'light', 'gartic' or one of customThemes
     size: 'M',                  // UI scale: 'S', 'M', 'L', 'XL'
     layout: 'right',            // panels side: 'right' or 'left'

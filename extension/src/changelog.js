@@ -2,6 +2,13 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.5.4',
+    date: '2026-12-17',
+    changes: [
+      'In the Gartic look, a - and a + over Palettes make the colours smaller or bigger: each + takes a column away, down to Gartic\'s three, and the size stays for next time. As small as they go, every colour fits in the box; bigger, a big palette scrolls',
+    ],
+  },
+  {
     version: '1.5.3',
     date: '2026-12-16',
     changes: [

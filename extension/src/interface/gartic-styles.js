@@ -172,6 +172,16 @@
     font-size: calc(var(--k) * 11px); letter-spacing: .08em;
   }
   .gk-palettes:hover { color: #ffffff; border-color: #ffffff; }
+  .gk-sw-sizes { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--k) * 6px); margin-bottom: calc(var(--k) * 6px); }
+  .gk-sw-size {
+    display: flex; align-items: center; justify-content: center; height: calc(var(--k) * 22px); padding: 0;
+    border: 1px solid var(--gk-accent-soft); border-radius: calc(var(--k) * 4px); background: transparent;
+  }
+  .gk-sw-size .icon { width: calc(var(--k) * 15px); height: calc(var(--k) * 15px); }
+  .gk-sw-size .icon .ls { stroke: var(--gk-accent); }
+  .gk-sw-size:hover:not(:disabled) { border-color: #ffffff; }
+  .gk-sw-size:hover:not(:disabled) .icon .ls { stroke: #ffffff; }
+  .gk-sw-size:disabled { opacity: .35; cursor: default; }
   /* the whole palette at once: gartic-look.js works out the columns and the swatch (--sw) */
   .gk-swatches, .gk-marks {
     display: grid; grid-template-columns: repeat(var(--sw-cols, 5), var(--sw, calc(var(--k) * 19px))); justify-content: space-between; gap: var(--sw-gap, 3px);
