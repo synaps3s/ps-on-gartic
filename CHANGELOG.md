@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0 (2026-12-19)
+
+- ASCII, a new brush under Special: characters on a grid in place of the line, each drawn with Gartic's pen, so everyone sees them. Five ways to pick them, in its options: Lines (- | / \ the way the line goes, + where it turns or crosses), Shades (from . to @, fuller the harder you press), Mixed, Letters, and Yours, up to 16 characters you type, the lightest first. With a mouse, slower is fuller. The size is how tall they are; waiting layers, symmetry and perfect shapes work with it, in Studio and in the Gartic look
+- 8-bit: a grid on the paper while it's picked, each square as big as the pixel you're about to draw, so it changes with the size and follows the zoom and the turned paper. Only you see it
+
 ## 1.5.4 (2026-12-17)
 
 - In the Gartic look, a - and a + over Palettes make the colours smaller or bigger: each + takes a column away, down to Gartic's three, and the size stays for next time. As small as they go, every colour fits in the box; bigger, a big palette scrolls

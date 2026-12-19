@@ -98,6 +98,8 @@
     palette: 'gartic',          // features/palettes.js: 'gartic', a ready-made id or one of yours
     customPalettes: [],
     customBrushes: [],          // pen/my-brushes.js, up to 5
+    asciiStyle: 'mixed',        // pen/ascii.js: 'lines', 'shades', 'mixed', 'letters' or 'mine'
+    asciiChars: '.:oO@',        // yours, lightest first
     customThemes: [],           // interface/themes.js; theme can also be one of their ids
     streamer: false,            // interface/album-screen.js: album pages wait until you put them on stream
     streamCover: false,         // what you get in a turn (the sentence to draw, the drawing to describe) comes covered

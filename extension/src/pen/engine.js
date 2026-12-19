@@ -881,6 +881,37 @@
     ctx.restore();
   }
 
+  // its grid on your screen while it's picked, as big as the size: where its pixels go
+  let cellsKey = '';
+  function showCells() {
+    const info = canvasInfo(), ov = layers['ps-pen-cells'];
+    const on = S.effect === 'pixel' && mode === 'draw' && !!info && G.toolClass(G.selectedTool()) === 'pen';
+    const size = lineSize !== null ? lineSize : curSize || 12;
+    const r = info && info.rect;
+    // a new turn's paper: drawn again
+    const key = on ? [r.left, r.top, r.width, r.height, size, window.devicePixelRatio, !!ov && ov.parentNode === G.core()].join('|') : '';
+    if (key === cellsKey) return;
+    cellsKey = key;
+    const ctx = (on || ov) && overlay('ps-pen-cells');
+    if (!ctx) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+    if (!on) return;
+    const g = pixelGrid({ psize: size });
+    const right = r.left + r.width, bottom = r.top + r.height;
+    ctx.save();
+    ctx.beginPath();
+    for (let x = g.ox; x <= right + 0.5; x += g.cell) { ctx.moveTo(x, r.top); ctx.lineTo(x, bottom); }
+    for (let y = g.oy; y <= bottom + 0.5; y += g.cell) { ctx.moveTo(r.left, y); ctx.lineTo(right, y); }
+    // grey: seen on white and on dark
+    ctx.strokeStyle = 'rgba(128, 128, 128, .38)';
+    ctx.lineWidth = 1 / (window.devicePixelRatio || 1);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   async function drawPixels(s) {
     const g = pixelGrid(s);
     if (!g || !s.pixel.length) return 0;
@@ -918,10 +949,72 @@
     return n;
   }
 
+  // ASCII (pen/ascii.js): points [x, y, weight], the weight is how hard the pen presses or, with
+  // a mouse, how slowly it goes (paper units a ms: ASCII_SLOW and under is full, ASCII_FAST light)
+  const ASCII_SLOW = 0.15, ASCII_FAST = 2.5;
+  function asciiAdd(s, x, y, p) {
+    const a = s.ascii, now = performance.now();
+    if (S.pressure && realPressure(s.type, p)) a.w = Math.pow(Math.min(1, Math.max(0, p)), (FEEL_CURVE[S.feel] || 2) / 2);
+    else {
+      const last = a.pts[a.pts.length - 1], info = s.ref || canvasInfo();
+      if (last && info) a.run += Math.hypot(x - last[0], y - last[1]) / info.unit;
+      // the events of one frame come together: the speed over a few of them
+      const dt = now - a.t;
+      if (dt >= 12) {
+        const w = 1 - Math.min(1, Math.max(0, (a.run / dt - ASCII_SLOW) / (ASCII_FAST - ASCII_SLOW)));
+        a.w += (w - a.w) * 0.35;
+        a.run = 0;
+        a.t = now;
+      }
+    }
+    a.pts.push([x, y, a.w]);
+  }
+  const asciiGrid = (s, info) => ps.ascii.grid(s.psize, info.unit, info.rect.left, info.rect.top);
+  const asciiCopies = (pts, info) => [pts, ...(S.sym ? mirrorFns(info).map((f) => pts.map((q) => [...f(q), q[2]])) : [])];
+  // a perfect shape: its points, as heavy as the line was on average
+  const asciiShape = (s, pts) => { const a = s.ascii.pts, w = a.reduce((t, q) => t + q[2], 0) / (a.length || 1); return pts.map(([x, y]) => [x, y, w]); };
+
+  function drawAsciiPreview(s, pts = s.ascii.pts) {
+    clearPending();
+    const info = s.ref || canvasInfo();
+    const ctx = info && overlay('ps-pen-pending', s.ref);
+    if (!ctx || !pts.length) return;
+    const g = asciiGrid(s, info);
+    ctx.save();
+    ctx.strokeStyle = previewColor();
+    asciiCopies(pts, info).forEach((l, k) => {
+      ctx.globalAlpha = (k ? 0.5 : 1) * (s.fx.opacity / 10);
+      ps.ascii.draw(ctx, ps.ascii.lines(l, g), g.pen * info.unit);
+    });
+    ctx.restore();
+  }
+
+  async function drawAscii(s) {
+    const info = s.ref || canvasInfo();
+    if (!info || !s.ascii.pts.length) return 0;
+    const g = asciiGrid(s, info);
+    const list = asciiCopies(s.ascii.pts, info).flatMap((l) => ps.ascii.lines(l, g));
+    let n = 0;
+    try {
+      // the characters' own width, then the picked size back
+      await borrowing(async () => {
+        for (const l of list) {
+          if (!live()) break;
+          n += await drawPath(g.pen, l, info);
+        }
+      });
+    } finally {
+      clearPending();
+    }
+    log('ASCII: ' + n + ' pieces');
+    return n;
+  }
+
   async function drawEffect(s) {
     const info = s.ref || canvasInfo();
     const fx = s.fx;
     if (fx.kind === 'pixel') return drawPixels(s);
+    if (fx.kind === 'ascii') return drawAscii(s);
     if (!info || !s.pieces.length) return 0;
     const size = s.pieces[0].size;
     const line = s.pieces.flatMap((pc, i) => (i ? pc.pts.slice(1) : pc.pts));
@@ -1216,6 +1309,7 @@
       fx, even,
       rainbow: fx && fx.kind === 'rainbow' && info ? { hue: hueOf(fx.color), dist: 0, step: RAINBOW_STEP * info.rect.width } : null,
       pixel: fx && fx.kind === 'pixel' ? [[x, y]] : null, // 8-bit points, drawn on pen up
+      ascii: fx && fx.kind === 'ascii' ? { pts: [], w: 0.5, t: performance.now(), run: 0 } : null, // the same, with how heavy
       usePressure, top,
       psize: usePressure ? sizeFor(p, null, top) : lineSize, // size from pressure alone
       size: null,           // current piece's size
@@ -1241,6 +1335,7 @@
       } : null,
     };
     if (stroke.pixel) drawPixelPreview(stroke);
+    else if (stroke.ascii) { asciiAdd(stroke, x, y, p); drawAsciiPreview(stroke); }
     else if (!stroke.taper) await send(x, y, p, Infinity);
     if (solid && stroke) drawSolid(stroke);
   }
@@ -1380,6 +1475,7 @@
     s.sx += (rx - s.sx) * pull;
     s.sy += (ry - s.sy) * pull;
     if (s.pixel) { s.pixel.push([s.sx, s.sy]); drawPixelPreview(s); return; }
+    if (s.ascii) { asciiAdd(s, s.sx, s.sy, p); drawAsciiPreview(s); return; }
     await feed(s.sx, s.sy, p);
   }
 
@@ -1399,6 +1495,7 @@
     const fed = s.taper ? s.taper.last : [s.x, s.y];
     if (!s.plain && !s.snap && S.stab !== 'off' && Math.hypot(s.raw[0] - fed[0], s.raw[1] - fed[1]) > 1) {
       if (s.pixel) s.pixel.push([...s.raw]);
+      else if (s.ascii) asciiAdd(s, s.raw[0], s.raw[1], s.p);
       else await feed(s.raw[0], s.raw[1], s.p);
     }
     // flush the held-back tail, tapering (not for snapped shapes: the line gets replaced)
@@ -1961,7 +2058,7 @@
 
   // the size most of the line was drawn with
   function snapSize(s) {
-    if (s.pixel || !s.pieces.length) return s.psize;
+    if (s.pixel || s.ascii || !s.pieces.length) return s.psize;
     const len = new Map();
     for (const pc of s.pieces) len.set(pc.size, (len.get(pc.size) || 0) + lineLength(pc.pts) + 0.01);
     return [...len].sort((a, b) => b[1] - a[1])[0][0];
@@ -1993,6 +2090,7 @@
   function drawSnapPreview(s) {
     const pts = shapePoints(s.snap, s.snapScale);
     if (s.pixel) { drawPixelPreview({ psize: s.psize, pixel: pts, ref: s.ref }); return; }
+    if (s.ascii) { drawAsciiPreview(s, asciiShape(s, pts)); return; }
     clearPending();
     const ctx = overlay('ps-pen-pending', s.ref);
     const info = s.ref || canvasInfo();
@@ -2019,6 +2117,7 @@
   async function applySnap(s) {
     const pts = shapePoints(s.snap, s.snapScale);
     if (s.pixel) { s.pixel = pts; return; } // 8-bit: nothing was drawn yet
+    if (s.ascii) { s.ascii.pts = asciiShape(s, pts); return; }
     const size = snapSize(s);
     // a see-through hand-drawn line was never sent; the shape is one line, even all over
     const hand = s.solid ? 0 : s.pieces.length;
@@ -3051,6 +3150,8 @@
   ps.pen = {
     settings: S,
     mode: () => mode,
+    // polled by the layout: the 8-bit grid follows the paper, the size and the tool
+    tick: () => showCells(),
     setMode,
     busy,
     linesWaiting: () => linesWaiting,

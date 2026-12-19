@@ -51,6 +51,7 @@
     shadow: { group: 'special', kind: 'line', effect: 'shadow' },
     rainbow: { group: 'special', kind: 'line', effect: 'rainbow' },
     pixel: { group: 'special', kind: 'line', effect: 'pixel' },
+    ascii: { group: 'special', kind: 'line', effect: 'ascii' },
     glow: { group: 'special', coats: [
       { size: 0.7, hard: 0.95, flow: 1, spacing: 0.1, glow: 0.8, gain: 4, levels: [0.08, 0.18, 0.3, 0.44, 0.6, 0.76, 0.9] },
       { size: 0.7, hard: 0.95, flow: 1, spacing: 0.1, bands: [[0.5, 10]] }] },
@@ -682,6 +683,11 @@
           ctx.fillRect(Math.floor(x / cell) * cell, Math.floor(y / cell) * cell, cell, cell);
         }
       }
+    } else if (effect === 'ascii') {
+      // light to full along the stroke
+      const tall = w * 1.9, g = { ch: tall, cw: tall * 0.6, ox: 0, oy: 0 };
+      ctx.strokeStyle = colour;
+      ps.ascii.draw(ctx, ps.ascii.lines(path.map(([x, y], i) => [x, y, 0.1 + (0.9 * i) / (path.length - 1)]), g), Math.max(1.2, tall / 9));
     } else {
       line(w, colour);
     }

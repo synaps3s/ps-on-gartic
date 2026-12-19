@@ -319,4 +319,36 @@ module.exports = {
     t.eq(await g.ps(() => PsOnGartic.brushes.sketchLines().length), 1, 'a Sketch line');
     t.ok(during && Math.abs(during[0] - (p.x + 450)) < 2 && Math.abs(during[1] - (p.y + 230)) < 2, 'the ring is where the pen is: ' + JSON.stringify(during));
   },
+
+  '8-bit: its grid on your screen while it\'s picked, as big as the size, where its pixels go': async (t) => {
+    const g = t.page(await open());
+    // the overlay's lines along the paper's middle row: their x, and the cell they should be
+    const grid = () => g.ps(() => {
+      const c = document.getElementById('ps-pen-cells'), paper = PsOnGartic.pen.paper();
+      if (!c || !paper) return { xs: [], cell: 0 };
+      const core = c.getBoundingClientRect(), dpr = c.width / core.width;
+      const y = Math.round((paper.rect.top + paper.rect.height / 2 - core.top) * dpr) + 3;
+      const row = c.getContext('2d').getImageData(0, y, c.width, 1).data;
+      const xs = [];
+      for (let x = 0; x < c.width; x++) if (row[x * 4 + 3] > 0 && !(xs.length && x - xs[xs.length - 1] * dpr < 2)) xs.push(x / dpr);
+      return { xs: xs.map((x) => x + core.left - paper.rect.left), cell: Math.max(12, PsOnGartic.controls.size()) * paper.unit };
+    });
+    const gaps = (xs) => xs.slice(1).map((x, i) => x - xs[i]);
+    t.eq((await grid()).xs.length, 0, 'the pen: no grid');
+    await g.ps(() => PsOnGartic.settings.set('brush', 'pixel'));
+    await g.page.waitForTimeout(400);
+    let r = await grid();
+    t.ok(r.xs.length > 20 && gaps(r.xs).every((d) => Math.abs(d - r.cell) < 1.2), '8-bit at 12: lines every ' + r.cell.toFixed(1) + ' px (' + r.xs.length + ' of them)');
+    t.ok(Math.abs(r.xs[0]) < 1.2, 'from the paper\'s edge, as its pixels: ' + r.xs[0]);
+    await g.ps(() => PsOnGartic.controls.setSize(36));
+    await g.page.waitForTimeout(500);
+    r = await grid();
+    t.ok(r.xs.length > 5 && gaps(r.xs).every((d) => Math.abs(d - r.cell) < 1.2), 'at 36: every ' + r.cell.toFixed(1) + ' px');
+    await g.ps(() => PsOnGartic.controls.tool('ers'));
+    await g.page.waitForTimeout(400);
+    t.eq((await grid()).xs.length, 0, 'not with the eraser');
+    await g.ps(() => { PsOnGartic.controls.tool('pen'); PsOnGartic.settings.set('brush', 'marker'); });
+    await g.page.waitForTimeout(400);
+    t.eq((await grid()).xs.length, 0, 'gone with another brush');
+  },
 };

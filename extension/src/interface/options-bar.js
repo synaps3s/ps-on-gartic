@@ -54,9 +54,20 @@
     }));
     p.effect = opt(ps.t('pen.effect'), pick({
       label: ps.t('pen.effect'), title: ps.t('pen.effect.note'),
-      choices: ['off', 'glass', 'neon', 'outline', 'shadow', 'rainbow', 'pixel'].map((v) => [v, ps.t('pen.effect.' + v), v === 'off' ? null : ps.t('pen.effect.' + v + '.note')]),
+      choices: ['off', 'glass', 'neon', 'outline', 'shadow', 'rainbow', 'pixel', 'ascii'].map((v) => [v, ps.t('pen.effect.' + v), v === 'off' ? null : ps.t('pen.effect.' + v + '.note')]),
       get: () => ps.pen.settings.effect, set: (v) => ps.pen.setEffect(v),
     }));
+
+    // ASCII (pen/ascii.js): which characters, and yours when they're yours
+    p.asciiChars = el('input', { type: 'text', class: 'number ascii-chars', maxlength: String(ps.ascii.MAX_MINE), spellcheck: 'false', autocomplete: 'off',
+      'aria-label': ps.t('ascii.chars'), title: ps.t('ascii.chars.note'),
+      onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); e.stopPropagation(); },
+      onchange: (e) => { const v = ps.ascii.mine(e.target.value); if (v.trim()) s.set('asciiChars', v); update(); } });
+    p.asciiMine = opt(ps.t('ascii.chars'), p.asciiChars);
+    p.ascii = el('div', { class: 'opt-group' }, opt(ps.t('ascii.style'), pick({
+      label: ps.t('ascii.style'), steady: true, choices: ps.ascii.STYLES.map((v) => [v, ps.t('ascii.' + v), ps.t('ascii.' + v + '.note')]),
+      get: () => ps.ascii.style(), set: (v) => s.set('asciiStyle', v),
+    })), p.asciiMine);
 
     p.gaps = opt(ps.t('fill.gaps'), pick({
       label: ps.t('fill.gaps'), title: ps.t('fill.gaps.note'),
@@ -124,7 +135,7 @@
       p.cur,
       p.size = opt(ps.t('size.title'), p.sizeRange, p.sizeNumber),
       p.op = opt(ps.t('opacity.title'), p.opRange, p.opValue),
-      p.pressure, p.smooth, p.ends, p.effect, p.shapeOpts, p.gradTo, p.gradSteps, p.gaps, p.flip, p.persp, p.light,
+      p.pressure, p.smooth, p.ends, p.effect, p.ascii, p.shapeOpts, p.gradTo, p.gradSteps, p.gaps, p.flip, p.persp, p.light,
       p.hint = el('span', { class: 'opt-hint hidden' }));
     update();
     return bar;
@@ -147,6 +158,9 @@
     const moving = ps.pen.mode() === 'move';
     for (const part of [p.size, p.op, p.pressure, p.smooth, p.ends, p.effect]) part.classList.toggle('hidden', moving);
     p.flip.classList.toggle('hidden', !moving);
+    const ascii = pen && ps.pen.mode() === 'draw' && ps.pen.settings.effect === 'ascii';
+    p.ascii.classList.toggle('hidden', !ascii);
+    p.asciiMine.classList.toggle('hidden', ps.ascii.style() !== 'mine');
     p.flip.classList.toggle('off', !(ps.layers && ps.layers.canFlip()));
     // the bucket, the lasso and the gradient: their own options in place of the pen's
     const filling = ps.pen.mode() === 'lasso' || ps.pen.mode() === 'gradient' || (garticTool === 'fil' && ps.pen.mode() === 'draw');
@@ -207,6 +221,7 @@
     const focused = root && root.activeElement;
     if (focused !== p.sizeRange) { p.sizeRange.value = String(Math.min(size, MAX_SIZE)); paint(p.sizeRange); }
     if (focused !== p.sizeNumber) p.sizeNumber.value = String(size);
+    if (focused !== p.asciiChars) p.asciiChars.value = s.get('asciiChars');
 
     const op = ps.controls.opacity();
     if (focused !== p.opRange) { p.opRange.value = String(op); paint(p.opRange); }
@@ -221,7 +236,7 @@
   ps.on('perspective', update);
   ps.on('light', () => { if (ps.pen.mode() === 'light') update(); });
   ps.on('layers', () => { if (ps.pen.mode() === 'move') update(); });
-  ps.on('settings', (k) => { if (['layer', 'gradientTo', 'gradientFade', 'gradientSteps', 'fillGaps', 'shapeKind', 'shapeSides', 'filledShapes', 'perspKind', 'perspLines', 'perspSnap', 'lightHour', 'lightSoft', 'lightCast', '*'].includes(k)) update(); });
+  ps.on('settings', (k) => { if (['layer', 'gradientTo', 'gradientFade', 'gradientSteps', 'fillGaps', 'shapeKind', 'shapeSides', 'filledShapes', 'perspKind', 'perspLines', 'perspSnap', 'lightHour', 'lightSoft', 'lightCast', 'asciiStyle', 'asciiChars', '*'].includes(k)) update(); });
 
   ps.optionsBar = { build, update, node: () => bar, height: () => (bar ? bar.offsetHeight : 0) };
 })();

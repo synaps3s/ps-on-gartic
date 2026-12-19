@@ -300,6 +300,7 @@
     ps.topBar.update();
     ps.paperBar.tick();
     ps.brushes.tick();
+    ps.pen.tick();
     ps.layers.tick();
     ps.perspective.tick();
     ps.light.tick();

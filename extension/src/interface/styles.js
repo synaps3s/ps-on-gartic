@@ -333,6 +333,7 @@ window.PsOnGartic.styles = {
     .opts .value { min-width: calc(var(--s) * 44px); text-align: right; font-size: calc(var(--s) * 14px); }
     .opts .light-cost { min-width: 26ch; text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .opts .light-cost.warn { color: #e0b341; }
+    .opts .ascii-chars { width: calc(var(--s) * 120px); text-align: left; font-family: ui-monospace, Menlo, Consolas, monospace; }
     .opts.narrow .opt { gap: 6px; padding: 0 8px; }
     .opts.narrow input[type=range] { width: calc(var(--s) * 80px); }
     .opt-hint { padding: 0 14px; border-left: 1px solid var(--soft); font-size: calc(var(--s) * 14px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

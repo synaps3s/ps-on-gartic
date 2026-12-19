@@ -155,13 +155,14 @@
     previewKey = '';
   }
 
-  // as they come out in Gartic, in the text colour; again when the width or the theme changes
+  // as they come out in Gartic, in the text colour; again when the width, the theme or the ASCII
+  // characters change
   function drawPreviews() {
     const first = p.brushes.querySelector('.stroke');
     const w = first ? first.clientWidth : 0;
     if (!w) return;
     const colour = getComputedStyle(panel).color, dpr = window.devicePixelRatio || 1;
-    const key = [colour, w, dpr].join('|');
+    const key = [colour, w, dpr, ps.settings.get('asciiStyle'), ps.settings.get('asciiChars')].join('|');
     if (key === previewKey) return;
     previewKey = key;
     for (const c of p.brushes.querySelectorAll('.stroke')) {
@@ -356,7 +357,7 @@
 
   ps.on('gartic-changed', update);
   ps.on('settings', (k) => {
-    if (['recentColours', 'layout', 'compact', 'panelsWidth', 'brush', 'theme', 'size', 'palette', 'customPalettes', 'customBrushes', '*'].includes(k)) update();
+    if (['recentColours', 'layout', 'compact', 'panelsWidth', 'brush', 'theme', 'size', 'palette', 'customPalettes', 'customBrushes', 'asciiStyle', 'asciiChars', '*'].includes(k)) update();
     if (['layer', 'layers', 'drawingAt', 'sketchShown', 'sketchUnder', '*'].includes(k)) drawLayers();
   });
   ps.on('layers', drawLayers);

@@ -2,6 +2,14 @@
 
 window.PsOnGartic.changelog = [
   {
+    version: '1.6.0',
+    date: '2026-12-19',
+    changes: [
+      'ASCII, a new brush under Special: characters on a grid in place of the line, each drawn with Gartic\'s pen, so everyone sees them. Five ways to pick them, in its options: Lines (- | / \\ the way the line goes, + where it turns or crosses), Shades (from . to @, fuller the harder you press), Mixed, Letters, and Yours, up to 16 characters you type, the lightest first. With a mouse, slower is fuller. The size is how tall they are; waiting layers, symmetry and perfect shapes work with it, in Studio and in the Gartic look',
+      '8-bit: a grid on the paper while it\'s picked, each square as big as the pixel you\'re about to draw, so it changes with the size and follows the zoom and the turned paper. Only you see it',
+    ],
+  },
+  {
     version: '1.5.4',
     date: '2026-12-17',
     changes: [
